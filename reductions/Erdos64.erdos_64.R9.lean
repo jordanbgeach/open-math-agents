@@ -24,7 +24,10 @@ neighbors, those triangles and the vertices of higher degree form a smaller
 graph and a dyadic cycle there doubles.
 If some nonempty set of higher-degree vertices has three distinct neighbors
 in that set, each joined to it by a degree-three vertex, that set carries a
-smaller minimum-degree-three graph and a dyadic cycle there doubles. -/
+smaller minimum-degree-three graph and a dyadic cycle there doubles.
+If higher-degree vertices form a cycle of length at least 16 and consecutive
+vertices of that cycle are joined by a degree-three vertex, inserting those
+vertices doubles the cycle. -/
 
 namespace OMA.R_Erdos64_erdos_64_R9
 
@@ -86,6 +89,9 @@ def H2 : Prop :=
         (∃ u, G.degree u = 3 ∧ G.Adj x u ∧ G.Adj a u) ∧
         (∃ v, G.degree v = 3 ∧ G.Adj x v ∧ G.Adj b v) ∧
         (∃ w, G.degree w = 3 ∧ G.Adj x w ∧ G.Adj c w)) →
+    (¬ ∃ k : ℕ, 4 ≤ k ∧ ∃ w : (Fin (2 ^ k) → V),
+      (∀ i, 3 < G.degree (w i)) ∧ (∀ i j, i ≠ j → w i ≠ w j) ∧
+      ∀ i, ∃ u, G.degree u = 3 ∧ G.Adj (w i) u ∧ G.Adj (w (i + 1)) u) →
     ∃ (k : ℕ) (v : V) (c : G.Walk v v), 2 ≤ k ∧ c.IsCycle ∧ c.length = 2 ^ k
 
 theorem cycle_of_chain {V : Type} {G : SimpleGraph V} (l : List V)
@@ -3766,6 +3772,315 @@ theorem dyadic_of_witness_core {n : ℕ}
   refine ⟨k + 1, w, path, by omega, hp, ?_⟩
   rw [hpl, show m = 2 * cyc.length by simp [m], hl, Nat.pow_succ, Nat.mul_comm]
 
+/-- Consecutive higher-degree vertices on a cycle of length 2^k, k at least 4,
+joined by degree-three vertices, give a cycle of length 2^(k+1). -/
+theorem dyadic_of_witness_cycle
+    {V : Type} [Fintype V] [DecidableEq V] (G : SimpleGraph V) [DecidableRel G.Adj]
+    (vertexCondition : ∀ a, ∃ b, G.Adj a b ∧ G.degree b = 3)
+    (cycle : ∃ k : ℕ, 4 ≤ k ∧ ∃ w : (Fin (2 ^ k) → V),
+      (∀ i, 3 < G.degree (w i)) ∧ (∀ i j, i ≠ j → w i ≠ w j) ∧
+      ∀ i, ∃ u, G.degree u = 3 ∧ G.Adj (w i) u ∧ G.Adj (w (i + 1)) u) :
+    ∃ (k : ℕ) (v : V) (c : G.Walk v v), 2 ≤ k ∧ c.IsCycle ∧ c.length = 2 ^ k := by
+  classical
+  obtain ⟨k, hk, rest⟩ := cycle
+  obtain ⟨w, hdeg, hinjW, hstep⟩ := rest
+  let n := 2 ^ k
+  have h16 : 16 ≤ n := by
+    have hpow : (16 : ℕ) = 2 ^ 4 := by decide
+    simpa [n, hpow] using Nat.pow_le_pow_right (by decide : (0 : ℕ) < 2) hk
+  haveI : NeZero n := ⟨by omega⟩
+  have onlyTwo (u x y : V) (hu : G.degree u = 3)
+      (hx : G.Adj u x) (hy : G.Adj u y) (hne : x ≠ y)
+      (hxh : 3 < G.degree x) (hyh : 3 < G.degree y)
+      (z : V) (hz : G.Adj u z) (hzh : 3 < G.degree z) : z = x ∨ z = y := by
+    obtain ⟨p, hp, hpd⟩ := vertexCondition u
+    have hpx : p ≠ x := by intro h; rw [h] at hpd; omega
+    have hpy : p ≠ y := by intro h; rw [h] at hpd; omega
+    have hpz : p ≠ z := by intro h; rw [h] at hpd; omega
+    have hxmem : x ∈ G.neighborFinset u := (G.mem_neighborFinset u x).mpr hx
+    have hymem : y ∈ G.neighborFinset u := (G.mem_neighborFinset u y).mpr hy
+    have hpmem : p ∈ G.neighborFinset u := (G.mem_neighborFinset u p).mpr hp
+    have hy_not : y ∉ ({p} : Finset V) := by
+      intro h
+      simp only [mem_singleton] at h
+      exact hpy h.symm
+    have hx_not : x ∉ ({y, p} : Finset V) := by
+      intro h
+      simp only [mem_insert, mem_singleton] at h
+      rcases h with h | h
+      · exact hne h
+      · exact hpx h.symm
+    have hcard : #({x, y, p} : Finset V) = 3 := by
+      rw [card_insert_of_notMem hx_not, card_insert_of_notMem hy_not, card_singleton]
+    have hsub : ({x, y, p} : Finset V) ⊆ G.neighborFinset u := by
+      intro t ht
+      simp only [mem_insert, mem_singleton] at ht
+      rcases ht with rfl | rfl | rfl
+      · exact hxmem
+      · exact hymem
+      · exact hpmem
+    have hN : #(G.neighborFinset u) = 3 := by
+      rw [card_neighborFinset_eq_degree, hu]
+    have hle3 : #(G.neighborFinset u) ≤ #({x, y, p} : Finset V) := by
+      rw [hN, hcard]
+    have heqSet : ({x, y, p} : Finset V) = G.neighborFinset u :=
+      eq_of_subset_of_card_le hsub hle3
+    have hzmem : z ∈ G.neighborFinset u := (G.mem_neighborFinset u z).mpr hz
+    rw [← heqSet] at hzmem
+    simp only [mem_insert, mem_singleton] at hzmem
+    rcases hzmem with rfl | rfl | rfl
+    · exact Or.inl rfl
+    · exact Or.inr rfl
+    · exact (hpz rfl).elim
+  have one_val : ((1 : Fin n).1) = 1 := Nat.mod_eq_of_lt (by omega : 1 < n)
+  have succ_ne (i : Fin n) : i ≠ i + 1 := by
+    intro h
+    have hv := congrArg Fin.val h
+    rw [Fin.val_add, one_val] at hv
+    by_cases hlt : i.1 + 1 < n
+    · rw [Nat.mod_eq_of_lt hlt] at hv
+      omega
+    · have heq : i.1 + 1 = n := by have := i.isLt; omega
+      rw [heq, Nat.mod_self] at hv
+      omega
+  have ends (i : Fin n) : w i ≠ w (i + 1) := hinjW i (i + 1) (succ_ne i)
+  have no_swap (i j : Fin n) (hj : j = i + 1) (hback : j + 1 = i) : False := by
+    have hv := congrArg Fin.val hback
+    rw [hj, Fin.val_add, Fin.val_add, one_val] at hv
+    by_cases hlt : i.1 + 1 < n
+    · rw [Nat.mod_eq_of_lt hlt] at hv
+      by_cases hlt2 : i.1 + 1 + 1 < n
+      · rw [Nat.mod_eq_of_lt hlt2] at hv
+        omega
+      · have heq : i.1 + 2 = n := by omega
+        rw [heq, Nat.mod_self] at hv
+        omega
+    · have heq : i.1 + 1 = n := by have := i.isLt; omega
+      rw [heq, Nat.mod_self, Nat.zero_add, Nat.mod_eq_of_lt (by omega : 1 < n)] at hv
+      omega
+  let wit (i : Fin n) : V := Classical.choose (hstep i)
+  have wspec (i : Fin n) :
+      G.degree (wit i) = 3 ∧ G.Adj (wit i) (w i) ∧ G.Adj (wit i) (w (i + 1)) := by
+    have h := Classical.choose_spec (hstep i)
+    exact ⟨h.1, h.2.1.symm, h.2.2.symm⟩
+  have wit_index (i j : Fin n) (hu : wit i = wit j) : i = j := by
+    have hx : G.Adj (wit j) (w i) := by rw [← hu]; exact (wspec i).2.1
+    have hy : G.Adj (wit j) (w (i + 1)) := by rw [← hu]; exact (wspec i).2.2
+    have hj1 := onlyTwo (wit j) (w i) (w (i + 1)) (wspec j).1 hx hy (ends i)
+      (hdeg i) (hdeg (i + 1)) (w j) (wspec j).2.1 (hdeg j)
+    have hj2 := onlyTwo (wit j) (w i) (w (i + 1)) (wspec j).1 hx hy (ends i)
+      (hdeg i) (hdeg (i + 1)) (w (j + 1)) (wspec j).2.2 (hdeg (j + 1))
+    have eq_of_w {a b : Fin n} (h : w a = w b) : a = b := by
+      by_cases hab : a = b
+      · exact hab
+      · exact (hinjW a b hab h).elim
+    rcases hj1 with hj1 | hj1 <;> rcases hj2 with hj2 | hj2
+    · exact (ends j (hj1.trans hj2.symm)).elim
+    · exact (eq_of_w hj1).symm
+    · exact (no_swap i j (eq_of_w hj1) (eq_of_w hj2)).elim
+    · exact (ends j (hj1.trans hj2.symm)).elim
+  let m := 2 * n
+  have even_mul (i : ℕ) (h : i % 2 = 0) : i = 2 * (i / 2) := by
+    have hmod := Nat.div_add_mod i 2
+    rw [h, Nat.add_zero] at hmod
+    exact hmod.symm
+  have odd_mul (i : ℕ) (h : i % 2 = 1) : i = 2 * (i / 2) + 1 := by
+    have hmod := Nat.div_add_mod i 2
+    rw [h] at hmod
+    exact hmod.symm
+  have even_form (i : ℕ) (h : i % 2 = 0) : i + 1 = 1 + 2 * (i / 2) := by
+    have hi := even_mul i h
+    conv_lhs => rw [hi]
+    exact Nat.add_comm _ _
+  have odd_form (i : ℕ) (h : i % 2 = 1) : i + 1 = 2 * (i / 2 + 1) := by
+    have hi := odd_mul i h
+    conv_lhs => rw [hi]
+    calc 2 * (i / 2) + 1 + 1 = 2 * (i / 2) + 2 := by omega
+      _ = 2 * (i / 2) + 2 * 1 := by omega
+      _ = 2 * (i / 2 + 1) := by rw [← Nat.mul_add]
+  have even_succ (i : ℕ) (h : i % 2 = 0) : (i + 1) / 2 = i / 2 := by
+    rw [even_form i h, Nat.add_mul_div_left 1 (i / 2) (by decide : 0 < 2)]
+    simp
+  have odd_succ (i : ℕ) (h : i % 2 = 1) : (i + 1) / 2 = i / 2 + 1 := by
+    rw [odd_form i h, Nat.mul_div_cancel_left _ (by decide : 0 < 2)]
+  have div_lt (i : ℕ) (hi : i < m) : i / 2 < n := by
+    have hi' : i < 2 * n := by simpa [m] using hi
+    exact Nat.div_lt_of_lt_mul hi'
+  let half (j : Fin m) : Fin n := ⟨j.1 / 2, div_lt j.1 j.2⟩
+  let img : Fin m → V := fun j =>
+    if j.1 % 2 = 0 then w (half j) else wit (half j)
+  have step_nat (i : Fin n) (hlt : i.1 + 1 < n) : i + 1 = ⟨i.1 + 1, hlt⟩ := by
+    apply Fin.ext
+    rw [Fin.val_add, one_val, Nat.mod_eq_of_lt hlt]
+  have build {t : ℕ} (ht : 3 ≤ t) (f : Fin t → V)
+      (adj : ∀ i : ℕ, (hi : i + 1 < t) →
+        G.Adj (f ⟨i, Nat.lt_of_succ_lt hi⟩) (f ⟨i + 1, hi⟩))
+      (close : G.Adj (f ⟨t - 1, by omega⟩) (f ⟨0, by omega⟩))
+      (inj : Function.Injective f) :
+      ∃ (v0 : V) (p : G.Walk v0 v0), p.IsCycle ∧ p.length = t := by
+    let l := List.ofFn f
+    have hne : l ≠ [] := by
+      intro hempty
+      have := List.ofFn_eq_nil_iff.mp hempty
+      omega
+    have nodup : l.Nodup := by
+      rw [List.nodup_ofFn]
+      exact inj
+    have chain : l.IsChain G.Adj := by
+      rw [List.isChain_ofFn]
+      intro i hi
+      simpa using adj i hi
+    have hlong : 3 ≤ l.length := by simp [l, ht]
+    have hclose : G.Adj (l.getLast hne) (l.head hne) := by
+      have hlast : l.getLast hne = f ⟨t - 1, by omega⟩ := by
+        simp [l, List.getLast_eq_getElem, List.getElem_ofFn]
+      have hhead : l.head hne = f ⟨0, by omega⟩ := by
+        simp [l, List.head_eq_getElem, List.getElem_ofFn]
+      simpa [hlast, hhead] using close
+    obtain ⟨p, hp, hpl⟩ := cycle_of_chain l hne nodup chain hlong hclose
+    refine ⟨l.head hne, p, hp, ?_⟩
+    rw [hpl]
+    simp [l]
+  have hadjImg (i : ℕ) (hi : i + 1 < m) :
+      G.Adj (img ⟨i, Nat.lt_of_succ_lt hi⟩) (img ⟨i + 1, hi⟩) := by
+    rcases Nat.mod_two_eq_zero_or_one i with h | h
+    · have hmod : (i + 1) % 2 = 1 := by
+        rw [even_form i h]
+        simpa using (Nat.add_mul_mod_self_left 1 2 (i / 2))
+      have hne : (i + 1) % 2 ≠ 0 := by rw [hmod]; decide
+      have hdiv : (i + 1) / 2 = i / 2 := even_succ i h
+      have hleft : img ⟨i, Nat.lt_of_succ_lt hi⟩ = w ⟨i / 2, div_lt i (Nat.lt_of_succ_lt hi)⟩ := by
+        simp [img, half, if_pos h]
+      have hright : img ⟨i + 1, hi⟩ = wit ⟨i / 2, div_lt i (Nat.lt_of_succ_lt hi)⟩ := by
+        simp [img, half, if_neg hne, hdiv]
+      rw [hleft, hright]
+      exact ((wspec ⟨i / 2, div_lt i (Nat.lt_of_succ_lt hi)⟩).2.1).symm
+    · have hmod : (i + 1) % 2 = 0 := by
+        rw [odd_form i h, Nat.mul_mod_right]
+      have hdiv : (i + 1) / 2 = i / 2 + 1 := odd_succ i h
+      have hlt : i / 2 + 1 < n := by
+        rw [← hdiv]
+        exact div_lt (i + 1) hi
+      have hleft : img ⟨i, Nat.lt_of_succ_lt hi⟩ =
+          wit ⟨i / 2, div_lt i (Nat.lt_of_succ_lt hi)⟩ := by
+        have hne : i % 2 ≠ 0 := by rw [h]; decide
+        simp [img, half, if_neg hne]
+      have hright : img ⟨i + 1, hi⟩ = w ⟨i / 2 + 1, hlt⟩ := by
+        simp [img, half, if_pos hmod, hdiv]
+      have hfin : (⟨i / 2, div_lt i (Nat.lt_of_succ_lt hi)⟩ : Fin n) + 1 = ⟨i / 2 + 1, hlt⟩ :=
+        step_nat ⟨i / 2, div_lt i (Nat.lt_of_succ_lt hi)⟩ hlt
+      rw [hleft, hright, ← hfin]
+      exact (wspec ⟨i / 2, div_lt i (Nat.lt_of_succ_lt hi)⟩).2.2
+  have hlastOdd : (m - 1) % 2 = 1 := by
+    have hm0 : m % 2 = 0 := by simp [m, Nat.mul_mod_right]
+    have hpred : m = m - 1 + 1 := by omega
+    have hmod : ((m - 1) % 2 + 1) % 2 = 0 := by
+      have hsum' : ((m - 1) % 2 + 1 % 2) % 2 = (m - 1 + 1) % 2 := by
+        rw [Nat.add_mod]
+        simp
+      rw [← hpred, hm0] at hsum'
+      simpa using hsum'
+    rcases Nat.mod_two_eq_zero_or_one (m - 1) with h | h
+    · exfalso
+      simp [h] at hmod
+    · exact h
+  have hhalfLast : (m - 1) / 2 = n - 1 := by
+    have hform : 2 * n - 1 = 2 * (n - 1) + 1 := by omega
+    have hm1 : m - 1 = 2 * (n - 1) + 1 := by simpa [m] using hform
+    rw [hm1, Nat.add_comm, Nat.add_mul_div_left 1 (n - 1) (by decide : 0 < 2)]
+    simp
+  have hwrap : (⟨n - 1, by omega⟩ : Fin n) + 1 = 0 := by
+    apply Fin.ext
+    rw [Fin.val_add, one_val]
+    have hlast : ((⟨n - 1, by omega⟩ : Fin n).1) = n - 1 := rfl
+    rw [hlast]
+    have hsum : n - 1 + 1 = n := by omega
+    rw [hsum, Nat.mod_self, Fin.val_zero]
+  have hcloseImg : G.Adj (img ⟨m - 1, by omega⟩) (img ⟨0, by omega⟩) := by
+    have hne : (m - 1) % 2 ≠ 0 := by rw [hlastOdd]; decide
+    have hlast : img ⟨m - 1, by omega⟩ = wit ⟨n - 1, by omega⟩ := by
+      have hhalf : half ⟨m - 1, by omega⟩ = ⟨n - 1, by omega⟩ := Fin.ext hhalfLast
+      simp [img, if_neg hne, hhalf]
+    have hhead : img ⟨0, by omega⟩ = w 0 := by
+      have hzero : half ⟨0, by omega⟩ = 0 := by
+        apply Fin.ext
+        change (0 : ℕ) / 2 = 0
+        decide
+      simp [img, half, if_pos (by decide : (0 : ℕ) % 2 = 0), hzero]
+    have hspec := (wspec ⟨n - 1, by omega⟩).2.2
+    rw [hwrap] at hspec
+    rw [hlast, hhead]
+    exact hspec
+  have hinj : Function.Injective img := by
+    intro a b heq
+    rcases Nat.mod_two_eq_zero_or_one a.1 with ha | ha <;>
+      rcases Nat.mod_two_eq_zero_or_one b.1 with hb | hb
+    · have hverts : w (half a) = w (half b) := by
+        have himga : img a = w (half a) := by
+          unfold img
+          rw [if_pos ha]
+        have himgb : img b = w (half b) := by
+          unfold img
+          rw [if_pos hb]
+        rw [← himga, ← himgb]
+        exact heq
+      have hhalf : half a = half b := by
+        by_cases hne : half a = half b
+        · exact hne
+        · exact (hinjW (half a) (half b) hne hverts).elim
+      apply Fin.ext
+      have hdiv : a.1 / 2 = b.1 / 2 := congrArg Fin.val hhalf
+      rw [even_mul a.1 ha, even_mul b.1 hb, hdiv]
+    · have hhighA : 3 < G.degree (img a) := by
+        have himg : img a = w (half a) := by
+          unfold img
+          rw [if_pos ha]
+        rw [himg]
+        exact hdeg (half a)
+      have hlow : G.degree (img b) = 3 := by
+        have hne : b.1 % 2 ≠ 0 := by rw [hb]; decide
+        have himg : img b = wit (half b) := by
+          unfold img
+          rw [if_neg hne]
+        rw [himg]
+        exact (wspec (half b)).1
+      rw [heq] at hhighA
+      omega
+    · have hlow : G.degree (img a) = 3 := by
+        have hne : a.1 % 2 ≠ 0 := by rw [ha]; decide
+        have himg : img a = wit (half a) := by
+          unfold img
+          rw [if_neg hne]
+        rw [himg]
+        exact (wspec (half a)).1
+      have hhighB : 3 < G.degree (img b) := by
+        have himg : img b = w (half b) := by
+          unfold img
+          rw [if_pos hb]
+        rw [himg]
+        exact hdeg (half b)
+      rw [heq] at hlow
+      omega
+    · have hneA : a.1 % 2 ≠ 0 := by rw [ha]; decide
+      have hneB : b.1 % 2 ≠ 0 := by rw [hb]; decide
+      have hu : wit (half a) = wit (half b) := by
+        have himga : img a = wit (half a) := by
+          unfold img
+          rw [if_neg hneA]
+        have himgb : img b = wit (half b) := by
+          unfold img
+          rw [if_neg hneB]
+        rw [← himga, ← himgb]
+        exact heq
+      have hidx : half a = half b := wit_index (half a) (half b) hu
+      apply Fin.ext
+      have hdiv : a.1 / 2 = b.1 / 2 := congrArg Fin.val hidx
+      rw [odd_mul a.1 ha, odd_mul b.1 hb, hdiv]
+  have hm3 : 3 ≤ m := by omega
+  obtain ⟨v0, path, hp, hpl⟩ := build hm3 img hadjImg hcloseImg hinj
+  refine ⟨k + 1, v0, path, by omega, hp, ?_⟩
+  rw [hpl, show m = 2 * n by simp [m], show n = 2 ^ k by simp [n], Nat.pow_succ, Nat.mul_comm]
+
 theorem solve_restricted (cubic : H1) (mixed : H2) (n : ℕ) :
     ∀ (V : Type) (G : SimpleGraph V) [Fintype V] [DecidableRel G.Adj],
       Fintype.card V + G.edgeFinset.card = n → 3 ≤ G.minDegree →
@@ -3863,8 +4178,14 @@ theorem solve_restricted (cubic : H1) (mixed : H2) (n : ℕ) :
                             · haveI : DecidableEq V := Classical.decEq V
                               exact dyadic_of_witness_core ih G measure minimum
                                 vertexCondition dense
-                            · exact mixed V G minimum mixedDegrees edgeCondition vertexCondition
-                                linked c8 c16 hpre hbridge matched lowTri dense
+                            · by_cases longCycle : ∃ k : ℕ, 4 ≤ k ∧ ∃ w : (Fin (2 ^ k) → V),
+                                  (∀ i, 3 < G.degree (w i)) ∧ (∀ i j, i ≠ j → w i ≠ w j) ∧
+                                  ∀ i, ∃ u, G.degree u = 3 ∧ G.Adj (w i) u ∧
+                                    G.Adj (w (i + 1)) u
+                              · haveI : DecidableEq V := Classical.decEq V
+                                exact dyadic_of_witness_cycle G vertexCondition longCycle
+                              · exact mixed V G minimum mixedDegrees edgeCondition vertexCondition
+                                  linked c8 c16 hpre hbridge matched lowTri dense longCycle
                       · rw [not_forall] at vertexCondition
                         obtain ⟨a, bad⟩ := vertexCondition
                         let S : Set V := {v | v ≠ a}
