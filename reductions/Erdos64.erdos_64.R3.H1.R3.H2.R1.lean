@@ -6332,6 +6332,28 @@ lemma cycle_cubic_ten (hdeg : 3 ≤ G.minDegree) (hcard : Fintype.card V = 10)
               obtain ⟨ha'z2, hb'z2⟩ := linkBoth z2 hz2M (subZ2 hzsym) h3z2 (notBoth z2 hz2in)
               exact give4 ha'z1.symm hb'z1 hb'z2.symm ha'z2 ha'b' hz12
 
+lemma eleven_has_high_degree (hdeg : 3 ≤ G.minDegree) (hcard : Fintype.card V = 11) :
+    ∃ u : V, 4 ≤ G.degree u := by
+  classical
+  by_contra hnone
+  push Not at hnone
+  have h3 : ∀ u : V, G.degree u = 3 := by
+    intro u
+    have hlow : 3 ≤ G.degree u := hdeg.trans (G.minDegree_le_degree u)
+    have hlt : G.degree u < 4 := hnone u
+    omega
+  have hconst : ∑ u : V, G.degree u = Fintype.card V * 3 := by
+    rw [Finset.sum_congr rfl (fun u _ => h3 u)]
+    simp [Finset.sum_const, Finset.card_univ, smul_eq_mul]
+  have htwice := G.sum_degrees_eq_twice_card_edges
+  rw [hconst, hcard] at htwice
+  omega
+
+lemma eleven_degree_at_least_six (hdeg : 3 ≤ G.minDegree) (hcard : Fintype.card V = 11)
+    {v : V} (hv : 6 ≤ G.degree v) :
+    ∃ (k : ℕ) (w : V) (c : G.Walk w w), 2 ≤ k ∧ c.IsCycle ∧ c.length = 2 ^ k :=
+  cycle_of_majority (v := v) hdeg (by rw [hcard]; omega)
+
 theorem at_most_nine : H1 := by
   intro V G _ _ hdeg hcard
   by_cases h9 : Fintype.card V ≤ 9
