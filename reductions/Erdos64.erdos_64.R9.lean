@@ -37,7 +37,9 @@ by an outside vertex with no further neighbor in the set, that set carries a
 smaller minimum-degree-three graph and a dyadic cycle there doubles.
 If successive vertices of a cycle of length 2^k, k at least 4, are joined by a
 vertex off the cycle with no other neighbor on the cycle, inserting those
-vertices doubles the cycle. -/
+vertices doubles the cycle.
+If each step of a cycle of length 2^k, k at least 3, expands to a path of length
+4 through fresh vertices, the resulting cycle has length 2^(k+2). -/
 
 namespace OMA.R_Erdos64_erdos_64_R9
 
@@ -45,42 +47,7 @@ open SimpleGraph Walk Finset
 
 -- Cubic graphs with no 4-cycle and no split second neighborhood.
 def H1 : Prop :=
-  ∀ (V : Type) (G : SimpleGraph V) [Fintype V] [DecidableRel G.Adj],
-    Nonempty V → (∀ v, G.degree v = 3) →
-    (¬ ∃ a b c d, G.Adj a b ∧ G.Adj b c ∧ G.Adj c d ∧ G.Adj d a ∧
-      ([a, b, c, d] : List V).Nodup) →
-    (¬ ∃ v a b c a1 a2 b1 c1,
-      G.Adj v a ∧ G.Adj v b ∧ G.Adj v c ∧
-      G.Adj a a1 ∧ G.Adj a a2 ∧ G.Adj b b1 ∧ G.Adj c c1 ∧
-      G.Adj a1 b1 ∧ G.Adj a2 c1 ∧
-      ([v, a, b, c, a1, a2, b1, c1] : List V).Nodup) →
-    (¬ ∃ v a b x a1 a2 b1 b2,
-      G.Adj v a ∧ G.Adj v b ∧
-      G.Adj a a1 ∧ G.Adj a a2 ∧ G.Adj a1 a2 ∧
-      G.Adj b b1 ∧ G.Adj b b2 ∧ G.Adj b1 b2 ∧
-      G.Adj a1 x ∧ G.Adj b1 x ∧
-      ([v, a, b, x, a1, a2, b1, b2] : List V).Nodup) →
-    (¬ ∃ (m a b k : ℕ) (u : V) (c1 c2 : G.Walk u u),
-      1 ≤ m ∧ 1 ≤ a ∧ 1 ≤ b ∧ 2 ≤ k ∧ a+b = 2^k ∧
-      c1.IsCycle ∧ c2.IsCycle ∧
-      c1.length = a+m ∧ c2.length = b+m ∧
-      c1.getVert m = c2.getVert m ∧
-      (c1.drop m).support.tail.Disjoint (c2.drop m).reverse.support.tail) →
-    (¬ ∀ v, ∃ a b, G.Adj v a ∧ G.Adj v b ∧ G.Adj a b) →
-    (¬ ∃ (v : V) (c : G.Walk v v), c.IsCycle ∧ c.length = 8) →
-    (¬ ∃ (v : V) (c : G.Walk v v), c.IsCycle ∧ c.length = 16) →
-    (∀ u v, G.Reachable u v) →
-    (∀ a b, G.Adj a b → (G.deleteEdges {s(a, b)}).Reachable a b) →
-    (¬ ∃ S : Finset V, (∃ x, x ∈ S) ∧ (∃ x, x ∉ S) ∧
-      ∀ x ∈ S, ∃ a b c, a ≠ b ∧ a ≠ c ∧ b ≠ c ∧ a ≠ x ∧ b ≠ x ∧ c ≠ x ∧
-        a ∈ S ∧ b ∈ S ∧ c ∈ S ∧
-        (∃ u, u ∉ S ∧ (∀ z ∈ S, G.Adj u z → z = x ∨ z = a) ∧ G.Adj x u ∧ G.Adj a u) ∧
-        (∃ v, v ∉ S ∧ (∀ z ∈ S, G.Adj v z → z = x ∨ z = b) ∧ G.Adj x v ∧ G.Adj b v) ∧
-        (∃ w, w ∉ S ∧ (∀ z ∈ S, G.Adj w z → z = x ∨ z = c) ∧ G.Adj x w ∧ G.Adj c w)) →
-    (¬ ∃ k : ℕ, 4 ≤ k ∧ ∃ w : (Fin (2^k) → V), (∀ i j, i ≠ j → w i ≠ w j) ∧
-      ∀ i, ∃ u, (∀ j, u ≠ w j ∧ (G.Adj u (w j) → j = i ∨ j = i + 1)) ∧
-        G.Adj (w i) u ∧ G.Adj (w (i+1)) u) →
-    ∃ (k : ℕ) (v : V) (c : G.Walk v v), 2 ≤ k ∧ c.IsCycle ∧ c.length = 2 ^ k
+  ∀ (V : Type) (G : SimpleGraph V) [Fintype V] [DecidableRel G.Adj], Nonempty V → (∀ v, G.degree v = 3) → (¬ ∃ a b c d, G.Adj a b ∧ G.Adj b c ∧ G.Adj c d ∧ G.Adj d a ∧ ([a, b, c, d] : List V).Nodup) → (¬ ∃ v a b c a1 a2 b1 c1, G.Adj v a ∧ G.Adj v b ∧ G.Adj v c ∧ G.Adj a a1 ∧ G.Adj a a2 ∧ G.Adj b b1 ∧ G.Adj c c1 ∧ G.Adj a1 b1 ∧ G.Adj a2 c1 ∧ ([v, a, b, c, a1, a2, b1, c1] : List V).Nodup) → (¬ ∃ v a b x a1 a2 b1 b2, G.Adj v a ∧ G.Adj v b ∧ G.Adj a a1 ∧ G.Adj a a2 ∧ G.Adj a1 a2 ∧ G.Adj b b1 ∧ G.Adj b b2 ∧ G.Adj b1 b2 ∧ G.Adj a1 x ∧ G.Adj b1 x ∧ ([v, a, b, x, a1, a2, b1, b2] : List V).Nodup) → (¬ ∃ (m a b k : ℕ) (u : V) (c1 c2 : G.Walk u u), 1 ≤ m ∧ 1 ≤ a ∧ 1 ≤ b ∧ 2 ≤ k ∧ a+b = 2^k ∧ c1.IsCycle ∧ c2.IsCycle ∧ c1.length = a+m ∧ c2.length = b+m ∧ c1.getVert m = c2.getVert m ∧ (c1.drop m).support.tail.Disjoint (c2.drop m).reverse.support.tail) → (¬ ∀ v, ∃ a b, G.Adj v a ∧ G.Adj v b ∧ G.Adj a b) → (¬ ∃ (v : V) (c : G.Walk v v), c.IsCycle ∧ c.length = 8) → (¬ ∃ (v : V) (c : G.Walk v v), c.IsCycle ∧ c.length = 16) → (∀ u v, G.Reachable u v) → (∀ a b, G.Adj a b → (G.deleteEdges {s(a, b)}).Reachable a b) → (¬ ∃ S : Finset V, (∃ x, x ∈ S) ∧ (∃ x, x ∉ S) ∧ ∀ x ∈ S, ∃ a b c, a ≠ b ∧ a ≠ c ∧ b ≠ c ∧ a ≠ x ∧ b ≠ x ∧ c ≠ x ∧ a ∈ S ∧ b ∈ S ∧ c ∈ S ∧ (∃ u, u ∉ S ∧ (∀ z ∈ S, G.Adj u z → z = x ∨ z = a) ∧ G.Adj x u ∧ G.Adj a u) ∧ (∃ v, v ∉ S ∧ (∀ z ∈ S, G.Adj v z → z = x ∨ z = b) ∧ G.Adj x v ∧ G.Adj b v) ∧ (∃ w, w ∉ S ∧ (∀ z ∈ S, G.Adj w z → z = x ∨ z = c) ∧ G.Adj x w ∧ G.Adj c w)) → (¬ ∃ k : ℕ, 4 ≤ k ∧ ∃ w : (Fin (2^k) → V), (∀ i j, i ≠ j → w i ≠ w j) ∧ ∀ i, ∃ u, (∀ j, u ≠ w j ∧ (G.Adj u (w j) → j = i ∨ j = i + 1)) ∧ G.Adj (w i) u ∧ G.Adj (w (i+1)) u) → (¬ ∃ k : ℕ, 3≤k ∧ ∃ f : (Fin (2^k)→Fin 4→V), (∀ i j p q, i≠j ∨ p≠q → f i p≠f j q) ∧ ∀ i, G.Adj (f i 0) (f i 1) ∧ G.Adj (f i 1) (f i 2) ∧ G.Adj (f i 2) (f i 3) ∧ G.Adj (f i 3) (f (i+1) 0)) → ∃ (k : ℕ) (v : V) (c : G.Walk v v), 2 ≤ k ∧ c.IsCycle ∧ c.length = 2 ^ k
 
 -- The noncubic case after removing dispensable edges and vertices.
 def H2 : Prop :=
@@ -4470,6 +4437,184 @@ theorem dyadic_of_private_cycle
   refine ⟨k + 1, v0, path, by omega, hp, ?_⟩
   rw [hpl, show m = 2 * n by simp [m], show n = 2 ^ k by simp [n], Nat.pow_succ, Nat.mul_comm]
 
+/-- A cycle of length 2^k, k at least 3, with each step expanded to a path of
+length 4 on fresh vertices, is a cycle of length 2^(k+2). -/
+theorem dyadic_of_quarter
+    {V : Type} (G : SimpleGraph V) [DecidableRel G.Adj]
+    (quarter : ∃ k : ℕ, 3 ≤ k ∧ ∃ f : (Fin (2 ^ k) → Fin 4 → V),
+      (∀ i j p q, i ≠ j ∨ p ≠ q → f i p ≠ f j q) ∧
+      ∀ i, G.Adj (f i 0) (f i 1) ∧ G.Adj (f i 1) (f i 2) ∧
+        G.Adj (f i 2) (f i 3) ∧ G.Adj (f i 3) (f (i + 1) 0)) :
+    ∃ (k : ℕ) (v : V) (c : G.Walk v v), 2 ≤ k ∧ c.IsCycle ∧ c.length = 2 ^ k := by
+  classical
+  obtain ⟨k, hk, rest⟩ := quarter
+  obtain ⟨f, hinj, hstep⟩ := rest
+  let n := 2 ^ k
+  have h8 : 8 ≤ n := by
+    have hpow : (8 : ℕ) = 2 ^ 3 := by decide
+    simpa [n, hpow] using Nat.pow_le_pow_right (by decide : (0 : ℕ) < 2) hk
+  haveI : NeZero n := ⟨by omega⟩
+  have h1n : 1 < n := by omega
+  let m := 4 * n
+  have hm : 3 ≤ m := by simp [m, n]; omega
+  have b_of (j : ℕ) (hj : j < m) : j / 4 < n :=
+    Nat.div_lt_of_lt_mul (by simpa [m] using hj)
+  let block (j : Fin m) : Fin n := ⟨j.1 / 4, b_of j.1 j.2⟩
+  let slot (j : Fin m) : Fin 4 := ⟨j.1 % 4, Nat.mod_lt j.1 (by decide : 0 < 4)⟩
+  let img : Fin m → V := fun j => f (block j) (slot j)
+  have idx_form (i : ℕ) : i = 4 * (i / 4) + i % 4 := (Nat.div_add_mod i 4).symm
+  have mod_step (i r : ℕ) (hr : i % 4 = r) (hr3 : r < 3) :
+      (i + 1) % 4 = r + 1 ∧ (i + 1) / 4 = i / 4 := by
+    have hform : i + 1 = 4 * (i / 4) + (r + 1) := by
+      have h := idx_form i
+      omega
+    refine ⟨?_, ?_⟩
+    · rw [hform, Nat.mul_add_mod_self_left, Nat.mod_eq_of_lt (by omega : r + 1 < 4)]
+    · rw [hform, Nat.add_comm, Nat.add_mul_div_left (r + 1) (i / 4) (by decide : 0 < 4),
+        Nat.div_eq_of_lt (by omega : r + 1 < 4), Nat.zero_add]
+  have mod_carry (i : ℕ) (hr : i % 4 = 3) :
+      (i + 1) % 4 = 0 ∧ (i + 1) / 4 = i / 4 + 1 := by
+    have hform : i + 1 = 4 * (i / 4 + 1) := by
+      have h := idx_form i
+      omega
+    refine ⟨?_, ?_⟩
+    · rw [hform, Nat.mul_mod_right]
+    · rw [hform, Nat.mul_div_cancel_left _ (by decide : 0 < 4)]
+  have fin4 (r : ℕ) (hr : r < 4) : ((⟨r, hr⟩ : Fin 4).1) = r := rfl
+  have hadj (i : ℕ) (hi : i + 1 < m) :
+      G.Adj (img ⟨i, Nat.lt_of_succ_lt hi⟩) (img ⟨i + 1, hi⟩) := by
+    have hi0 : i < m := Nat.lt_of_succ_lt hi
+    have hslot : i % 4 = 0 ∨ i % 4 = 1 ∨ i % 4 = 2 ∨ i % 4 = 3 := by
+      have := Nat.mod_lt i (by decide : 0 < 4)
+      omega
+    rcases hslot with h0 | h1 | h2 | h3
+    · have hnext := (mod_step i 0 h0 (by decide)).1
+      have hdiv := (mod_step i 0 h0 (by decide)).2
+      have hb : block ⟨i + 1, hi⟩ = block ⟨i, hi0⟩ := Fin.ext (by simp [block, hdiv])
+      have hsL : slot ⟨i, hi0⟩ = 0 := by
+        apply Fin.ext
+        simp [slot, h0, Fin.val_zero]
+      have hsR : slot ⟨i + 1, hi⟩ = 1 := by
+        apply Fin.ext
+        simp [slot, hnext, fin4 1 (by decide : 1 < 4)]
+      unfold img
+      rw [hsL, hsR, hb]
+      exact (hstep (block ⟨i, hi0⟩)).1
+    · have hnext := (mod_step i 1 h1 (by decide)).1
+      have hdiv := (mod_step i 1 h1 (by decide)).2
+      have hb : block ⟨i + 1, hi⟩ = block ⟨i, hi0⟩ := Fin.ext (by simp [block, hdiv])
+      have hsL : slot ⟨i, hi0⟩ = 1 := by
+        apply Fin.ext
+        simp [slot, h1, fin4 1 (by decide : 1 < 4)]
+      have hsR : slot ⟨i + 1, hi⟩ = 2 := by
+        apply Fin.ext
+        simp [slot, hnext, fin4 2 (by decide : 2 < 4)]
+      unfold img
+      rw [hsL, hsR, hb]
+      exact (hstep (block ⟨i, hi0⟩)).2.1
+    · have hnext := (mod_step i 2 h2 (by decide)).1
+      have hdiv := (mod_step i 2 h2 (by decide)).2
+      have hb : block ⟨i + 1, hi⟩ = block ⟨i, hi0⟩ := Fin.ext (by simp [block, hdiv])
+      have hsL : slot ⟨i, hi0⟩ = 2 := by
+        apply Fin.ext
+        simp [slot, h2, fin4 2 (by decide : 2 < 4)]
+      have hsR : slot ⟨i + 1, hi⟩ = 3 := by
+        apply Fin.ext
+        simp [slot, hnext, fin4 3 (by decide : 3 < 4)]
+      unfold img
+      rw [hsL, hsR, hb]
+      exact (hstep (block ⟨i, hi0⟩)).2.2.1
+    · have hnext := (mod_carry i h3).1
+      have hdiv := (mod_carry i h3).2
+      have hq : i / 4 + 1 < n := by
+        have hlt : (i + 1) / 4 < n := b_of (i + 1) hi
+        rw [hdiv] at hlt
+        exact hlt
+      have one_val : ((1 : Fin n).1) = 1 := Nat.mod_eq_of_lt h1n
+      have hblock : block ⟨i + 1, hi⟩ = block ⟨i, hi0⟩ + 1 := by
+        apply Fin.ext
+        rw [Fin.val_add, one_val]
+        simp [block, hdiv, Nat.mod_eq_of_lt hq]
+      have hsL : slot ⟨i, hi0⟩ = 3 := by
+        apply Fin.ext
+        simp [slot, h3, fin4 3 (by decide : 3 < 4)]
+      have hsR : slot ⟨i + 1, hi⟩ = 0 := by
+        apply Fin.ext
+        simp [slot, hnext, Fin.val_zero]
+      unfold img
+      rw [hsL, hsR, hblock]
+      exact (hstep (block ⟨i, hi0⟩)).2.2.2
+  have hlastMod : (m - 1) % 4 = 3 := by
+    have hform : m - 1 = 4 * (n - 1) + 3 := by simp [m]; omega
+    rw [hform, Nat.mul_add_mod_self_left, Nat.mod_eq_of_lt (by decide : 3 < 4)]
+  have hlastDiv : (m - 1) / 4 = n - 1 := by
+    have hform : m - 1 = 4 * (n - 1) + 3 := by simp [m]; omega
+    rw [hform, Nat.add_comm, Nat.add_mul_div_left 3 (n - 1) (by decide : 0 < 4),
+      Nat.div_eq_of_lt (by decide : 3 < 4), Nat.zero_add]
+  have one_val : ((1 : Fin n).1) = 1 := Nat.mod_eq_of_lt h1n
+  have hwrap : (⟨n - 1, by omega⟩ : Fin n) + 1 = 0 := by
+    apply Fin.ext
+    rw [Fin.val_add, one_val]
+    have hlast : ((⟨n - 1, by omega⟩ : Fin n).1) = n - 1 := rfl
+    rw [hlast]
+    have hsum : n - 1 + 1 = n := by omega
+    rw [hsum, Nat.mod_self, Fin.val_zero]
+  have hcloseImg : G.Adj (img ⟨m - 1, by omega⟩) (img ⟨0, by omega⟩) := by
+    have hsL : slot ⟨m - 1, by omega⟩ = 3 := by
+      apply Fin.ext
+      simp [slot, hlastMod, fin4 3 (by decide : 3 < 4)]
+    have hbL : block ⟨m - 1, by omega⟩ = ⟨n - 1, by omega⟩ := by
+      apply Fin.ext
+      simp [block, hlastDiv]
+    have hsR : slot ⟨0, by omega⟩ = 0 := by
+      apply Fin.ext
+      simp [slot, Fin.val_zero]
+    have hbR : block ⟨0, by omega⟩ = 0 := by
+      apply Fin.ext
+      simp [block, Fin.val_zero]
+    unfold img
+    rw [hsL, hbL, hsR, hbR]
+    have hlast : G.Adj (f ⟨n - 1, by omega⟩ 3) (f (⟨n - 1, by omega⟩ + 1) 0) :=
+      (hstep ⟨n - 1, by omega⟩).2.2.2
+    have hv : f (⟨n - 1, by omega⟩ + 1) 0 = f 0 0 := by rw [hwrap]
+    exact hv ▸ hlast
+  have hinjImg : Function.Injective img := by
+    intro a b heq
+    by_cases hb : block a = block b
+    · by_cases hs : slot a = slot b
+      · apply Fin.ext
+        have hv1 : a.1 / 4 = b.1 / 4 := by simpa [block] using congrArg Fin.val hb
+        have hv2 : a.1 % 4 = b.1 % 4 := by simpa [slot] using congrArg Fin.val hs
+        have hrecon (t : ℕ) : t = 4 * (t / 4) + t % 4 := (Nat.div_add_mod t 4).symm
+        rw [hrecon a.1, hrecon b.1, hv1, hv2]
+      · exact (hinj (block a) (block b) (slot a) (slot b) (Or.inr hs) heq).elim
+    · exact (hinj (block a) (block b) (slot a) (slot b) (Or.inl hb) heq).elim
+  let l := List.ofFn img
+  have hne : l ≠ [] := by
+    intro hempty
+    have := List.ofFn_eq_nil_iff.mp hempty
+    omega
+  have nodup : l.Nodup := by
+    rw [List.nodup_ofFn]
+    exact hinjImg
+  have chain : l.IsChain G.Adj := by
+    rw [List.isChain_ofFn]
+    intro i hi
+    simpa using hadj i hi
+  have hlong : 3 ≤ l.length := by simp [l, hm]
+  have hclose : G.Adj (l.getLast hne) (l.head hne) := by
+    have hlast : l.getLast hne = img ⟨m - 1, by omega⟩ := by
+      simp [l, List.getLast_eq_getElem, List.getElem_ofFn]
+    have hhead : l.head hne = img ⟨0, by omega⟩ := by
+      simp [l, List.head_eq_getElem, List.getElem_ofFn]
+    simpa [hlast, hhead] using hcloseImg
+  obtain ⟨path, hp, hpl⟩ := cycle_of_chain l hne nodup chain hlong hclose
+  refine ⟨k + 2, l.head hne, path, by omega, hp, ?_⟩
+  rw [hpl, List.length_ofFn]
+  simp only [m, n]
+  have h4 : (4 : ℕ) = 2 ^ 2 := by decide
+  rw [h4, ← Nat.pow_add, Nat.add_comm]
+
 /-- Consecutive higher-degree vertices on a cycle of length 2^k, k at least 4,
 joined by degree-three vertices, give a cycle of length 2^(k+1). -/
 theorem dyadic_of_witness_cycle
@@ -4933,8 +5078,14 @@ theorem solve_restricted (cubic : H1) (mixed : H2) (n : ℕ) :
                                 G.Adj (w i) u ∧ G.Adj (w (i+1)) u
                           · haveI : DecidableEq V := Classical.decEq V
                             exact dyadic_of_private_cycle G privateCycle
-                          · exact cubic V G inferInstance uniform square split linked sharedArc
-                              covered c8 c16 hpre hbridge privateCore privateCycle
+                          · by_cases quarter : ∃ k : ℕ, 3 ≤ k ∧
+                                ∃ f : (Fin (2 ^ k) → Fin 4 → V),
+                                  (∀ i j p q, i ≠ j ∨ p ≠ q → f i p ≠ f j q) ∧
+                                  ∀ i, G.Adj (f i 0) (f i 1) ∧ G.Adj (f i 1) (f i 2) ∧
+                                    G.Adj (f i 2) (f i 3) ∧ G.Adj (f i 3) (f (i + 1) 0)
+                            · exact dyadic_of_quarter G quarter
+                            · exact cubic V G inferInstance uniform square split linked sharedArc
+                                covered c8 c16 hpre hbridge privateCore privateCycle quarter
                     have mixedDegrees : ∃ v, 3 < G.degree v := by
                       rw [not_forall] at uniform
                       obtain ⟨v, hv⟩ := uniform
