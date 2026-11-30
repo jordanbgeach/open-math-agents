@@ -2,10 +2,11 @@ import OMAReductions.R_Erdos64_erdos_64_R3_H1_R3
 import Mathlib.Combinatorics.SimpleGraph.Clique
 import Mathlib.Combinatorics.SimpleGraph.Finite
 
-/-! Graphs on at most nine vertices, and graphs with four vertices spanning at
-least five edges, have a 4-cycle when the minimum degree is at least 3. The
-2-connected case on ten or more vertices, with no such four vertices and some
-pair at distance greater than 2, stays open. -/
+/-! Graphs on at most nine vertices, ten-vertex graphs with a vertex of degree
+at least 5, and graphs with four vertices spanning at least five edges, have a
+4-cycle when the minimum degree is at least 3. The 2-connected case on ten
+vertices with every degree at most 4, and every larger order, with no such
+four vertices and some pair at distance greater than 2, stays open. -/
 
 namespace OMA.R_Erdos64_erdos_64_R3_H1_R3_H2_R1
 
@@ -14,7 +15,7 @@ open SimpleGraph
 def H1 : Prop :=
   ∀ (V : Type) (G : SimpleGraph V) [Fintype V] [DecidableRel G.Adj],
     3 ≤ G.minDegree →
-    Fintype.card V ≤ 9 →
+    (Fintype.card V ≤ 9 ∨ Fintype.card V = 10 ∧ ∃ u : V, 5 ≤ G.degree u) →
     ∃ (k : ℕ) (v : V) (c : G.Walk v v), 2 ≤ k ∧ c.IsCycle ∧ c.length = 2 ^ k
 
 def H2 : Prop :=
@@ -33,6 +34,7 @@ def H3 : Prop :=
       ∃ x ∈ S, x ≠ a ∧ ∃ y ∉ S, G.Adj x y) →
     ¬ (∀ u v : V, ∃ p : G.Walk u v, p.length ≤ 2) →
     10 ≤ Fintype.card V →
+    (Fintype.card V = 10 → ∀ u : V, G.degree u ≤ 4) →
     ¬ (∃ a b c d : V, a ≠ b ∧ a ≠ c ∧ a ≠ d ∧ b ≠ c ∧ b ≠ d ∧ c ≠ d ∧
       5 ≤ (if G.Adj a b then 1 else 0) + (if G.Adj a c then 1 else 0) +
         (if G.Adj a d then 1 else 0) + (if G.Adj b c then 1 else 0) +
@@ -1521,6 +1523,110 @@ lemma cycle_high_nine (hdeg : 3 ≤ G.minDegree) (hcard : Fintype.card V = 9) {u
     omega
   exact cycle_of_at_most_three_misses hdeg (by omega) hm
 
+lemma cycle_of_majority (hdeg : 3 ≤ G.minDegree) {v : V}
+    (hhalf : Fintype.card V ≤ 2 * G.degree v) :
+    ∃ (k : ℕ) (w : V) (c : G.Walk w w), 2 ≤ k ∧ c.IsCycle ∧ c.length = 2 ^ k := by
+  classical
+  let N := G.neighborFinset v
+  let missed := (Finset.univ.erase v) \ N
+  have hNeq : N = G.neighborFinset v := rfl
+  have hN : N.card = G.degree v := by rw [hNeq, card_neighborFinset_eq_degree]
+  have hraw : missed.card = Fintype.card V - 1 - G.degree v := by
+    rw [show missed = (Finset.univ.erase v) \ G.neighborFinset v from rfl]
+    exact outside_card rfl rfl
+  by_cases hhit : ∃ x ∈ missed, 2 ≤ (G.neighborFinset x ∩ N).card
+  · obtain ⟨x, hx, h2⟩ := hhit
+    have hx1 := Finset.mem_sdiff.mp hx
+    exact cycle_from_two_hits ((Finset.mem_erase.mp hx1.1).1).symm (by rwa [hNeq] at h2)
+  · push Not at hhit
+    have hits_le (t : V) (ht : t ∈ missed) : (G.neighborFinset t ∩ N).card ≤ 1 := by
+      have hnot := hhit t ht
+      omega
+    by_cases hbare : ∃ d ∈ N, (G.neighborFinset d ∩ missed).card = 0
+    · obtain ⟨d, hdN, hd0⟩ := hbare
+      have hdv : G.Adj v d := (G.mem_neighborFinset v d).mp hdN
+      have hvmem : v ∈ G.neighborFinset d := (G.mem_neighborFinset d v).mpr hdv.symm
+      have hcardd : 2 ≤ ((G.neighborFinset d).erase v).card := by
+        rw [Finset.card_erase_of_mem hvmem, card_neighborFinset_eq_degree]
+        have hlow := hdeg.trans (G.minDegree_le_degree d)
+        omega
+      have hsub : (G.neighborFinset d).erase v ⊆ N.erase d := by
+        intro t ht
+        have ht' := Finset.mem_of_mem_erase ht
+        have hdt := (G.mem_neighborFinset d t).mp ht'
+        have htv : t ≠ v := (Finset.mem_erase.mp ht).1
+        have htm : t ∉ missed := by
+          intro hm
+          have hmem : t ∈ G.neighborFinset d ∩ missed := Finset.mem_inter.mpr ⟨ht', hm⟩
+          have hpos := Finset.card_pos.mpr ⟨t, hmem⟩
+          omega
+        have htN : t ∈ N := by
+          by_contra htN
+          exact htm (Finset.mem_sdiff.mpr ⟨Finset.mem_erase.mpr ⟨htv, Finset.mem_univ t⟩, htN⟩)
+        exact Finset.mem_erase.mpr ⟨hdt.ne.symm, htN⟩
+      obtain ⟨a, ha⟩ := Finset.card_pos.mp (by omega : 0 < ((G.neighborFinset d).erase v).card)
+      have hresta : 0 < (((G.neighborFinset d).erase v).erase a).card := by
+        rw [Finset.card_erase_of_mem ha]; omega
+      obtain ⟨b, hb⟩ := Finset.card_pos.mp hresta
+      have ha' := Finset.mem_of_mem_erase ha
+      have hb1 := Finset.mem_of_mem_erase hb
+      have hb' := Finset.mem_of_mem_erase hb1
+      have hab : a ≠ b := (Finset.mem_erase.mp hb).1.symm
+      have hae : G.Adj d a := (G.mem_neighborFinset d a).mp ha'
+      have hbe : G.Adj d b := (G.mem_neighborFinset d b).mp hb'
+      have haN := hsub ha
+      have hbN := hsub hb1
+      obtain ⟨cyc, hcyc, hlen⟩ :=
+        OMA.R_Erdos64_erdos_64_R3_H1_R3.exists_cycle4 hae
+          ((G.mem_neighborFinset v a).mp (Finset.mem_of_mem_erase haN)).symm
+          ((G.mem_neighborFinset v b).mp (Finset.mem_of_mem_erase hbN)) hbe.symm hdv.ne.symm hab
+      exact of_cycle4 hcyc hlen
+    · push Not at hbare
+      have cover_pos (d : V) (hd : d ∈ N) : ∃ x, x ∈ missed ∧ G.Adj d x := by
+        have hne : (G.neighborFinset d ∩ missed).card ≠ 0 := hbare d hd
+        have hpos : 0 < (G.neighborFinset d ∩ missed).card := by omega
+        obtain ⟨x, hx⟩ := Finset.card_pos.mp hpos
+        exact ⟨x, (Finset.mem_inter.mp hx).2,
+          (G.mem_neighborFinset d x).mp (Finset.mem_inter.mp hx).1⟩
+      let f : V → V := fun d => if hd : d ∈ N then Classical.choose (cover_pos d hd) else d
+      have hf (d : V) (hd : d ∈ N) : f d ∈ missed ∧ G.Adj d (f d) := by
+        have hfd : f d = Classical.choose (cover_pos d hd) := by
+          unfold f
+          rw [dif_pos hd]
+        rw [hfd]
+        exact Classical.choose_spec (cover_pos d hd)
+      have hinj : Set.InjOn f (N : Set V) := by
+        intro d1 hd1 d2 hd2 heq
+        by_contra hne
+        have hd1N : d1 ∈ N := Finset.mem_coe.mp hd1
+        have hd2N : d2 ∈ N := Finset.mem_coe.mp hd2
+        have hx1 : G.Adj d1 (f d1) := (hf d1 hd1N).2
+        have hx2 : G.Adj d2 (f d1) := heq ▸ (hf d2 hd2N).2
+        have h1 : d1 ∈ G.neighborFinset (f d1) ∩ N :=
+          Finset.mem_inter.mpr ⟨(G.mem_neighborFinset (f d1) d1).mpr hx1.symm, hd1N⟩
+        have h2 : d2 ∈ (G.neighborFinset (f d1) ∩ N).erase d1 :=
+          Finset.mem_erase.mpr ⟨Ne.symm hne,
+            Finset.mem_inter.mpr ⟨(G.mem_neighborFinset (f d1) d2).mpr hx2.symm, hd2N⟩⟩
+        have hge : 2 ≤ (G.neighborFinset (f d1) ∩ N).card := by
+          have hsubeq := Finset.card_erase_of_mem h1
+          have hpos := Finset.card_pos.mpr ⟨d2, h2⟩
+          omega
+        have hle := hits_le (f d1) (hf d1 hd1N).1
+        omega
+      have hsubimg : N.image f ⊆ missed := by
+        intro x hx
+        obtain ⟨d, hd, hdeq⟩ := Finset.mem_image.mp hx
+        rw [← hdeq]
+        exact (hf d hd).1
+      have hfalse : False := by
+        have hle : (N.image f).card ≤ missed.card := Finset.card_le_card hsubimg
+        have hcardimg : (N.image f).card = G.degree v := by
+          rw [Finset.card_image_of_injOn hinj, hN]
+        rw [hcardimg, hraw] at hle
+        have hlt := G.degree_lt_card_verts v
+        omega
+      exact hfalse.elim
+
 lemma cycle_deg4_nine (hdeg : 3 ≤ G.minDegree) (hcard : Fintype.card V = 9) {v : V}
     (hv : G.degree v = 4) :
     ∃ (k : ℕ) (w : V) (c : G.Walk w w), 2 ≤ k ∧ c.IsCycle ∧ c.length = 2 ^ k := by
@@ -1851,19 +1957,32 @@ theorem small_order (hdeg : 3 ≤ G.minDegree) (hcard : Fintype.card V ≤ 9) :
   · exact cycle_on_nine hdeg h9
 
 theorem at_most_nine : H1 := by
-  intro V G _ _ hdeg hcard
-  exact small_order hdeg hcard
+  intro V G _ _ hdeg hsplit
+  rcases hsplit with h9 | ⟨h10, u, hu⟩
+  · exact small_order hdeg h9
+  · have hhalf : Fintype.card V ≤ 2 * G.degree u := by
+      rw [h10]
+      omega
+    exact cycle_of_majority hdeg hhalf
 
 theorem main : H1 → H2 → H3 → OMA.R_Erdos64_erdos_64_R3_H1_R3.H2 := by
   intro small dense far V G _ _ hdeg hcut hfar
   classical
-  by_cases hcard : Fintype.card V ≤ 9
-  · exact small V G hdeg hcard
+  by_cases hsmall : Fintype.card V ≤ 9 ∨
+      Fintype.card V = 10 ∧ ∃ u : V, 5 ≤ G.degree u
+  · exact small V G hdeg hsmall
   · by_cases hk : ∃ a b c d : V, a ≠ b ∧ a ≠ c ∧ a ≠ d ∧ b ≠ c ∧ b ≠ d ∧ c ≠ d ∧
         5 ≤ (if G.Adj a b then 1 else 0) + (if G.Adj a c then 1 else 0) +
           (if G.Adj a d then 1 else 0) + (if G.Adj b c then 1 else 0) +
           (if G.Adj b d then 1 else 0) + (if G.Adj c d then 1 else 0)
     · exact dense V G hdeg hk
-    · exact far V G hdeg hcut hfar (by omega) hk
+    · have hbig : 10 ≤ Fintype.card V := by
+        by_contra hlt
+        exact hsmall (Or.inl (by omega))
+      have hdeg4 : Fintype.card V = 10 → ∀ u : V, G.degree u ≤ 4 := by
+        intro h10 u
+        by_contra hgt
+        exact hsmall (Or.inr ⟨h10, u, by omega⟩)
+      exact far V G hdeg hcut hfar hbig hdeg4 hk
 
 end OMA.R_Erdos64_erdos_64_R3_H1_R3_H2_R1
