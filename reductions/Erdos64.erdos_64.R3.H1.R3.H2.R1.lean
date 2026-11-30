@@ -272,6 +272,17 @@ lemma cycle_of_dense {a b c d : V}
       OMA.R_Erdos64_erdos_64_R3_H1_R3.exists_cycle4 hac' hbc'.symm hbd' had'.symm hab hcd
     exact of_cycle4 hw hlen
 
+lemma cycle_of_neighborhood_wedge {v a b c : V}
+    (hva : G.Adj v a) (hvb : G.Adj v b) (hvc : G.Adj v c)
+    (hab : G.Adj a b) (hbc : G.Adj b c) (hac : a ≠ c) :
+    ∃ (k : ℕ) (w : V) (p : G.Walk w w), 2 ≤ k ∧ p.IsCycle ∧ p.length = 2 ^ k := by
+  have hcount : 5 ≤ (if G.Adj v a then 1 else 0) + (if G.Adj v b then 1 else 0) +
+      (if G.Adj v c then 1 else 0) + (if G.Adj a b then 1 else 0) +
+      (if G.Adj a c then 1 else 0) + (if G.Adj b c then 1 else 0) := by
+    rw [if_pos hva, if_pos hvb, if_pos hvc, if_pos hab, if_pos hbc]
+    omega
+  exact cycle_of_dense hva.ne hvb.ne hvc.ne hab.ne hac hbc.ne hcount
+
 theorem dense_four : H2 := by
   intro V G _ _ _ h
   obtain ⟨a, b, c, d, hab, hac, had, hbc, hbd, hcd, hcount⟩ := h
@@ -6559,6 +6570,11 @@ lemma eleven_degree_at_least_six (hdeg : 3 ≤ G.minDegree) (hcard : Fintype.car
   cycle_of_majority (v := v) hdeg (by rw [hcard]; omega)
 
 
+
+lemma cycle_on_twelve_high (hdeg : 3 ≤ G.minDegree) (hcard : Fintype.card V = 12) {v : V}
+    (hv : 6 ≤ G.degree v) :
+    ∃ (k : ℕ) (w : V) (c : G.Walk w w), 2 ≤ k ∧ c.IsCycle ∧ c.length = 2 ^ k :=
+  cycle_of_majority (v := v) hdeg (by rw [hcard]; omega)
 
 lemma ten_case (hdeg : 3 ≤ G.minDegree) (h10 : Fintype.card V = 10) :
     ∃ (k : ℕ) (v : V) (c : G.Walk v v), 2 ≤ k ∧ c.IsCycle ∧ c.length = 2 ^ k := by
