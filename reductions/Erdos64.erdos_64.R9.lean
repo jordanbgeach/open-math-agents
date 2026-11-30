@@ -35,6 +35,7 @@ subgraph is strictly smaller and a dyadic cycle there is a dyadic cycle.
 If a proper set has three neighbors inside it for every vertex, each joined
 by an outside vertex with no further neighbor in the set, that set carries a
 smaller minimum-degree-three graph and a dyadic cycle there doubles.
+The same private paths are excluded when some degree exceeds three.
 If successive vertices of a cycle of length 2^k, k at least 4, are joined by a
 vertex off the cycle with no other neighbor on the cycle, inserting those
 vertices doubles the cycle.
@@ -51,11 +52,11 @@ open SimpleGraph Walk Finset
 
 -- Cubic graphs with no 4-cycle and no split second neighborhood.
 def H1 : Prop :=
-  ∀(V:Type) (G:SimpleGraph V)[Fintype V] [DecidableRel G.Adj],Nonempty V→(∀ v,G.degree v=3)→(¬∃ a b c d,G.Adj a b∧G.Adj b c∧G.Adj c d∧G.Adj d a∧([a,b,c,d]:List V).Nodup)→(¬∃ v a b c a1 a2 b1 c1,G.Adj v a∧G.Adj v b∧G.Adj v c∧G.Adj a a1∧G.Adj a a2∧G.Adj b b1∧G.Adj c c1∧G.Adj a1 b1∧G.Adj a2 c1∧([v,a,b,c,a1,a2,b1,c1]:List V).Nodup)→(¬∃ v a b x a1 a2 b1 b2,G.Adj v a∧G.Adj v b∧G.Adj a a1∧G.Adj a a2∧G.Adj a1 a2∧G.Adj b b1∧G.Adj b b2∧G.Adj b1 b2∧G.Adj a1 x∧G.Adj b1 x∧([v,a,b,x,a1,a2,b1,b2]:List V).Nodup)→(¬∃(m a b k:ℕ) (u:V) (c1 c2:G.Walk u u),1≤ m∧1≤ a∧1≤ b∧2≤ k∧a+b=2^k∧c1.IsCycle∧c2.IsCycle∧c1.length=a+m∧c2.length=b+m∧c1.getVert m=c2.getVert m∧(c1.drop m).support.tail.Disjoint (c2.drop m).reverse.support.tail)→(¬∀ v,∃ a b,G.Adj v a∧G.Adj v b∧G.Adj a b)→(¬∃(v:V) (c:G.Walk v v),c.IsCycle∧c.length=8)→(¬∃(v:V) (c:G.Walk v v),c.IsCycle∧c.length=16)→(∀ u v,G.Reachable u v)→(∀ a b,G.Adj a b→(G.deleteEdges {s(a,b)}).Reachable a b)→(¬∃ S:Finset V,(∃ x,x∈S)∧(∃ x,x∉S)∧∀ x∈S,∃ a b c,a≠b∧a≠c∧b≠c∧a≠x∧b≠x∧c≠x∧a∈S∧b∈S∧c∈S∧(∃ u,u∉S∧(∀ z∈S,G.Adj u z→ z=x∨z=a)∧G.Adj x u∧G.Adj a u)∧(∃ v,v∉S∧(∀ z∈S,G.Adj v z→ z=x∨z=b)∧G.Adj x v∧G.Adj b v)∧(∃ w,w∉S∧(∀ z∈S,G.Adj w z→ z=x∨z=c)∧G.Adj x w∧G.Adj c w))→(¬∃ k:ℕ,4≤ k∧∃ w:(Fin (2^k)→ V),(∀ i j,i≠j→ w i≠w j)∧∀ i,∃ u,(∀ j,u≠w j∧(G.Adj u (w j)→ j=i∨j=i+1))∧G.Adj (w i) u∧G.Adj (w (i+1)) u)→(¬∃ k:ℕ,3≤k∧∃ f:(Fin (2^k)→Fin 4→V),(∀ i j p q,i≠j∨p≠q→ f i p≠f j q)∧∀ i,G.Adj (f i 0) (f i 1)∧G.Adj (f i 1) (f i 2)∧G.Adj (f i 2) (f i 3)∧G.Adj (f i 3) (f (i+1) 0))→(¬∃ S:Finset V,(∃ x,x∈S)∧(∃ x,x∉S)∧∃ p:V→Fin 3→Fin 3→V,(∀ x y i j r s,p x i r=p y j s→x=y∧i=j∧r=s)∧∀ x∈S,∃ a:Fin 3→V,(∀ i j,i≠j→a i≠a j)∧(∀ i,a i≠x∧a i∈S∧p x i 0∉S∧p x i 1∉S∧p x i 2∉S)∧(∀ i,G.Adj x (p x i 0)∧G.Adj (p x i 0) (p x i 1)∧G.Adj (p x i 1) (p x i 2)∧G.Adj (p x i 2) (a i))∧(∀ i z,z∈S→G.Adj (p x i 0) z→z=x)∧(∀ i z,z∈S→¬G.Adj (p x i 1) z)∧(∀ i z,z∈S→G.Adj (p x i 2) z→z=a i))→∃(k:ℕ) (v:V) (c:G.Walk v v),2≤ k∧c.IsCycle∧c.length=2 ^ k
+  ∀(V:Type) (G:SimpleGraph V)[Fintype V] [DecidableRel G.Adj],Nonempty V→(∀ v,G.degree v=3)→(¬∃ a b c d,G.Adj a b∧G.Adj b c∧G.Adj c d∧G.Adj d a∧([a,b,c,d]:List V).Nodup)→(¬∃ v a b c a1 a2 b1 c1,G.Adj v a∧G.Adj v b∧G.Adj v c∧G.Adj a a1∧G.Adj a a2∧G.Adj b b1∧G.Adj c c1∧G.Adj a1 b1∧G.Adj a2 c1∧([v,a,b,c,a1,a2,b1,c1]:List V).Nodup)→(¬∃ v a b x a1 a2 b1 b2,G.Adj v a∧G.Adj v b∧G.Adj a a1∧G.Adj a a2∧G.Adj a1 a2∧G.Adj b b1∧G.Adj b b2∧G.Adj b1 b2∧G.Adj a1 x∧G.Adj b1 x∧([v,a,b,x,a1,a2,b1,b2]:List V).Nodup)→(¬∃(m a b k:ℕ) (u:V) (c1 c2:G.Walk u u),1≤ m∧1≤ a∧1≤ b∧2≤ k∧a+b=2^k∧c1.IsCycle∧c2.IsCycle∧c1.length=a+m∧c2.length=b+m∧c1.getVert m=c2.getVert m∧(c1.drop m).support.tail.Disjoint (c2.drop m).reverse.support.tail)→(¬∀ v,∃ a b,G.Adj v a∧G.Adj v b∧G.Adj a b)→(¬∃(v:V) (c:G.Walk v v),c.IsCycle∧c.length=8)→(¬∃(v:V) (c:G.Walk v v),c.IsCycle∧c.length=16)→(∀ u v,G.Reachable u v)→(∀ a b,G.Adj a b→(G.deleteEdges {s(a,b)}).Reachable a b)→(¬∃ S:Finset V,(∃ x,x∈S)∧(∃ x,x∉S)∧∀ x∈S,∃ a b c,a≠b∧a≠c∧b≠c∧a≠x∧b≠x∧c≠x∧a∈S∧b∈S∧c∈S∧(∃ u,u∉S∧(∀ z∈S,G.Adj u z→ z=x∨z=a)∧G.Adj x u∧G.Adj a u)∧(∃ v,v∉S∧(∀ z∈S,G.Adj v z→ z=x∨z=b)∧G.Adj x v∧G.Adj b v)∧(∃ w,w∉S∧(∀ z∈S,G.Adj w z→ z=x∨z=c)∧G.Adj x w∧G.Adj c w))→(¬∃ k:ℕ,4≤ k∧∃ w:(Fin (2^k)→ V),(∀ i j,i≠j→ w i≠w j)∧∀ i,∃ u,(∀ j,u≠w j∧(G.Adj u (w j)→ j=i∨j=i+1))∧G.Adj (w i) u∧G.Adj (w (i+1)) u)→(¬∃ k:ℕ,3≤k∧∃ f:(Fin (2^k)→Fin 4→V),(∀ i j p q,i≠j∨p≠q→ f i p≠f j q)∧∀ i,G.Adj (f i 0) (f i 1)∧G.Adj (f i 1) (f i 2)∧G.Adj (f i 2) (f i 3)∧G.Adj (f i 3) (f (i+1) 0))→(¬∃ S:Finset V,(∃ x,x∈S)∧(∃ x,x∉S)∧∃ p:V→Fin 3→Fin 3→V,(∀ x y,x∈S→ y∈S→∀ i j r s,p x i r=p y j s→x=y∧i=j∧r=s)∧∀ x∈S,∃ a:Fin 3→V,(∀ i j,i≠j→a i≠a j)∧(∀ i,a i≠x∧a i∈S∧p x i 0∉S∧p x i 1∉S∧p x i 2∉S)∧(∀ i,G.Adj x (p x i 0)∧G.Adj (p x i 0) (p x i 1)∧G.Adj (p x i 1) (p x i 2)∧G.Adj (p x i 2) (a i)))→∃(k:ℕ) (v:V) (c:G.Walk v v),2≤ k∧c.IsCycle∧c.length=2 ^ k
 
 -- The noncubic case after removing dispensable edges and vertices.
 def H2 : Prop :=
-  ∀(V:Type) (G:SimpleGraph V)[Fintype V] [DecidableRel G.Adj],3≤G.minDegree→(∃ v,3<G.degree v)→(∀ ⦃a b⦄,G.Adj a b→G.degree a=3∨G.degree b=3)→(∀ a,∃ b,G.Adj a b ∧G.degree b=3)→(¬∃ v a b x a1 a2 b1 b2,G.Adj v a ∧G.Adj v b ∧G.Adj a a1 ∧G.Adj a a2 ∧G.Adj a1 a2 ∧G.Adj b b1 ∧G.Adj b b2 ∧G.Adj b1 b2 ∧G.Adj a1 x ∧G.Adj b1 x ∧([v,a,b,x,a1,a2,b1,b2]:List V).Nodup)→(¬∃(v:V) (c:G.Walk v v),c.IsCycle ∧c.length=8)→(¬∃(v:V) (c:G.Walk v v),c.IsCycle ∧c.length=16)→(∀ u v,G.Reachable u v)→(∀ a b,G.Adj a b→(G.deleteEdges {s(a,b)}).Reachable a b)→(¬∀ a,G.degree a=3→∃ b,G.Adj a b ∧G.degree b=3 ∧∀ c,G.Adj a c→G.degree c=3→c=b)→(¬∀ a,G.degree a=3→∃ b c h,b≠c ∧G.Adj a b ∧G.Adj a c ∧G.Adj b c ∧G.degree b=3 ∧G.degree c=3 ∧G.Adj a h ∧3<G.degree h ∧∀ u,G.Adj a u↔u=b∨u=c∨u=h)→(¬∃ S:Finset V,(∀ x∈S,3<G.degree x) ∧(∃ x,x∈S) ∧∀ x∈S,∃ a b c,a≠b ∧a≠c ∧b≠c ∧a≠x ∧b≠x ∧c≠x ∧a∈S ∧b∈S ∧c∈S ∧(∃ u,G.degree u=3 ∧G.Adj x u ∧G.Adj a u) ∧(∃ v,G.degree v=3 ∧G.Adj x v ∧G.Adj b v) ∧(∃ w,G.degree w=3 ∧G.Adj x w ∧G.Adj c w))→(¬∃ k:ℕ,4≤k ∧∃ w:(Fin (2^k)→V),(∀ i,3<G.degree (w i)) ∧(∀ i j,i≠j→w i≠w j) ∧∀ i,∃ u,G.degree u=3 ∧G.Adj (w i) u ∧G.Adj (w (i+1)) u)→(¬∃ S:Finset V,(∃ x,x∈S) ∧(∃ x,x∉S) ∧∀ x∈S,∃ a b c,a≠b ∧a≠c ∧b≠c ∧G.Adj x a ∧G.Adj x b ∧G.Adj x c ∧a∈S ∧b∈S ∧c∈S)→(¬∃(m a b k:ℕ) (u:V) (c1 c2:G.Walk u u),1≤ m ∧1≤a ∧1≤b ∧2≤k ∧a+b=2^k ∧c1.IsCycle ∧c2.IsCycle ∧c1.length=a+m ∧c2.length=b+m ∧c1.getVert m=c2.getVert m ∧(c1.drop m).support.tail.Disjoint (c2.drop m).reverse.support.tail)→(¬∃ k:ℕ,4≤k ∧∃ w:(Fin (2^k)→V),(∀ i j,i≠j→w i≠w j) ∧∀ i,∃ u,(∀ j,u≠w j ∧(G.Adj u (w j)→j=i∨j=i+1)) ∧G.Adj (w i) u ∧G.Adj (w (i+1)) u)→(¬∃ k:ℕ,3≤k ∧∃ f:(Fin (2 ^ k)→Fin 4→V),(∀ i j p q,i≠j∨p≠q→f i p≠f j q) ∧∀ i,G.Adj (f i 0) (f i 1) ∧G.Adj (f i 1) (f i 2) ∧G.Adj (f i 2) (f i 3) ∧G.Adj (f i 3) (f (i+1) 0))→∃(k:ℕ) (v:V) (c:G.Walk v v),2≤k ∧c.IsCycle ∧c.length=2^k
+  ∀(V:Type) (G:SimpleGraph V)[Fintype V] [DecidableRel G.Adj],3≤G.minDegree→(∃ v,3<G.degree v)→(∀ ⦃a b⦄,G.Adj a b→G.degree a=3∨G.degree b=3)→(∀ a,∃ b,G.Adj a b∧G.degree b=3)→(¬∃ v a b x a1 a2 b1 b2,G.Adj v a∧G.Adj v b∧G.Adj a a1∧G.Adj a a2∧G.Adj a1 a2∧G.Adj b b1∧G.Adj b b2∧G.Adj b1 b2∧G.Adj a1 x∧G.Adj b1 x∧([v,a,b,x,a1,a2,b1,b2]:List V).Nodup)→(¬∃(v:V) (c:G.Walk v v),c.IsCycle∧c.length=8)→(¬∃(v:V) (c:G.Walk v v),c.IsCycle∧c.length=16)→(∀ u v,G.Reachable u v)→(∀ a b,G.Adj a b→(G.deleteEdges {s(a,b)}).Reachable a b)→(¬∀ a,G.degree a=3→∃ b,G.Adj a b∧G.degree b=3∧∀ c,G.Adj a c→G.degree c=3→c=b)→(¬∀ a,G.degree a=3→∃ b c h,b≠c∧G.Adj a b∧G.Adj a c∧G.Adj b c∧G.degree b=3∧G.degree c=3∧G.Adj a h∧3<G.degree h∧∀ u,G.Adj a u↔u=b∨u=c∨u=h)→(¬∃ S:Finset V,(∀ x∈S,3<G.degree x)∧(∃ x,x∈S)∧∀ x∈S,∃ a b c,a≠b∧a≠c∧b≠c∧a≠x∧b≠x∧c≠x∧a∈S∧b∈S∧c∈S∧(∃ u,G.degree u=3∧G.Adj x u∧G.Adj a u)∧(∃ v,G.degree v=3∧G.Adj x v∧G.Adj b v)∧(∃ w,G.degree w=3∧G.Adj x w∧G.Adj c w))→(¬∃ k:ℕ,4≤k∧∃ w:(Fin (2^k)→V),(∀ i,3<G.degree (w i))∧(∀ i j,i≠j→w i≠w j)∧∀ i,∃ u,G.degree u=3∧G.Adj (w i) u∧G.Adj (w (i+1)) u)→(¬∃ S:Finset V,(∃ x,x∈S)∧(∃ x,x∉S)∧∀ x∈S,∃ a b c,a≠b∧a≠c∧b≠c∧G.Adj x a∧G.Adj x b∧G.Adj x c∧a∈S∧b∈S∧c∈S)→(¬∃(m a b k:ℕ) (u:V) (c1 c2:G.Walk u u),1≤ m∧1≤a∧1≤b∧2≤k∧a+b=2^k∧c1.IsCycle∧c2.IsCycle∧c1.length=a+m∧c2.length=b+m∧c1.getVert m=c2.getVert m∧(c1.drop m).support.tail.Disjoint (c2.drop m).reverse.support.tail)→(¬∃ k:ℕ,4≤k∧∃ w:(Fin (2^k)→V),(∀ i j,i≠j→w i≠w j)∧∀ i,∃ u,(∀ j,u≠w j∧(G.Adj u (w j)→j=i∨j=i+1))∧G.Adj (w i) u∧G.Adj (w (i+1)) u)→(¬∃ k:ℕ,3≤k∧∃ f:(Fin (2 ^ k)→Fin 4→V),(∀ i j p q,i≠j∨p≠q→f i p≠f j q)∧∀ i,G.Adj (f i 0) (f i 1)∧G.Adj (f i 1) (f i 2)∧G.Adj (f i 2) (f i 3)∧G.Adj (f i 3) (f (i+1) 0))→(¬∃ S:Finset V,(∃ x,x∈S)∧(∃ x,x∉S)∧∀ x∈S,∃ a b c,a≠b∧a≠c∧b≠c∧a≠x∧b≠x∧c≠x∧a∈S∧b∈S∧c∈S∧(∃ u,u∉S∧(∀ z∈S,G.Adj u z→ z=x∨z=a)∧G.Adj x u∧G.Adj a u)∧(∃ v,v∉S∧(∀ z∈S,G.Adj v z→ z=x∨z=b)∧G.Adj x v∧G.Adj b v)∧(∃ w,w∉S∧(∀ z∈S,G.Adj w z→ z=x∨z=c)∧G.Adj x w∧G.Adj c w))→∃(k:ℕ) (v:V) (c:G.Walk v v),2≤k∧c.IsCycle∧c.length=2^k
 
 theorem cycle_of_chain {V : Type} {G : SimpleGraph V} (l : List V)
     (hne : l ≠ []) (nodup : l.Nodup) (chain : l.IsChain G.Adj)
@@ -4199,15 +4200,13 @@ theorem dyadic_of_path4_core {n : ℕ}
     (minimum : 3 ≤ G.minDegree)
     (path4 : ∃ S : Finset V, (∃ x, x ∈ S) ∧ (∃ x, x ∉ S) ∧
       ∃ p : V → Fin 3 → Fin 3 → V,
-        (∀ x y i j r s, p x i r = p y j s → x = y ∧ i = j ∧ r = s) ∧
+        (∀ x y, x ∈ S → y ∈ S → ∀ i j r s,
+          p x i r = p y j s → x = y ∧ i = j ∧ r = s) ∧
         ∀ x ∈ S, ∃ a : Fin 3 → V,
           (∀ i j, i ≠ j → a i ≠ a j) ∧
           (∀ i, a i ≠ x ∧ a i ∈ S ∧ p x i 0 ∉ S ∧ p x i 1 ∉ S ∧ p x i 2 ∉ S) ∧
           (∀ i, G.Adj x (p x i 0) ∧ G.Adj (p x i 0) (p x i 1) ∧
-            G.Adj (p x i 1) (p x i 2) ∧ G.Adj (p x i 2) (a i)) ∧
-          (∀ i z, z ∈ S → G.Adj (p x i 0) z → z = x) ∧
-          (∀ i z, z ∈ S → ¬ G.Adj (p x i 1) z) ∧
-          (∀ i z, z ∈ S → G.Adj (p x i 2) z → z = a i)) :
+            G.Adj (p x i 1) (p x i 2) ∧ G.Adj (p x i 2) (a i))) :
     ∃ (k : ℕ) (w : V) (c : G.Walk w w), 2 ≤ k ∧ c.IsCycle ∧ c.length = 2 ^ k := by
   classical
   obtain ⟨S, hsome, _, hp⟩ := path4
@@ -4219,7 +4218,7 @@ theorem dyadic_of_path4_core {n : ℕ}
   have nspec (x : W) := Classical.choose_spec (hcore x.1 x.2)
   have ndist (x : W) : ∀ i j : Fin 3, i ≠ j → nbr x i ≠ nbr x j := (nspec x).1
   have npack (x : W) := (nspec x).2.1
-  have nadj (x : W) (i : Fin 3) := (nspec x).2.2.1 i
+  have nadj (x : W) (i : Fin 3) := (nspec x).2.2 i
   have nbrMem (x : W) (i : Fin 3) : nbr x i ∈ S := (npack x i).2.1
   let rel : W → W → Prop := fun s t => ∃ j : Fin 3, nbr s j = t.1
   let M : SimpleGraph W := SimpleGraph.fromRel rel
@@ -4287,7 +4286,7 @@ theorem dyadic_of_path4_core {n : ℕ}
     if he : e ∈ M.edgeFinset then Classical.choose (edgeKey e he) else (⟨x0, hx0⟩, 0)
   have starts : Function.Injective (fun q : W × Fin 3 => p q.1.1 q.2 0) := by
     intro q1 q2 h
-    have hxy := hinjP q1.1.1 q2.1.1 q1.2 q2.2 (0 : Fin 3) (0 : Fin 3) h
+    have hxy := hinjP q1.1.1 q2.1.1 q1.1.2 q2.1.2 q1.2 q2.2 (0 : Fin 3) (0 : Fin 3) h
     exact Prod.ext (Subtype.ext hxy.1) hxy.2.1
   have startOut (q : W × Fin 3) : p q.1.1 q.2 0 ∉ S := (npack q.1 q.2).2.2.1
   have hstart : #(Finset.univ : Finset (W × Fin 3)) ≤ #(Finset.univ \ S) := by
@@ -4700,7 +4699,8 @@ theorem dyadic_of_path4_core {n : ℕ}
       have fromKeys {i j : Fin cyc.length} {s t : Fin 3}
           (h : p (pack i).1.1 (pack i).2 s = p (pack j).1.1 (pack j).2 t) :
           pack i = pack j ∧ s = t := by
-        have hkeys := hinjP (pack i).1.1 (pack j).1.1 (pack i).2 (pack j).2 s t h
+        have hkeys := hinjP (pack i).1.1 (pack j).1.1 (pack i).1.2 (pack j).1.2
+          (pack i).2 (pack j).2 s t h
         exact ⟨Prod.ext (Subtype.ext hkeys.1) hkeys.2.1, hkeys.2.2⟩
       have slotsOfRaw (h : raw a = raw b) : slot a = slot b := by
         apply Fin.ext
@@ -5694,16 +5694,14 @@ theorem solve_restricted (cubic : H1) (mixed : H2) (n : ℕ) :
                             · exact dyadic_of_quarter G quarter
                             · by_cases path4 : ∃ S : Finset V, (∃ x, x ∈ S) ∧ (∃ x, x ∉ S) ∧
                                   ∃ p : V → Fin 3 → Fin 3 → V,
-                                    (∀ x y i j r s, p x i r = p y j s → x = y ∧ i = j ∧ r = s) ∧
+                                    (∀ x y, x ∈ S → y ∈ S → ∀ i j r s,
+                                      p x i r = p y j s → x = y ∧ i = j ∧ r = s) ∧
                                     ∀ x ∈ S, ∃ a : Fin 3 → V,
                                       (∀ i j, i ≠ j → a i ≠ a j) ∧
                                       (∀ i, a i ≠ x ∧ a i ∈ S ∧ p x i 0 ∉ S ∧
                                         p x i 1 ∉ S ∧ p x i 2 ∉ S) ∧
                                       (∀ i, G.Adj x (p x i 0) ∧ G.Adj (p x i 0) (p x i 1) ∧
-                                        G.Adj (p x i 1) (p x i 2) ∧ G.Adj (p x i 2) (a i)) ∧
-                                      (∀ i z, z ∈ S → G.Adj (p x i 0) z → z = x) ∧
-                                      (∀ i z, z ∈ S → ¬ G.Adj (p x i 1) z) ∧
-                                      (∀ i z, z ∈ S → G.Adj (p x i 2) z → z = a i)
+                                        G.Adj (p x i 1) (p x i 2) ∧ G.Adj (p x i 2) (a i))
                               · haveI : DecidableEq V := Classical.decEq V
                                 exact dyadic_of_path4_core ih G measure minimum path4
                               · exact cubic V G inferInstance uniform square split linked sharedArc
@@ -5780,6 +5778,7 @@ theorem solve_restricted (cubic : H1) (mixed : H2) (n : ℕ) :
                                       · exact mixed V G minimum mixedDegrees edgeCondition
                                             vertexCondition linked c8 c16 hpre hbridge matched lowTri
                                             dense longCycle induced sharedArc privateCycle quarter
+                                            privateCore
                       · rw [not_forall] at vertexCondition
                         obtain ⟨a, bad⟩ := vertexCondition
                         let S : Set V := {v | v ≠ a}
