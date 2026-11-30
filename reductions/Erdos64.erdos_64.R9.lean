@@ -48,8 +48,8 @@ The expansion does not use vertex degrees, so the mixed case loses it as well.
 A cubic graph that contains a triangle but is not covered by triangles is a
 separate lemma.
 If each step of a cycle of length 2^k, k at least 1, expands to a path of length
-8 through fresh vertices, the resulting cycle has length 2^(k+3). Both cubic
-lemmas may assume there is no such expansion.
+8 through fresh vertices, the resulting cycle has length 2^(k+3). The two cubic
+lemmas and the mixed lemma may assume there is no such expansion.
 A cycle of length 32 is already a dyadic cycle, so both cubic lemmas may assume
 there is none. -/
 
@@ -63,7 +63,7 @@ def H1 : Prop :=
 
 -- The noncubic case after removing dispensable edges and vertices.
 def H2 : Prop :=
-  ∀(V:Type) (G:SimpleGraph V)[Fintype V] [DecidableRel G.Adj],3≤G.minDegree→(∃ v,3<G.degree v)→(∀ ⦃a b⦄,G.Adj a b→G.degree a=3∨G.degree b=3)→(∀ a,∃ b,G.Adj a b∧G.degree b=3)→(¬∃ v a b x a1 a2 b1 b2,G.Adj v a∧G.Adj v b∧G.Adj a a1∧G.Adj a a2∧G.Adj a1 a2∧G.Adj b b1∧G.Adj b b2∧G.Adj b1 b2∧G.Adj a1 x∧G.Adj b1 x∧([v,a,b,x,a1,a2,b1,b2]:List V).Nodup)→(¬∃(v:V) (c:G.Walk v v),c.IsCycle∧c.length=8)→(¬∃(v:V) (c:G.Walk v v),c.IsCycle∧c.length=16)→(∀ u v,G.Reachable u v)→(∀ a b,G.Adj a b→(G.deleteEdges {s(a,b)}).Reachable a b)→(¬∀ a,G.degree a=3→∃ b,G.Adj a b∧G.degree b=3∧∀ c,G.Adj a c→G.degree c=3→c=b)→(¬∀ a,G.degree a=3→∃ b c h,b≠c∧G.Adj a b∧G.Adj a c∧G.Adj b c∧G.degree b=3∧G.degree c=3∧G.Adj a h∧3<G.degree h∧∀ u,G.Adj a u↔u=b∨u=c∨u=h)→(¬∃ S:Finset V,(∀ x∈S,3<G.degree x)∧(∃ x,x∈S)∧∀ x∈S,∃ a b c,a≠b∧a≠c∧b≠c∧a≠x∧b≠x∧c≠x∧a∈S∧b∈S∧c∈S∧(∃ u,G.degree u=3∧G.Adj x u∧G.Adj a u)∧(∃ v,G.degree v=3∧G.Adj x v∧G.Adj b v)∧(∃ w,G.degree w=3∧G.Adj x w∧G.Adj c w))→(¬∃ k:ℕ,4≤k∧∃ w:(Fin (2^k)→V),(∀ i,3<G.degree (w i))∧(∀ i j,i≠j→w i≠w j)∧∀ i,∃ u,G.degree u=3∧G.Adj (w i) u∧G.Adj (w (i+1)) u)→(¬∃ S:Finset V,(∃ x,x∈S)∧(∃ x,x∉S)∧∀ x∈S,∃ a b c,a≠b∧a≠c∧b≠c∧G.Adj x a∧G.Adj x b∧G.Adj x c∧a∈S∧b∈S∧c∈S)→(¬∃(m a b k:ℕ) (u:V) (c1 c2:G.Walk u u),1≤ m∧1≤a∧1≤b∧2≤k∧a+b=2^k∧c1.IsCycle∧c2.IsCycle∧c1.length=a+m∧c2.length=b+m∧c1.getVert m=c2.getVert m∧(c1.drop m).support.tail.Disjoint (c2.drop m).reverse.support.tail)→(¬∃ k:ℕ,4≤k∧∃ w:(Fin (2^k)→V),(∀ i j,i≠j→w i≠w j)∧∀ i,∃ u,(∀ j,u≠w j∧(G.Adj u (w j)→j=i∨j=i+1))∧G.Adj (w i) u∧G.Adj (w (i+1)) u)→(¬∃k:ℕ,3≤k∧∃f:(Fin (2^k)→Fin 4→V),(∀i j p q,f i p=f j q→i=j∧p=q)∧∀i,(∀r:Fin 3,G.Adj (f i r.castSucc) (f i r.succ))∧G.Adj (f i 3) (f (i+1) 0))→(¬∃ S:Finset V,(∃ x,x∈S)∧(∃ x,x∉S)∧∀ x∈S,∃ a b c,a≠b∧a≠c∧b≠c∧a≠x∧b≠x∧c≠x∧a∈S∧b∈S∧c∈S∧(∃ u,u∉S∧(∀ z∈S,G.Adj u z→ z=x∨z=a)∧G.Adj x u∧G.Adj a u)∧(∃ v,v∉S∧(∀ z∈S,G.Adj v z→ z=x∨z=b)∧G.Adj x v∧G.Adj b v)∧(∃ w,w∉S∧(∀ z∈S,G.Adj w z→ z=x∨z=c)∧G.Adj x w∧G.Adj c w))→∃(k:ℕ) (v:V) (c:G.Walk v v),2≤k∧c.IsCycle∧c.length=2^k
+  ∀(V:Type) (G:SimpleGraph V)[Fintype V] [DecidableRel G.Adj],3≤G.minDegree→(∃v,3<G.degree v)→(∀⦃a b⦄,G.Adj a b→G.degree a=3∨G.degree b=3)→(∀a,∃b,G.Adj a b∧G.degree b=3)→(¬∃v a b x a1 a2 b1 b2,G.Adj v a∧G.Adj v b∧G.Adj a a1∧G.Adj a a2∧G.Adj a1 a2∧G.Adj b b1∧G.Adj b b2∧G.Adj b1 b2∧G.Adj a1 x∧G.Adj b1 x∧([v,a,b,x,a1,a2,b1,b2]:List V).Nodup)→(¬∃(v:V) (c:G.Walk v v),c.IsCycle∧c.length=8)→(¬∃(v:V) (c:G.Walk v v),c.IsCycle∧c.length=16)→(∀u v,G.Reachable u v)→(∀a b,G.Adj a b→(G.deleteEdges {s(a,b)}).Reachable a b)→(¬∀a,G.degree a=3→∃b,G.Adj a b∧G.degree b=3∧∀c,G.Adj a c→G.degree c=3→c=b)→(¬∀a,G.degree a=3→∃b c h,b≠c∧G.Adj a b∧G.Adj a c∧G.Adj b c∧G.degree b=3∧G.degree c=3∧G.Adj a h∧3<G.degree h∧∀u,G.Adj a u↔u=b∨u=c∨u=h)→(¬∃S:Finset V,(∀x∈S,3<G.degree x)∧(∃x,x∈S)∧∀x∈S,∃a b c,a≠b∧a≠c∧b≠c∧a≠x∧b≠x∧c≠x∧a∈S∧b∈S∧c∈S∧(∃u,G.degree u=3∧G.Adj x u∧G.Adj a u)∧(∃v,G.degree v=3∧G.Adj x v∧G.Adj b v)∧(∃w,G.degree w=3∧G.Adj x w∧G.Adj c w))→(¬∃k:ℕ,4≤k∧∃w:(Fin (2^k)→V),(∀i,3<G.degree (w i))∧(∀i j,i≠j→w i≠w j)∧∀i,∃u,G.degree u=3∧G.Adj (w i) u∧G.Adj (w (i+1)) u)→(¬∃S:Finset V,(∃x,x∈S)∧(∃x,x∉S)∧∀x∈S,∃a b c,a≠b∧a≠c∧b≠c∧G.Adj x a∧G.Adj x b∧G.Adj x c∧a∈S∧b∈S∧c∈S)→(¬∃(m a b k:ℕ) (u:V) (c1 c2:G.Walk u u),1≤ m∧1≤a∧1≤b∧2≤k∧a+b=2^k∧c1.IsCycle∧c2.IsCycle∧c1.length=a+m∧c2.length=b+m∧c1.getVert m=c2.getVert m∧(c1.drop m).support.tail.Disjoint (c2.drop m).reverse.support.tail)→(¬∃k:ℕ,4≤k∧∃w:(Fin (2^k)→V),(∀i j,i≠j→w i≠w j)∧∀i,∃u,(∀j,u≠w j∧(G.Adj u (w j)→j=i∨j=i+1))∧G.Adj (w i) u∧G.Adj (w (i+1)) u)→(¬∃k:ℕ,3≤k∧∃f:(Fin (2^k)→Fin 4→V),(∀i j p q,f i p=f j q→i=j∧p=q)∧∀i,(∀r:Fin 3,G.Adj (f i r.castSucc) (f i r.succ))∧G.Adj (f i 3) (f (i+1) 0))→(¬∃S:Finset V,(∃x,x∈S)∧(∃x,x∉S)∧∀x∈S,∃a:Fin 3→V,(∀i j,i≠j→a i≠a j)∧(∀i,a i≠x∧a i∈S)∧∃u:Fin 3→V,(∀i,u i∉S∧(∀z∈S,G.Adj (u i) z→z=x∨z=a i)∧G.Adj x (u i)∧G.Adj (a i) (u i)))→(¬∃k:ℕ,1≤k∧∃f:(Fin (2^k)→Fin 8→V),(∀i j p q,f i p=f j q→i=j∧p=q)∧∀i,(∀r:Fin 7,G.Adj (f i r.castSucc) (f i r.succ))∧G.Adj (f i 7) (f (i+1) 0))→∃(k:ℕ) (v:V) (c:G.Walk v v),2≤k∧c.IsCycle∧c.length=2^k
 
 def H3 : Prop :=
   ∀(V:Type) (G:SimpleGraph V)[Fintype V] [DecidableRel G.Adj],Nonempty V→(∀v,G.degree v=3)→(¬∃a b c d,G.Adj a b∧G.Adj b c∧G.Adj c d∧G.Adj d a∧([a,b,c,d]:List V).Nodup)→(∃a b c,G.Adj a b∧G.Adj b c∧G.Adj c a)→(¬∃v a b c a1 a2 b1 c1,G.Adj v a∧G.Adj v b∧G.Adj v c∧G.Adj a a1∧G.Adj a a2∧G.Adj b b1∧G.Adj c c1∧G.Adj a1 b1∧G.Adj a2 c1∧([v,a,b,c,a1,a2,b1,c1]:List V).Nodup)→(¬∃v a b x a1 a2 b1 b2,G.Adj v a∧G.Adj v b∧G.Adj a a1∧G.Adj a a2∧G.Adj a1 a2∧G.Adj b b1∧G.Adj b b2∧G.Adj b1 b2∧G.Adj a1 x∧G.Adj b1 x∧([v,a,b,x,a1,a2,b1,b2]:List V).Nodup)→(¬∃(m a b k:ℕ) (u:V) (c1 c2:G.Walk u u),1≤ m∧1≤ a∧1≤ b∧2≤k∧a+b=2^k∧c1.IsCycle∧c2.IsCycle∧c1.length=a+m∧c2.length=b+m∧c1.getVert m=c2.getVert m∧(c1.drop m).support.tail.Disjoint (c2.drop m).reverse.support.tail)→(¬∀v,∃a b,G.Adj v a∧G.Adj v b∧G.Adj a b)→(¬∃(v:V) (c:G.Walk v v),c.IsCycle∧c.length=8)→(¬∃(v:V) (c:G.Walk v v),c.IsCycle∧c.length=16)→(∀u v,G.Reachable u v)→(∀a b,G.Adj a b→(G.deleteEdges {s(a,b)}).Reachable a b)→(¬∃S:Finset V,(∃x,x∈S)∧(∃x,x∉S)∧∀x∈S,∃a b c,a≠b∧a≠c∧b≠c∧a≠x∧b≠x∧c≠x∧a∈S∧b∈S∧c∈S∧(∃u,u∉S∧(∀z∈S,G.Adj u z→z=x∨z=a)∧G.Adj x u∧G.Adj a u)∧(∃v,v∉S∧(∀z∈S,G.Adj v z→z=x∨z=b)∧G.Adj x v∧G.Adj b v)∧(∃w,w∉S∧(∀z∈S,G.Adj w z→z=x∨z=c)∧G.Adj x w∧G.Adj c w))→(¬∃k:ℕ,4≤k∧∃w:(Fin (2^k)→V),(∀i j,i≠j→w i≠w j)∧∀i,∃u,(∀j,u≠w j∧(G.Adj u (w j)→j=i∨j=i+1))∧G.Adj (w i) u∧G.Adj (w (i+1)) u)→(¬∃k:ℕ,3≤k∧∃f:(Fin (2^k)→Fin 4→V),(∀i j p q,f i p=f j q→i=j∧p=q)∧∀i,(∀r:Fin 3,G.Adj (f i r.castSucc) (f i r.succ))∧G.Adj (f i 3) (f (i+1) 0))→(¬∃S:Finset V,(∃x,x∈S)∧(∃x,x∉S)∧∃p:V→Fin 3→Fin 3→V,(∀x y,x∈S→y∈S→∀i j r s,p x i r=p y j s→x=y∧i=j∧r=s)∧∀x∈S,∃a:Fin 3→V,(∀i j,i≠j→a i≠a j)∧(∀i,a i≠x∧a i∈S∧p x i 0∉S∧p x i 1∉S∧p x i 2∉S)∧(∀i,G.Adj x (p x i 0)∧G.Adj (p x i 0) (p x i 1)∧G.Adj (p x i 1) (p x i 2)∧G.Adj (p x i 2) (a i)))→(¬∃(v:V) (c:G.Walk v v),c.IsCycle∧c.length=32)→(¬∃k:ℕ,1≤k∧∃f:(Fin (2^k)→Fin 8→V),(∀i j p q,f i p=f j q→i=j∧p=q)∧∀i,(∀r:Fin 7,G.Adj (f i r.castSucc) (f i r.succ))∧G.Adj (f i 7) (f (i+1) 0))→∃(k:ℕ) (v:V) (c:G.Walk v v),2≤k∧c.IsCycle∧c.length=2^k
@@ -5939,17 +5939,36 @@ theorem solve_restricted (cubic : H1) (mixed : H2) (triangleCase : H3) (n : ℕ)
                                   exact dyadic_of_induced_core ih G measure induced
                                 · by_cases privateCore : ∃ S : Finset V,
                                       (∃ x, x ∈ S) ∧ (∃ x, x ∉ S) ∧
-                                      ∀ x ∈ S, ∃ a b c, a ≠ b ∧ a ≠ c ∧ b ≠ c ∧
-                                        a ≠ x ∧ b ≠ x ∧ c ≠ x ∧
-                                        a ∈ S ∧ b ∈ S ∧ c ∈ S ∧
-                                        (∃ u, u ∉ S ∧ (∀ z ∈ S, G.Adj u z → z = x ∨ z = a) ∧
-                                          G.Adj x u ∧ G.Adj a u) ∧
-                                        (∃ v, v ∉ S ∧ (∀ z ∈ S, G.Adj v z → z = x ∨ z = b) ∧
-                                          G.Adj x v ∧ G.Adj b v) ∧
-                                        (∃ w, w ∉ S ∧ (∀ z ∈ S, G.Adj w z → z = x ∨ z = c) ∧
-                                          G.Adj x w ∧ G.Adj c w)
+                                      ∀ x ∈ S, ∃ a : Fin 3 → V,
+                                        (∀ i j, i ≠ j → a i ≠ a j) ∧
+                                        (∀ i, a i ≠ x ∧ a i ∈ S) ∧
+                                        ∃ u : Fin 3 → V,
+                                          ∀ i, u i ∉ S ∧
+                                            (∀ z ∈ S, G.Adj (u i) z → z = x ∨ z = a i) ∧
+                                            G.Adj x (u i) ∧ G.Adj (a i) (u i)
                                   · haveI : DecidableEq V := Classical.decEq V
-                                    exact dyadic_of_private_core ih G measure minimum privateCore
+                                    have privateOld : ∃ S : Finset V,
+                                        (∃ x, x ∈ S) ∧ (∃ x, x ∉ S) ∧
+                                        ∀ x ∈ S, ∃ a b c, a ≠ b ∧ a ≠ c ∧ b ≠ c ∧
+                                          a ≠ x ∧ b ≠ x ∧ c ≠ x ∧
+                                          a ∈ S ∧ b ∈ S ∧ c ∈ S ∧
+                                          (∃ u, u ∉ S ∧ (∀ z ∈ S, G.Adj u z → z = x ∨ z = a) ∧
+                                            G.Adj x u ∧ G.Adj a u) ∧
+                                          (∃ v, v ∉ S ∧ (∀ z ∈ S, G.Adj v z → z = x ∨ z = b) ∧
+                                            G.Adj x v ∧ G.Adj b v) ∧
+                                          (∃ w, w ∉ S ∧ (∀ z ∈ S, G.Adj w z → z = x ∨ z = c) ∧
+                                            G.Adj x w ∧ G.Adj c w) := by
+                                      obtain ⟨S, hsome, hother, hcore⟩ := privateCore
+                                      refine ⟨S, hsome, hother, ?_⟩
+                                      intro x hx
+                                      obtain ⟨a, hdist, hmem, u, hspec⟩ := hcore x hx
+                                      exact ⟨a 0, a 1, a 2,
+                                        hdist 0 1 (by decide), hdist 0 2 (by decide),
+                                        hdist 1 2 (by decide),
+                                        (hmem 0).1, (hmem 1).1, (hmem 2).1,
+                                        (hmem 0).2, (hmem 1).2, (hmem 2).2,
+                                        ⟨u 0, hspec 0⟩, ⟨u 1, hspec 1⟩, ⟨u 2, hspec 2⟩⟩
+                                    exact dyadic_of_private_core ih G measure minimum privateOld
                                   · by_cases privateCycle : ∃ k : ℕ, 4 ≤ k ∧
                                         ∃ w : (Fin (2^k) → V), (∀ i j, i ≠ j → w i ≠ w j) ∧
                                         ∀ i, ∃ u, (∀ j, u ≠ w j ∧
@@ -5963,10 +5982,17 @@ theorem solve_restricted (cubic : H1) (mixed : H2) (triangleCase : H3) (n : ℕ)
                                           ∀ i, (∀ r : Fin 3, G.Adj (f i r.castSucc) (f i r.succ)) ∧
                                             G.Adj (f i 3) (f (i + 1) 0)
                                       · exact dyadic_of_quarter G quarter
-                                      · exact mixed V G minimum mixedDegrees edgeCondition
-                                            vertexCondition linked c8 c16 hpre hbridge matched lowTri
-                                            dense longCycle induced sharedArc privateCycle quarter
-                                            privateCore
+                                      · by_cases eighth : ∃ k : ℕ, 1 ≤ k ∧
+                                            ∃ f : (Fin (2 ^ k) → Fin 8 → V),
+                                              (∀ i j p q, f i p = f j q → i = j ∧ p = q) ∧
+                                              ∀ i, (∀ r : Fin 7,
+                                                G.Adj (f i r.castSucc) (f i r.succ)) ∧
+                                                G.Adj (f i 7) (f (i + 1) 0)
+                                        · exact dyadic_of_eighth G eighth
+                                        · exact mixed V G minimum mixedDegrees edgeCondition
+                                              vertexCondition linked c8 c16 hpre hbridge matched lowTri
+                                              dense longCycle induced sharedArc privateCycle quarter
+                                              privateCore eighth
                       · rw [not_forall] at vertexCondition
                         obtain ⟨a, bad⟩ := vertexCondition
                         let S : Set V := {v | v ≠ a}
