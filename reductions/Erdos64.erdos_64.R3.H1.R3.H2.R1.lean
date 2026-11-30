@@ -2,9 +2,9 @@ import OMAReductions.R_Erdos64_erdos_64_R3_H1_R3
 import Mathlib.Combinatorics.SimpleGraph.Clique
 import Mathlib.Combinatorics.SimpleGraph.Finite
 
-/-! Graphs on at most seven vertices, and graphs with four vertices spanning at
+/-! Graphs on at most eight vertices, and graphs with four vertices spanning at
 least five edges, have a 4-cycle when the minimum degree is at least 3. The
-2-connected case on eight or more vertices, with no such four vertices and some
+2-connected case on nine or more vertices, with no such four vertices and some
 pair at distance greater than 2, stays open. -/
 
 namespace OMA.R_Erdos64_erdos_64_R3_H1_R3_H2_R1
@@ -14,7 +14,7 @@ open SimpleGraph
 def H1 : Prop :=
   ∀ (V : Type) (G : SimpleGraph V) [Fintype V] [DecidableRel G.Adj],
     3 ≤ G.minDegree →
-    Fintype.card V ≤ 7 →
+    Fintype.card V ≤ 8 →
     ∃ (k : ℕ) (v : V) (c : G.Walk v v), 2 ≤ k ∧ c.IsCycle ∧ c.length = 2 ^ k
 
 def H2 : Prop :=
@@ -32,7 +32,7 @@ def H3 : Prop :=
     (∀ (a : V) (S : Set V), a ∈ S → (∃ x ∈ S, x ≠ a) → (∃ y : V, y ∉ S) →
       ∃ x ∈ S, x ≠ a ∧ ∃ y ∉ S, G.Adj x y) →
     ¬ (∀ u v : V, ∃ p : G.Walk u v, p.length ≤ 2) →
-    8 ≤ Fintype.card V →
+    9 ≤ Fintype.card V →
     ¬ (∃ a b c d : V, a ≠ b ∧ a ≠ c ∧ a ≠ d ∧ b ≠ c ∧ b ≠ d ∧ c ≠ d ∧
       5 ≤ (if G.Adj a b then 1 else 0) + (if G.Adj a c then 1 else 0) +
         (if G.Adj a d then 1 else 0) + (if G.Adj b c then 1 else 0) +
@@ -982,13 +982,522 @@ lemma cycle_deg4_eight (hdeg : 3 ≤ G.minDegree) (hcard : Fintype.card V = 8) {
           hbe.symm hdv.ne.symm hab
       exact of_cycle4 hcyc hlen
 
-theorem small_order (hdeg : 3 ≤ G.minDegree) (hcard : Fintype.card V ≤ 7) :
+lemma cycle_cubic_eight (hdeg : 3 ≤ G.minDegree) (hcard : Fintype.card V = 8)
+    (hreg : ∀ u : V, G.degree u = 3) (v : V) :
+    ∃ (k : ℕ) (w : V) (c : G.Walk w w), 2 ≤ k ∧ c.IsCycle ∧ c.length = 2 ^ k := by
+  classical
+  let N := G.neighborFinset v
+  let missed := (Finset.univ.erase v) \ N
+  have hNeq : N = G.neighborFinset v := rfl
+  have hmiss : missed = (Finset.univ.erase v) \ G.neighborFinset v := rfl
+  have hN : N.card = 3 := by rw [hNeq, card_neighborFinset_eq_degree, hreg v]
+  have hM : missed.card = 4 := by
+    have hraw := outside_card (hreg v) hcard
+    have : missed.card = 8 - 1 - 3 := by
+      rw [show missed = (Finset.univ.erase v) \ G.neighborFinset v from rfl]
+      exact hraw
+    omega
+  by_cases hhit : ∃ x ∈ missed, 2 ≤ (G.neighborFinset x ∩ N).card
+  · obtain ⟨x, hx, h2⟩ := hhit
+    have hx1 := Finset.mem_sdiff.mp hx
+    exact cycle_from_two_hits ((Finset.mem_erase.mp hx1.1).1).symm (by rwa [hNeq] at h2)
+  · push Not at hhit
+    have hits_le (t : V) (ht : t ∈ missed) :
+        (G.neighborFinset t ∩ G.neighborFinset v).card ≤ 1 := by
+      have hnot := hhit t ht
+      rw [hNeq] at hnot
+      omega
+    have rest_ge (t : V) (ht : t ∈ missed) :
+        2 ≤ (G.neighborFinset t ∩ missed).card := by
+      have ht1 := Finset.mem_sdiff.mp ht
+      have htn : ¬ G.Adj v t := fun h => ht1.2 ((G.mem_neighborFinset v t).mpr h)
+      have hsplit := neighbor_split_card htn hmiss ht
+      have hcd : (G.neighborFinset t).card = 3 := by
+        rw [card_neighborFinset_eq_degree, hreg t]
+      have hle := hits_le t ht
+      have hlink : (G.neighborFinset t).card = G.degree t := card_neighborFinset_eq_degree G t
+      omega
+    by_cases hfull : ∃ w ∈ missed, (G.neighborFinset w ∩ missed).card = 3
+    · obtain ⟨w, hw, hwc⟩ := hfull
+      have hsubw : G.neighborFinset w ∩ missed ⊆ missed.erase w := by
+        intro u hu
+        have hu' := Finset.mem_inter.mp hu
+        exact Finset.mem_erase.mpr ⟨((G.mem_neighborFinset w u).mp hu'.1).ne.symm, hu'.2⟩
+      have hcard_er : (missed.erase w).card = 3 := by rw [Finset.card_erase_of_mem hw, hM]
+      have heq : G.neighborFinset w ∩ missed = missed.erase w :=
+        Finset.eq_of_subset_of_card_le hsubw (by rw [hwc, hcard_er])
+      have hw_adj (t : V) (ht : t ∈ missed.erase w) : G.Adj w t := by
+        have ht_in : t ∈ G.neighborFinset w ∩ missed := by rw [heq]; exact ht
+        exact (G.mem_neighborFinset w t).mp (Finset.mem_inter.mp ht_in).1
+      obtain ⟨a, ha⟩ := Finset.card_pos.mp (by omega : 0 < (missed.erase w).card)
+      have ha1 := Finset.mem_erase.mp ha
+      have hresta : ((missed.erase w).erase a).card = 2 := by
+        rw [Finset.card_erase_of_mem ha, hcard_er]
+      obtain ⟨b, hb⟩ := Finset.card_pos.mp (by omega : 0 < ((missed.erase w).erase a).card)
+      have hb1 := Finset.mem_erase.mp hb
+      have hb2 := Finset.mem_erase.mp hb1.2
+      have hrestb : (((missed.erase w).erase a).erase b).card = 1 := by
+        rw [Finset.card_erase_of_mem hb, hresta]
+      obtain ⟨c, hc⟩ := Finset.card_eq_one.mp hrestb
+      have hc_mem : c ∈ ((missed.erase w).erase a).erase b := by
+        rw [hc]; exact Finset.mem_singleton_self c
+      have hc1 := Finset.mem_erase.mp hc_mem
+      have hc2 := Finset.mem_erase.mp hc1.2
+      have hc3 := Finset.mem_erase.mp hc2.2
+      have haw : a ≠ w := ha1.1
+      have hab : b ≠ a := hb1.1
+      have hbw : b ≠ w := hb2.1
+      have hcb : c ≠ b := hc1.1
+      have hca : c ≠ a := hc2.1
+      have hcw : c ≠ w := hc3.1
+      have ha_m : a ∈ missed := ha1.2
+      have hb_m : b ∈ missed := hb2.2
+      have hc_m : c ∈ missed := hc3.2
+      have haw_adj : G.Adj w a := hw_adj a ha
+      have hbw_adj : G.Adj w b := hw_adj b hb1.2
+      have hcw_adj : G.Adj w c := hw_adj c hc2.2
+      have three : missed = insert w (insert a (insert b ({c} : Finset V))) := by
+        apply Finset.eq_of_subset_of_card_le
+        · intro t ht
+          by_cases htw : t = w
+          · exact Finset.mem_insert.mpr (Or.inl htw)
+          · have ht_w : t ∈ missed.erase w := Finset.mem_erase.mpr ⟨htw, ht⟩
+            by_cases hta : t = a
+            · exact Finset.mem_insert.mpr (Or.inr (Finset.mem_insert.mpr (Or.inl hta)))
+            · have ht_a : t ∈ (missed.erase w).erase a := Finset.mem_erase.mpr ⟨hta, ht_w⟩
+              by_cases htb : t = b
+              · exact Finset.mem_insert.mpr (Or.inr (Finset.mem_insert.mpr
+                  (Or.inr (Finset.mem_insert.mpr (Or.inl htb)))))
+              · have ht_b : t ∈ ((missed.erase w).erase a).erase b :=
+                  Finset.mem_erase.mpr ⟨htb, ht_a⟩
+                have ht_c : t = c := Finset.mem_singleton.mp (by simpa [hc] using ht_b)
+                exact Finset.mem_insert.mpr (Or.inr (Finset.mem_insert.mpr
+                  (Or.inr (Finset.mem_insert.mpr (Or.inr (Finset.mem_singleton.mpr ht_c))))))
+        · have hb_not : b ∉ ({c} : Finset V) := fun h => hcb.symm (Finset.mem_singleton.mp h)
+          have ha_not : a ∉ insert b ({c} : Finset V) := by
+            intro h
+            rcases Finset.mem_insert.mp h with hab' | hac'
+            · exact hab.symm hab'
+            · exact hca.symm (Finset.mem_singleton.mp hac')
+          have hw_not : w ∉ insert a (insert b ({c} : Finset V)) := by
+            intro h
+            rcases Finset.mem_insert.mp h with ha' | hrest
+            · exact haw.symm ha'
+            · rcases Finset.mem_insert.mp hrest with hb' | hc'
+              · exact hbw.symm hb'
+              · exact hcw.symm (Finset.mem_singleton.mp hc')
+          rw [Finset.card_insert_of_notMem hw_not, Finset.card_insert_of_notMem ha_not,
+            Finset.card_insert_of_notMem hb_not, Finset.card_singleton]
+          omega
+      have cover (u : V) (hu : u ∈ missed) : u = w ∨ u = a ∨ u = b ∨ u = c := by
+        have hu_all : u ∈ insert w (insert a (insert b ({c} : Finset V))) := by
+          simpa [three] using hu
+        rcases Finset.mem_insert.mp hu_all with huw | hrest
+        · exact Or.inl huw
+        · rcases Finset.mem_insert.mp hrest with hua | hrest
+          · exact Or.inr (Or.inl hua)
+          · rcases Finset.mem_insert.mp hrest with hub | huc
+            · exact Or.inr (Or.inr (Or.inl hub))
+            · exact Or.inr (Or.inr (Or.inr (Finset.mem_singleton.mp huc)))
+      have no_partner (t p q : V) (ht : t ∈ missed) (hn1 : ¬ G.Adj t p) (hn2 : ¬ G.Adj t q)
+          (hdec : ∀ u ∈ missed, u = w ∨ u = t ∨ u = p ∨ u = q) : False := by
+        have hsub : G.neighborFinset t ∩ missed ⊆ ({w} : Finset V) := by
+          intro u hu
+          have hu' := Finset.mem_inter.mp hu
+          have hune : u ≠ t := ((G.mem_neighborFinset t u).mp hu'.1).ne.symm
+          rcases hdec u hu'.2 with huw | hut | hup | huq
+          · exact Finset.mem_singleton.mpr huw
+          · exact (hune hut).elim
+          · exact (hn1 (hup ▸ (G.mem_neighborFinset t u).mp hu'.1)).elim
+          · exact (hn2 (huq ▸ (G.mem_neighborFinset t u).mp hu'.1)).elim
+        have hle := Finset.card_le_card hsub
+        have hge := rest_ge t ht
+        have hone : (({w} : Finset V)).card = 1 := Finset.card_singleton w
+        omega
+      have hits_zero (t : V) (ht : t ∈ missed)
+          (hrest : (G.neighborFinset t ∩ missed).card = 3) :
+          (G.neighborFinset t ∩ N).card = 0 := by
+        have ht1 := Finset.mem_sdiff.mp ht
+        have htn : ¬ G.Adj v t := fun h => ht1.2 ((G.mem_neighborFinset v t).mpr h)
+        have hsplit := neighbor_split_card htn hmiss ht
+        have hcd : (G.neighborFinset t).card = 3 := by rw [card_neighborFinset_eq_degree, hreg t]
+        rw [hNeq]
+        omega
+      have three_count (t p q r : V) (hp : p ∈ missed) (hq : q ∈ missed) (hr : r ∈ missed)
+          (htp : G.Adj t p) (htq : G.Adj t q) (htr : G.Adj t r)
+          (hpq : p ≠ q) (hpr : p ≠ r) (hqr : q ≠ r) :
+          3 ≤ (G.neighborFinset t ∩ missed).card := by
+        have hp_in : p ∈ G.neighborFinset t ∩ missed :=
+          Finset.mem_inter.mpr ⟨(G.mem_neighborFinset t p).mpr htp, hp⟩
+        have hq_in : q ∈ G.neighborFinset t ∩ missed :=
+          Finset.mem_inter.mpr ⟨(G.mem_neighborFinset t q).mpr htq, hq⟩
+        have hr_in : r ∈ G.neighborFinset t ∩ missed :=
+          Finset.mem_inter.mpr ⟨(G.mem_neighborFinset t r).mpr htr, hr⟩
+        have hq_er : q ∈ (G.neighborFinset t ∩ missed).erase p :=
+          Finset.mem_erase.mpr ⟨hpq.symm, hq_in⟩
+        have hr_er : r ∈ ((G.neighborFinset t ∩ missed).erase p).erase q :=
+          Finset.mem_erase.mpr ⟨hqr.symm, Finset.mem_erase.mpr ⟨hpr.symm, hr_in⟩⟩
+        have hpos : 0 < (((G.neighborFinset t ∩ missed).erase p).erase q).card :=
+          Finset.card_pos.mpr ⟨r, hr_er⟩
+        have htwo : 2 ≤ ((G.neighborFinset t ∩ missed).erase p).card := by
+          have hsub := Finset.card_erase_of_mem hq_er
+          omega
+        have hsub := Finset.card_erase_of_mem hp_in
+        omega
+      have hw0 := hits_zero w hw hwc
+      have path (s t u : V) (hs : s ∈ missed) (ht : t ∈ missed) (hu : u ∈ missed)
+          (hst : G.Adj s t) (htu : G.Adj t u) (hnsu : ¬ G.Adj s u) (hsu : s ≠ u)
+          (hsw : G.Adj w s) (htw : G.Adj w t) (huw : G.Adj w u)
+          (hdec : ∀ x ∈ missed, x = w ∨ x = s ∨ x = t ∨ x = u) :
+          ∃ (k : ℕ) (z : V) (c : G.Walk z z), 2 ≤ k ∧ c.IsCycle ∧ c.length = 2 ^ k := by
+        have hs_sub : G.neighborFinset s ∩ missed ⊆ insert w ({t} : Finset V) := by
+          intro x hx
+          have hx' := Finset.mem_inter.mp hx
+          have hx_ne : x ≠ s := ((G.mem_neighborFinset s x).mp hx'.1).ne.symm
+          rcases hdec x hx'.2 with hxw | hxs | hxt | hxu
+          · exact Finset.mem_insert.mpr (Or.inl hxw)
+          · exact (hx_ne hxs).elim
+          · exact Finset.mem_insert.mpr (Or.inr (Finset.mem_singleton.mpr hxt))
+          · exact (hnsu (hxu ▸ (G.mem_neighborFinset s x).mp hx'.1)).elim
+        have hw_in : w ∈ G.neighborFinset s ∩ missed :=
+          Finset.mem_inter.mpr ⟨(G.mem_neighborFinset s w).mpr hsw.symm, hw⟩
+        have ht_in : t ∈ G.neighborFinset s ∩ missed :=
+          Finset.mem_inter.mpr ⟨(G.mem_neighborFinset s t).mpr hst, ht⟩
+        have ht_er : t ∈ (G.neighborFinset s ∩ missed).erase w :=
+          Finset.mem_erase.mpr ⟨htw.ne.symm, ht_in⟩
+        have hs_ge : 2 ≤ (G.neighborFinset s ∩ missed).card := by
+          have hsubeq := Finset.card_erase_of_mem hw_in
+          have hpos := Finset.card_pos.mpr ⟨t, ht_er⟩
+          omega
+        have hs_le : (G.neighborFinset s ∩ missed).card ≤ 2 := by
+          have hright : (insert w ({t} : Finset V)).card = 2 := by
+            rw [Finset.card_insert_of_notMem (fun h => htw.ne (Finset.mem_singleton.mp h)),
+              Finset.card_singleton]
+          exact (Finset.card_le_card hs_sub).trans (by rw [hright])
+        have hs_card : (G.neighborFinset s ∩ missed).card = 2 := by omega
+        have hs1 : (G.neighborFinset s ∩ N).card = 1 := by
+          have hsm := Finset.mem_sdiff.mp hs
+          have hsn : ¬ G.Adj v s := fun h => hsm.2 ((G.mem_neighborFinset v s).mpr h)
+          have hsplit := neighbor_split_card hsn hmiss hs
+          have hcd : (G.neighborFinset s).card = 3 := by
+            rw [card_neighborFinset_eq_degree, hreg s]
+          rw [hNeq]
+          omega
+        have hu_sub : G.neighborFinset u ∩ missed ⊆ insert w ({t} : Finset V) := by
+          intro x hx
+          have hx' := Finset.mem_inter.mp hx
+          have hx_ne : x ≠ u := ((G.mem_neighborFinset u x).mp hx'.1).ne.symm
+          rcases hdec x hx'.2 with hxw | hxs | hxt | hxu
+          · exact Finset.mem_insert.mpr (Or.inl hxw)
+          · exact (hnsu ((hxs ▸ (G.mem_neighborFinset u x).mp hx'.1).symm)).elim
+          · exact Finset.mem_insert.mpr (Or.inr (Finset.mem_singleton.mpr hxt))
+          · exact (hx_ne hxu).elim
+        have hw_inu : w ∈ G.neighborFinset u ∩ missed :=
+          Finset.mem_inter.mpr ⟨(G.mem_neighborFinset u w).mpr huw.symm, hw⟩
+        have ht_inu : t ∈ G.neighborFinset u ∩ missed :=
+          Finset.mem_inter.mpr ⟨(G.mem_neighborFinset u t).mpr htu.symm, ht⟩
+        have ht_eru : t ∈ (G.neighborFinset u ∩ missed).erase w :=
+          Finset.mem_erase.mpr ⟨htw.ne.symm, ht_inu⟩
+        have hu_ge : 2 ≤ (G.neighborFinset u ∩ missed).card := by
+          have hsubeq := Finset.card_erase_of_mem hw_inu
+          have hpos := Finset.card_pos.mpr ⟨t, ht_eru⟩
+          omega
+        have hu_le : (G.neighborFinset u ∩ missed).card ≤ 2 := by
+          have hright : (insert w ({t} : Finset V)).card = 2 := by
+            rw [Finset.card_insert_of_notMem (fun h => htw.ne (Finset.mem_singleton.mp h)),
+              Finset.card_singleton]
+          exact (Finset.card_le_card hu_sub).trans (by rw [hright])
+        have hu_card : (G.neighborFinset u ∩ missed).card = 2 := by omega
+        have hu1 : (G.neighborFinset u ∩ N).card = 1 := by
+          have hum := Finset.mem_sdiff.mp hu
+          have hun : ¬ G.Adj v u := fun h => hum.2 ((G.mem_neighborFinset v u).mpr h)
+          have hsplit := neighbor_split_card hun hmiss hu
+          have hcd : (G.neighborFinset u).card = 3 := by
+            rw [card_neighborFinset_eq_degree, hreg u]
+          rw [hNeq]
+          omega
+        have ht3 := three_count t w s u hw hs hu htw.symm hst.symm htu hsw.ne huw.ne hsu
+        have ht_le : (G.neighborFinset t ∩ missed).card ≤ 3 := by
+          have hsub : G.neighborFinset t ∩ missed ⊆ missed.erase t := by
+            intro x hx
+            have hx' := Finset.mem_inter.mp hx
+            exact Finset.mem_erase.mpr ⟨((G.mem_neighborFinset t x).mp hx'.1).ne.symm, hx'.2⟩
+          exact (Finset.card_le_card hsub).trans (by rw [Finset.card_erase_of_mem ht, hM])
+        have ht_card : (G.neighborFinset t ∩ missed).card = 3 := by omega
+        have ht0 := hits_zero t ht ht_card
+        obtain ⟨ps, hps⟩ := Finset.card_eq_one.mp hs1
+        obtain ⟨pu, hpu⟩ := Finset.card_eq_one.mp hu1
+        have hps_mem : ps ∈ G.neighborFinset s ∩ N := by
+          rw [hps]; exact Finset.mem_singleton_self ps
+        have hpu_mem : pu ∈ G.neighborFinset u ∩ N := by
+          rw [hpu]; exact Finset.mem_singleton_self pu
+        have hpsN : ps ∈ N := (Finset.mem_inter.mp hps_mem).2
+        have hpuN : pu ∈ N := (Finset.mem_inter.mp hpu_mem).2
+        by_cases hsame : ps = pu
+        · have hps_s : G.Adj s ps :=
+            (G.mem_neighborFinset s ps).mp (Finset.mem_inter.mp hps_mem).1
+          have hu_ps : G.Adj u ps :=
+            hsame.symm ▸ (G.mem_neighborFinset u pu).mp (Finset.mem_inter.mp hpu_mem).1
+          have hpsw : ps ≠ w := fun h => (Finset.mem_sdiff.mp hw).2 (h ▸ hpsN)
+          obtain ⟨cyc, hcyc, hlen⟩ :=
+            OMA.R_Erdos64_erdos_64_R3_H1_R3.exists_cycle4 hps_s.symm hsw.symm huw hu_ps hpsw hsu
+          exact of_cycle4 hcyc hlen
+        · have hpu_er : pu ∈ N.erase ps := Finset.mem_erase.mpr ⟨Ne.symm hsame, hpuN⟩
+          have hrest : ((N.erase ps).erase pu).card = 1 := by
+            rw [Finset.card_erase_of_mem hpu_er, Finset.card_erase_of_mem hpsN, hN]
+          obtain ⟨r, hr⟩ := Finset.card_eq_one.mp hrest
+          have hr_mem : r ∈ (N.erase ps).erase pu := by
+            rw [hr]; exact Finset.mem_singleton_self r
+          have hr1 := Finset.mem_erase.mp hr_mem
+          have hr2 := Finset.mem_erase.mp hr1.2
+          have hrN : r ∈ N := hr2.2
+          have hrps : r ≠ ps := hr2.1
+          have hrpu : r ≠ pu := hr1.1
+          have no0 (x : V) (hx : x ∈ missed) (h0 : (G.neighborFinset x ∩ N).card = 0) :
+              ¬ G.Adj x r := by
+            intro h
+            have hmem : r ∈ G.neighborFinset x ∩ N :=
+              Finset.mem_inter.mpr ⟨(G.mem_neighborFinset x r).mpr h, hrN⟩
+            have hpos := Finset.card_pos.mpr ⟨r, hmem⟩
+            omega
+          have hsr : ¬ G.Adj s r := by
+            intro h
+            have hmem : r ∈ G.neighborFinset s ∩ N :=
+              Finset.mem_inter.mpr ⟨(G.mem_neighborFinset s r).mpr h, hrN⟩
+            exact hrps (Finset.mem_singleton.mp (by simpa [hps] using hmem))
+          have hur : ¬ G.Adj u r := by
+            intro h
+            have hmem : r ∈ G.neighborFinset u ∩ N :=
+              Finset.mem_inter.mpr ⟨(G.mem_neighborFinset u r).mpr h, hrN⟩
+            exact hrpu (Finset.mem_singleton.mp (by simpa [hpu] using hmem))
+          have hsub : G.neighborFinset r ⊆ insert v (insert ps ({pu} : Finset V)) := by
+            intro x hx
+            have hrx := (G.mem_neighborFinset r x).mp hx
+            by_cases hxv : x = v
+            · exact Finset.mem_insert.mpr (Or.inl hxv)
+            · have hnot : x ∉ missed := by
+                intro hm
+                rcases hdec x hm with hxw | hxs | hxt | hxu
+                · exact no0 w hw hw0 (hxw ▸ hrx.symm)
+                · exact hsr (hxs ▸ hrx.symm)
+                · exact no0 t ht ht0 (hxt ▸ hrx.symm)
+                · exact hur (hxu ▸ hrx.symm)
+              have hxN : x ∈ N := by
+                by_contra hn
+                exact hnot (Finset.mem_sdiff.mpr
+                  ⟨Finset.mem_erase.mpr ⟨hxv, Finset.mem_univ x⟩, hn⟩)
+              by_cases hxps : x = ps
+              · exact Finset.mem_insert.mpr (Or.inr (Finset.mem_insert.mpr (Or.inl hxps)))
+              · by_cases hxpu : x = pu
+                · exact Finset.mem_insert.mpr (Or.inr (Finset.mem_insert.mpr
+                    (Or.inr (Finset.mem_singleton.mpr hxpu))))
+                · have hx_er : x ∈ (N.erase ps).erase pu :=
+                    Finset.mem_erase.mpr ⟨hxpu, Finset.mem_erase.mpr ⟨hxps, hxN⟩⟩
+                  exact (hrx.ne.symm (Finset.mem_singleton.mp (by simpa [hr] using hx_er))).elim
+          have hbox : (insert v (insert ps ({pu} : Finset V))).card = 3 := by
+            have hps_not : ps ∉ ({pu} : Finset V) := fun h => hsame (Finset.mem_singleton.mp h)
+            have hv_not : v ∉ insert ps ({pu} : Finset V) := by
+              intro h
+              rcases Finset.mem_insert.mp h with hps' | hpu'
+              · exact ((G.mem_neighborFinset v ps).mp hpsN).ne hps'
+              · exact ((G.mem_neighborFinset v pu).mp hpuN).ne (Finset.mem_singleton.mp hpu')
+            rw [Finset.card_insert_of_notMem hv_not, Finset.card_insert_of_notMem hps_not,
+              Finset.card_singleton]
+          have hfill : G.neighborFinset r = insert v (insert ps ({pu} : Finset V)) := by
+            apply Finset.eq_of_subset_of_card_le hsub
+            have hcd : (G.neighborFinset r).card = 3 := by
+              rw [card_neighborFinset_eq_degree, hreg r]
+            rw [hbox, hcd]
+          have hrps_adj : G.Adj r ps := by
+            have hmem : ps ∈ G.neighborFinset r := by
+              rw [hfill]
+              exact Finset.mem_insert.mpr (Or.inr (Finset.mem_insert.mpr (Or.inl rfl)))
+            exact (G.mem_neighborFinset r ps).mp hmem
+          have hrpu_adj : G.Adj r pu := by
+            have hmem : pu ∈ G.neighborFinset r := by
+              rw [hfill]
+              exact Finset.mem_insert.mpr (Or.inr (Finset.mem_insert.mpr
+                (Or.inr (Finset.mem_singleton.mpr rfl))))
+            exact (G.mem_neighborFinset r pu).mp hmem
+          obtain ⟨cyc, hcyc, hlen⟩ :=
+            OMA.R_Erdos64_erdos_64_R3_H1_R3.exists_cycle4
+              ((G.mem_neighborFinset v ps).mp hpsN).symm
+              ((G.mem_neighborFinset v pu).mp hpuN) hrpu_adj.symm hrps_adj hsame
+              ((G.mem_neighborFinset v r).mp hrN).ne
+          exact of_cycle4 hcyc hlen
+      have cap (t : V) (ht : t ∈ missed) (hge : 3 ≤ (G.neighborFinset t ∩ missed).card) :
+          (G.neighborFinset t ∩ missed).card = 3 := by
+        have hsub : G.neighborFinset t ∩ missed ⊆ missed.erase t := by
+          intro x hx
+          have hx' := Finset.mem_inter.mp hx
+          exact Finset.mem_erase.mpr ⟨((G.mem_neighborFinset t x).mp hx'.1).ne.symm, hx'.2⟩
+        exact le_antisymm ((Finset.card_le_card hsub).trans
+          (by rw [Finset.card_erase_of_mem ht, hM])) hge
+      by_cases hab_adj : G.Adj a b
+      · by_cases hbc_adj : G.Adj b c
+        · by_cases hca_adj : G.Adj c a
+          · have ha3 := three_count a w b c hw hb_m hc_m haw_adj.symm hab_adj hca_adj.symm hbw.symm hcw.symm hcb.symm
+            have hb3 := three_count b w a c hw ha_m hc_m hbw_adj.symm hab_adj.symm hbc_adj haw.symm hcw.symm hca.symm
+            have hc3 := three_count c w a b hw ha_m hb_m hcw_adj.symm hca_adj hbc_adj.symm haw.symm hbw.symm hab.symm
+            have ha0 := hits_zero a ha_m (cap a ha_m ha3)
+            have hb0 := hits_zero b hb_m (cap b hb_m hb3)
+            have hc0 := hits_zero c hc_m (cap c hc_m hc3)
+            obtain ⟨p, hp⟩ := Finset.card_pos.mp (by omega : 0 < N.card)
+            have hrestp : (N.erase p).card = 2 := by rw [Finset.card_erase_of_mem hp, hN]
+            obtain ⟨q, hq⟩ := Finset.card_pos.mp (by omega : 0 < (N.erase p).card)
+            have hq1 := Finset.mem_erase.mp hq
+            have hrestq : ((N.erase p).erase q).card = 1 := by
+              rw [Finset.card_erase_of_mem hq, hrestp]
+            obtain ⟨r, hr⟩ := Finset.card_eq_one.mp hrestq
+            have hr_mem : r ∈ (N.erase p).erase q := by rw [hr]; exact Finset.mem_singleton_self r
+            have hr1 := Finset.mem_erase.mp hr_mem
+            have hr2 := Finset.mem_erase.mp hr1.2
+            have hpq : q ≠ p := hq1.1
+            have hrp : r ≠ p := hr2.1
+            have hrq : r ≠ q := hr1.1
+            have hpN : p ∈ N := hp
+            have hqN : q ∈ N := hq1.2
+            have hrN : r ∈ N := hr2.2
+            have none (x : V) (hx : x ∈ missed) (h0 : (G.neighborFinset x ∩ N).card = 0) {s : V}
+                (hs : s ∈ N) : ¬ G.Adj x s := by
+              intro h
+              have hmem : s ∈ G.neighborFinset x ∩ N :=
+                Finset.mem_inter.mpr ⟨(G.mem_neighborFinset x s).mpr h, hs⟩
+              have hpos := Finset.card_pos.mpr ⟨s, hmem⟩
+              omega
+            have closed (s : V) (hs : s ∈ N) : G.neighborFinset s ⊆ insert v (N.erase s) := by
+              intro t ht
+              have hst := (G.mem_neighborFinset s t).mp ht
+              by_cases htv : t = v
+              · exact Finset.mem_insert.mpr (Or.inl htv)
+              · have htm : t ∉ missed := by
+                  intro hm
+                  rcases cover t hm with htw | hta | htb | htc
+                  · exact none w hw hw0 hs (htw ▸ hst.symm)
+                  · exact none a ha_m ha0 hs (hta ▸ hst.symm)
+                  · exact none b hb_m hb0 hs (htb ▸ hst.symm)
+                  · exact none c hc_m hc0 hs (htc ▸ hst.symm)
+                have htN : t ∈ N := by
+                  by_contra htN
+                  exact htm (Finset.mem_sdiff.mpr
+                    ⟨Finset.mem_erase.mpr ⟨htv, Finset.mem_univ t⟩, htN⟩)
+                exact Finset.mem_insert.mpr (Or.inr (Finset.mem_erase.mpr ⟨hst.ne.symm, htN⟩))
+            have hv_out : v ∉ N := fun h => ((G.mem_neighborFinset v v).mp h).ne rfl
+            have box (s : V) (hs : s ∈ N) : (insert v (N.erase s)).card = 3 := by
+              rw [Finset.card_insert_of_notMem (fun h => hv_out (Finset.mem_of_mem_erase h)),
+                Finset.card_erase_of_mem hs, hN]
+            have fill (s : V) (hs : s ∈ N) : G.neighborFinset s = insert v (N.erase s) := by
+              apply Finset.eq_of_subset_of_card_le (closed s hs)
+              have hcd : (G.neighborFinset s).card = 3 := by
+                rw [card_neighborFinset_eq_degree, hreg s]
+              rw [box s hs, hcd]
+            have hpq_adj : G.Adj p q := by
+              have hmem : q ∈ G.neighborFinset p := by
+                rw [fill p hpN]
+                exact Finset.mem_insert.mpr (Or.inr (Finset.mem_erase.mpr ⟨hpq, hqN⟩))
+              exact (G.mem_neighborFinset p q).mp hmem
+            have hqr_adj : G.Adj q r := by
+              have hmem : r ∈ G.neighborFinset q := by
+                rw [fill q hqN]
+                exact Finset.mem_insert.mpr (Or.inr (Finset.mem_erase.mpr ⟨hrq, hrN⟩))
+              exact (G.mem_neighborFinset q r).mp hmem
+            obtain ⟨cyc, hcyc, hlen⟩ :=
+              OMA.R_Erdos64_erdos_64_R3_H1_R3.exists_cycle4
+                ((G.mem_neighborFinset v p).mp hpN) hpq_adj hqr_adj
+                ((G.mem_neighborFinset v r).mp hrN).symm
+                ((G.mem_neighborFinset v q).mp hqN).ne hrp.symm
+            exact of_cycle4 hcyc hlen
+          · exact path a b c ha_m hb_m hc_m hab_adj hbc_adj (fun h => hca_adj h.symm) hca.symm
+              haw_adj hbw_adj hcw_adj cover
+        · by_cases hca_adj : G.Adj c a
+          · exact path c a b hc_m ha_m hb_m hca_adj hab_adj (fun h => hbc_adj h.symm) hcb
+              hcw_adj haw_adj hbw_adj (by
+                intro x hx
+                rcases cover x hx with hxw | hxa | hxb | hxc
+                · exact Or.inl hxw
+                · exact Or.inr (Or.inr (Or.inl hxa))
+                · exact Or.inr (Or.inr (Or.inr hxb))
+                · exact Or.inr (Or.inl hxc))
+          · have hfalse := no_partner c a b hc_m hca_adj (fun h => hbc_adj h.symm) (by
+              intro x hx
+              rcases cover x hx with hxw | hxa | hxb | hxc
+              · exact Or.inl hxw
+              · exact Or.inr (Or.inr (Or.inl hxa))
+              · exact Or.inr (Or.inr (Or.inr hxb))
+              · exact Or.inr (Or.inl hxc))
+            exact hfalse.elim
+      · by_cases hbc_adj : G.Adj b c
+        · by_cases hca_adj : G.Adj c a
+          · exact path b c a hb_m hc_m ha_m hbc_adj hca_adj (fun h => hab_adj h.symm) hab
+              hbw_adj hcw_adj haw_adj (by
+                intro x hx
+                rcases cover x hx with hxw | hxa | hxb | hxc
+                · exact Or.inl hxw
+                · exact Or.inr (Or.inr (Or.inr hxa))
+                · exact Or.inr (Or.inl hxb)
+                · exact Or.inr (Or.inr (Or.inl hxc)))
+          · exact (no_partner a b c ha_m hab_adj (fun h => hca_adj h.symm) cover).elim
+        · by_cases hca_adj : G.Adj c a
+          · have hfalse := no_partner b a c hb_m (fun h => hab_adj h.symm) hbc_adj (by
+              intro x hx
+              rcases cover x hx with hxw | hxa | hxb | hxc
+              · exact Or.inl hxw
+              · exact Or.inr (Or.inr (Or.inl hxa))
+              · exact Or.inr (Or.inl hxb)
+              · exact Or.inr (Or.inr (Or.inr hxc)))
+            exact hfalse.elim
+          · exact (no_partner a b c ha_m hab_adj (fun h => hca_adj h.symm) cover).elim
+    · have hdeg2 : ∀ t ∈ missed, (G.neighborFinset t ∩ missed).card = 2 := by
+        intro t ht
+        have hge := rest_ge t ht
+        have hne : (G.neighborFinset t ∩ missed).card ≠ 3 := fun h => hfull ⟨t, ht, h⟩
+        have hle : (G.neighborFinset t ∩ missed).card ≤ 3 := by
+          have hsub : G.neighborFinset t ∩ missed ⊆ missed.erase t := by
+            intro u hu
+            have hu' := Finset.mem_inter.mp hu
+            exact Finset.mem_erase.mpr ⟨((G.mem_neighborFinset t u).mp hu'.1).ne.symm, hu'.2⟩
+          exact (Finset.card_le_card hsub).trans (by rw [Finset.card_erase_of_mem ht, hM])
+        omega
+      exact cycle_two_regular hM hdeg2
+
+lemma cycle_on_eight (hdeg : 3 ≤ G.minDegree) (hcard : Fintype.card V = 8) :
+    ∃ (k : ℕ) (w : V) (c : G.Walk w w), 2 ≤ k ∧ c.IsCycle ∧ c.length = 2 ^ k := by
+  classical
+  by_cases hhigh : ∃ u : V, 5 ≤ G.degree u
+  · obtain ⟨u, hu⟩ := hhigh
+    have hlt := G.degree_lt_card_verts u
+    have hsplit : G.degree u = 5 ∨ G.degree u = 6 ∨ G.degree u = 7 := by omega
+    rcases hsplit with h5 | h6 | h7
+    · have hm : ((Finset.univ.erase u) \ G.neighborFinset u).card = 2 := outside_card h5 hcard
+      have hlo : 1 ≤ ((Finset.univ.erase u) \ G.neighborFinset u).card := by omega
+      have hhi : ((Finset.univ.erase u) \ G.neighborFinset u).card ≤ 2 := by omega
+      exact cycle_of_few_misses hdeg hlo hhi
+    · have hm : ((Finset.univ.erase u) \ G.neighborFinset u).card = 1 := outside_card h6 hcard
+      have hlo : 1 ≤ ((Finset.univ.erase u) \ G.neighborFinset u).card := by omega
+      have hhi : ((Finset.univ.erase u) \ G.neighborFinset u).card ≤ 2 := by omega
+      exact cycle_of_few_misses hdeg hlo hhi
+    · exact cycle_universal hdeg (by rw [h7, hcard])
+  · push Not at hhigh
+    by_cases hfour : ∃ u : V, G.degree u = 4
+    · obtain ⟨u, hu⟩ := hfour
+      exact cycle_deg4_eight hdeg hcard hu
+    · push Not at hfour
+      have hreg : ∀ u : V, G.degree u = 3 := by
+        intro u
+        have hlow := hdeg.trans (G.minDegree_le_degree u)
+        have hlt : G.degree u < 5 := hhigh u
+        have hne : G.degree u ≠ 4 := hfour u
+        omega
+      obtain ⟨v⟩ := nonempty_of_degree hdeg
+      exact cycle_cubic_eight hdeg hcard hreg v
+
+theorem small_order (hdeg : 3 ≤ G.minDegree) (hcard : Fintype.card V ≤ 8) :
     ∃ (k : ℕ) (v : V) (c : G.Walk v v), 2 ≤ k ∧ c.IsCycle ∧ c.length = 2 ^ k := by
   classical
   have h4 := card_ge_four hdeg
   have hsplit : Fintype.card V = 4 ∨ Fintype.card V = 5 ∨ Fintype.card V = 6 ∨
-      Fintype.card V = 7 := by omega
-  rcases hsplit with h4 | h5 | h6 | h7
+      Fintype.card V = 7 ∨ Fintype.card V = 8 := by omega
+  rcases hsplit with h4 | h5 | h6 | h7 | h8
   · classical
     have hcl : G.IsClique (Set.univ : Set V) := by
       intro x _ y _ hxy
@@ -1012,15 +1521,16 @@ theorem small_order (hdeg : 3 ≤ G.minDegree) (hcard : Fintype.card V ≤ 7) :
         omega
       exact cycle_high_degree hdeg h6 hu4
   · exact cycle_on_seven hdeg h7
+  · exact cycle_on_eight hdeg h8
 
-theorem at_most_seven : H1 := by
+theorem at_most_eight : H1 := by
   intro V G _ _ hdeg hcard
   exact small_order hdeg hcard
 
 theorem main : H1 → H2 → H3 → OMA.R_Erdos64_erdos_64_R3_H1_R3.H2 := by
   intro small dense far V G _ _ hdeg hcut hfar
   classical
-  by_cases hcard : Fintype.card V ≤ 7
+  by_cases hcard : Fintype.card V ≤ 8
   · exact small V G hdeg hcard
   · by_cases hk : ∃ a b c d : V, a ≠ b ∧ a ≠ c ∧ a ≠ d ∧ b ≠ c ∧ b ≠ d ∧ c ≠ d ∧
         5 ≤ (if G.Adj a b then 1 else 0) + (if G.Adj a c then 1 else 0) +
