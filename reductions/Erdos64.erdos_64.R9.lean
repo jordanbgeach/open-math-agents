@@ -21,6 +21,11 @@ def H1 : Prop :=
       G.Adj a a1 ∧ G.Adj a a2 ∧ G.Adj b b1 ∧ G.Adj c c1 ∧
       G.Adj a1 b1 ∧ G.Adj a2 c1 ∧
       ([v, a, b, c, a1, a2, b1, c1] : List V).Nodup) →
+    (¬ ∃ (k : ℕ) (u : V) (c1 c2 : G.Walk u u),
+      2 ≤ k ∧ c1.IsCycle ∧ c2.IsCycle ∧
+      c1.length = 2 ^ k + 1 ∧ c2.length = 2 ^ k + 1 ∧
+      c1.getVert 1 = c2.getVert 1 ∧
+      (c1.drop 1).support.tail.Disjoint (c2.drop 1).reverse.support.tail) →
     ∃ (k : ℕ) (v : V) (c : G.Walk v v), 2 ≤ k ∧ c.IsCycle ∧ c.length = 2 ^ k
 
 -- The noncubic case after removing dispensable edges and vertices.
@@ -131,6 +136,50 @@ theorem c8_of_split {V : Type} {G : SimpleGraph V}
   refine ⟨cyc.head hne, p, hp, ?_⟩
   simpa [cyc] using hl
 
+theorem dyadic_of_equal_paths {V : Type} {G : SimpleGraph V} {u v : V}
+    {p r : G.Walk u v} (hp : p.IsPath) (hr : r.IsPath) (k : ℕ)
+    (hk : 2 ≤ k) (hpL : p.length = 2 ^ k) (hrL : r.length = 2 ^ k)
+    (hdisj : p.support.tail.Disjoint r.reverse.support.tail) :
+    ∃ w, ∃ c : G.Walk w w, c.IsCycle ∧ c.length = 2 ^ (k + 1) := by
+  have hlong : 1 < p.length := by
+    rw [hpL]
+    have : 2 ^ 2 ≤ 2 ^ k := Nat.pow_le_pow_right (by decide : 0 < 2) hk
+    omega
+  have hcyc : (p.append r.reverse).IsCycle :=
+    hp.isCycle_append hr.reverse hdisj (Or.inl (by omega))
+  refine ⟨u, p.append r.reverse, hcyc, ?_⟩
+  have hlen : (p.append r.reverse).length = p.length + r.length := by simp
+  rw [hlen, hpL, hrL]
+  have : 2 ^ k + 2 ^ k = 2 ^ (k + 1) := by
+    have : 2 ^ k + 2 ^ k = 2 ^ k * 2 := by omega
+    simpa [Nat.pow_succ, Nat.mul_comm] using this
+  exact this
+
+theorem dyadic_of_shared_edge {V : Type} {G : SimpleGraph V} {u : V}
+    {c1 c2 : G.Walk u u} (hc1 : c1.IsCycle) (hc2 : c2.IsCycle) (k : ℕ)
+    (hk : 2 ≤ k) (h1 : c1.length = 2 ^ k + 1) (h2 : c2.length = 2 ^ k + 1)
+    (hvert : c1.getVert 1 = c2.getVert 1)
+    (hdisj : (c1.drop 1).support.tail.Disjoint (c2.drop 1).reverse.support.tail) :
+    ∃ w, ∃ c : G.Walk w w, c.IsCycle ∧ c.length = 2 ^ (k + 1) := by
+  have hlen1 : 1 ≤ c1.length := by simp [h1]
+  have hlen2 : 1 ≤ c2.length := by simp [h2]
+  have hp : (c1.drop 1).IsPath := by
+    apply IsPath.mk'
+    rw [drop_support_eq_support_drop_min, Nat.min_eq_left hlen1, List.drop_one]
+    exact hc1.support_nodup
+  have hr : (c2.drop 1).IsPath := by
+    apply IsPath.mk'
+    rw [drop_support_eq_support_drop_min, Nat.min_eq_left hlen2, List.drop_one]
+    exact hc2.support_nodup
+  have hpL : (c1.drop 1).length = 2 ^ k := by simp [h1]
+  have hrL : (c2.drop 1).length = 2 ^ k := by simp [h2]
+  let r : G.Walk (c1.getVert 1) u := (c2.drop 1).copy hvert.symm rfl
+  have hr' : r.IsPath := by simpa [r] using hr
+  have hrL' : r.length = 2 ^ k := by simpa [r] using hrL
+  have hdisj' : (c1.drop 1).support.tail.Disjoint r.reverse.support.tail := by
+    simpa [r] using hdisj
+  exact dyadic_of_equal_paths hp hr' k hk hpL hrL' hdisj'
+
 theorem nonempty_of_min_degree {V : Type} [Fintype V] (G : SimpleGraph V)
     [DecidableRel G.Adj] (minimum : 3 ≤ G.minDegree) : Nonempty V := by
   rcases isEmpty_or_nonempty V with hv | hv
@@ -206,77 +255,85 @@ theorem solve_restricted (cubic : H1) (mixed : H2) (n : ℕ) :
         refine ⟨3, w, p, by decide, hp, ?_⟩
         rw [hl]
         decide
-      · by_cases uniform : ∀ v, G.degree v = 3
-        · exact cubic V G inferInstance uniform square split
-        have mixedDegrees : ∃ v, 3 < G.degree v := by
-          rw [not_forall] at uniform
-          obtain ⟨v, hv⟩ := uniform
-          have lower := minimum.trans (G.minDegree_le_degree v)
-          exact ⟨v, by omega⟩
-        by_cases edgeCondition : ∀ ⦃a b⦄, G.Adj a b → G.degree a = 3 ∨ G.degree b = 3
-        · by_cases vertexCondition : ∀ a, ∃ b, G.Adj a b ∧ G.degree b = 3
-          · exact mixed V G minimum mixedDegrees edgeCondition vertexCondition
-          · rw [not_forall] at vertexCondition
-            obtain ⟨a, bad⟩ := vertexCondition
-            let S : Set V := {v | v ≠ a}
-            let H := G.induce S
-            have positive : 0 < G.degree a := Nat.lt_of_lt_of_le (by decide)
-              (minimum.trans (G.minDegree_le_degree a))
-            obtain ⟨neighbor, hneighbor⟩ := (G.degree_pos_iff_exists_adj a).mp positive
-            haveI : Nonempty S := ⟨⟨neighbor, hneighbor.ne.symm⟩⟩
-            have minimumH : 3 ≤ H.minDegree := by
-              apply H.le_minDegree_of_forall_le_degree
-              intro x
-              have lower := minimum.trans (G.minDegree_le_degree x.val)
-              by_cases hx : G.Adj x.val a
-              · have higher : 3 < G.degree x.val := by
-                  have ne : G.degree x.val ≠ 3 := fun eq => bad ⟨x.val, hx.symm, eq⟩
+      · by_cases shared : ∃ (k : ℕ) (u : V) (c1 c2 : G.Walk u u),
+            2 ≤ k ∧ c1.IsCycle ∧ c2.IsCycle ∧
+            c1.length = 2 ^ k + 1 ∧ c2.length = 2 ^ k + 1 ∧
+            c1.getVert 1 = c2.getVert 1 ∧
+            (c1.drop 1).support.tail.Disjoint (c2.drop 1).reverse.support.tail
+        · obtain ⟨k, u, c1, c2, hk, hc1, hc2, h1, h2, hvert, hdisj⟩ := shared
+          obtain ⟨w, p, hp, hl⟩ := dyadic_of_shared_edge hc1 hc2 k hk h1 h2 hvert hdisj
+          refine ⟨k + 1, w, p, by omega, hp, hl⟩
+        · by_cases uniform : ∀ v, G.degree v = 3
+          · exact cubic V G inferInstance uniform square split shared
+          have mixedDegrees : ∃ v, 3 < G.degree v := by
+            rw [not_forall] at uniform
+            obtain ⟨v, hv⟩ := uniform
+            have lower := minimum.trans (G.minDegree_le_degree v)
+            exact ⟨v, by omega⟩
+          by_cases edgeCondition : ∀ ⦃a b⦄, G.Adj a b → G.degree a = 3 ∨ G.degree b = 3
+          · by_cases vertexCondition : ∀ a, ∃ b, G.Adj a b ∧ G.degree b = 3
+            · exact mixed V G minimum mixedDegrees edgeCondition vertexCondition
+            · rw [not_forall] at vertexCondition
+              obtain ⟨a, bad⟩ := vertexCondition
+              let S : Set V := {v | v ≠ a}
+              let H := G.induce S
+              have positive : 0 < G.degree a := Nat.lt_of_lt_of_le (by decide)
+                (minimum.trans (G.minDegree_le_degree a))
+              obtain ⟨neighbor, hneighbor⟩ := (G.degree_pos_iff_exists_adj a).mp positive
+              haveI : Nonempty S := ⟨⟨neighbor, hneighbor.ne.symm⟩⟩
+              have minimumH : 3 ≤ H.minDegree := by
+                apply H.le_minDegree_of_forall_le_degree
+                intro x
+                have lower := minimum.trans (G.minDegree_le_degree x.val)
+                by_cases hx : G.Adj x.val a
+                · have higher : 3 < G.degree x.val := by
+                    have ne : G.degree x.val ≠ 3 := fun eq => bad ⟨x.val, hx.symm, eq⟩
+                    omega
+                  have erased : (H.neighborFinset x).map (.subtype (· ∈ S)) =
+                      (G.neighborFinset x.val).erase a := by
+                    rw [SimpleGraph.map_neighborFinset_induce]
+                    ext y
+                    simp [S, and_comm]
+                  have cards := congrArg Finset.card erased
+                  rw [Finset.card_map, card_neighborFinset_eq_degree,
+                    Finset.card_erase_of_mem ((G.mem_neighborFinset x.val a).mpr hx),
+                    card_neighborFinset_eq_degree] at cards
                   omega
-                have erased : (H.neighborFinset x).map (.subtype (· ∈ S)) =
-                    (G.neighborFinset x.val).erase a := by
-                  rw [SimpleGraph.map_neighborFinset_induce]
-                  ext y
-                  simp [S, and_comm]
-                have cards := congrArg Finset.card erased
-                rw [Finset.card_map, card_neighborFinset_eq_degree,
-                  Finset.card_erase_of_mem ((G.mem_neighborFinset x.val a).mpr hx),
-                  card_neighborFinset_eq_degree] at cards
-                omega
-              · have unchanged : H.degree x = G.degree x.val :=
-                  SimpleGraph.degree_induce_of_neighborSet_subset
-                    (fun y hy eq => hx (eq ▸ hy))
-                omega
-            have hv : Fintype.card S < Fintype.card V :=
-              Fintype.card_lt_of_injective_of_notMem Subtype.val Subtype.val_injective
-                (b := a) (fun ⟨x, eq⟩ => x.property eq)
-            have he : H.edgeFinset.card ≤ G.edgeFinset.card := by
-              have mapped := SimpleGraph.map_edgeFinset_induce (s := S) (G := G)
-              rw [← Finset.card_map (f := (Function.Embedding.subtype (· ∈ S)).sym2Map), mapped]
-              exact Finset.card_le_card Finset.inter_subset_left
-            have smaller : Fintype.card S + H.edgeFinset.card < n := by omega
-            obtain ⟨k, v, c, hk, hc, hl⟩ := ih _ smaller S H rfl minimumH
-            let lift : H →g G := ⟨Subtype.val, fun h => h⟩
-            exact ⟨k, v.val, c.map lift, hk, hc.map Subtype.val_injective, by simpa using hl⟩
-        · push Not at edgeCondition
-          obtain ⟨a, b, hadj, ha, hb⟩ := edgeCondition
-          have hda := minimum.trans (G.minDegree_le_degree a)
-          have hdb := minimum.trans (G.minDegree_le_degree b)
-          let H := G.deleteEdges {s(a, b)}
-          have minimumH : 3 ≤ H.minDegree :=
-            H.le_minDegree_of_forall_le_degree 3
-              (delete_edge_degree G a b minimum (by omega) (by omega))
-          have reduced : H.edgeFinset = G.edgeFinset.erase s(a, b) := by
-            ext e
-            simp [H, edgeSet_deleteEdges, and_comm]
-          have edgeOf : s(a, b) ∈ G.edgeFinset := G.mem_edgeFinset.mpr hadj
-          have strict : H.edgeFinset.card < G.edgeFinset.card := by
-            rw [reduced]
-            exact Finset.card_erase_lt_of_mem edgeOf
-          have smaller : Fintype.card V + H.edgeFinset.card < n := by omega
-          obtain ⟨k, v, walk, hk, hc, hl⟩ := ih _ smaller V H rfl minimumH
-          let hom : H →g G := Hom.ofLE (G.deleteEdges_le _)
-          have hinj : Function.Injective hom := Function.injective_id
-          exact ⟨k, v, walk.map hom, hk, hc.map hinj, by simpa using hl⟩
+                · have unchanged : H.degree x = G.degree x.val :=
+                    SimpleGraph.degree_induce_of_neighborSet_subset
+                      (fun y hy eq => hx (eq ▸ hy))
+                  omega
+              have hv : Fintype.card S < Fintype.card V :=
+                Fintype.card_lt_of_injective_of_notMem Subtype.val Subtype.val_injective
+                  (b := a) (fun ⟨x, eq⟩ => x.property eq)
+              have he : H.edgeFinset.card ≤ G.edgeFinset.card := by
+                have mapped := SimpleGraph.map_edgeFinset_induce (s := S) (G := G)
+                rw [← Finset.card_map (f := (Function.Embedding.subtype (· ∈ S)).sym2Map), mapped]
+                exact Finset.card_le_card Finset.inter_subset_left
+              have smaller : Fintype.card S + H.edgeFinset.card < n := by omega
+              obtain ⟨k, v, c, hk, hc, hl⟩ := ih _ smaller S H rfl minimumH
+              let lift : H →g G := ⟨Subtype.val, fun h => h⟩
+              exact ⟨k, v.val, c.map lift, hk, hc.map Subtype.val_injective, by simpa using hl⟩
+          · push Not at edgeCondition
+            obtain ⟨a, b, hadj, ha, hb⟩ := edgeCondition
+            have hda := minimum.trans (G.minDegree_le_degree a)
+            have hdb := minimum.trans (G.minDegree_le_degree b)
+            let H := G.deleteEdges {s(a, b)}
+            have minimumH : 3 ≤ H.minDegree :=
+              H.le_minDegree_of_forall_le_degree 3
+                (delete_edge_degree G a b minimum (by omega) (by omega))
+            have reduced : H.edgeFinset = G.edgeFinset.erase s(a, b) := by
+              ext e
+              simp [H, edgeSet_deleteEdges, and_comm]
+            have edgeOf : s(a, b) ∈ G.edgeFinset := G.mem_edgeFinset.mpr hadj
+            have strict : H.edgeFinset.card < G.edgeFinset.card := by
+              rw [reduced]
+              exact Finset.card_erase_lt_of_mem edgeOf
+            have smaller : Fintype.card V + H.edgeFinset.card < n := by omega
+            obtain ⟨k, v, walk, hk, hc, hl⟩ := ih _ smaller V H rfl minimumH
+            let hom : H →g G := Hom.ofLE (G.deleteEdges_le _)
+            have hinj : Function.Injective hom := Function.injective_id
+            exact ⟨k, v, walk.map hom, hk, hc.map hinj, by simpa using hl⟩
 
 theorem main : H1 → H2 → type_of% @Erdos64.erdos_64 := by
   intro cubic mixed V G finite dec minimum
