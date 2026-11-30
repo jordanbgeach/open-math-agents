@@ -17,8 +17,8 @@ one vertex send edges into the other two branches, and also when two triangles
 on neighbors of one vertex share a common neighbor. A disconnected graph reduces
 to one component, which is strictly smaller. A bridge contracts to one vertex.
 Every cycle of that contraction lies on one side and keeps its length.
-If two cycles of length 2^k+m meet again after m steps and the remaining paths
-are internally disjoint, those paths form a cycle of length 2^(k+1).
+If two cycles meet again after m steps and the remaining paths are internally
+disjoint with lengths adding to 2^k, those paths form a cycle of length 2^k.
 If every degree-three vertex has exactly one degree-three neighbor, the vertices
 of higher degree form a smaller graph and a dyadic cycle there doubles.
 If every degree-three vertex lies in a triangle with its two degree-three
@@ -54,9 +54,10 @@ def H1 : Prop :=
       G.Adj b b1 ∧ G.Adj b b2 ∧ G.Adj b1 b2 ∧
       G.Adj a1 x ∧ G.Adj b1 x ∧
       ([v, a, b, x, a1, a2, b1, b2] : List V).Nodup) →
-    (¬ ∃ (m k : ℕ) (u : V) (c1 c2 : G.Walk u u),
-      1 ≤ m ∧ 2 ≤ k ∧ c1.IsCycle ∧ c2.IsCycle ∧
-      c1.length = 2^k+m ∧ c2.length = c1.length ∧
+    (¬ ∃ (m a b k : ℕ) (u : V) (c1 c2 : G.Walk u u),
+      1 ≤ m ∧ 1 ≤ a ∧ 1 ≤ b ∧ 2 ≤ k ∧ a+b = 2^k ∧
+      c1.IsCycle ∧ c2.IsCycle ∧
+      c1.length = a+m ∧ c2.length = b+m ∧
       c1.getVert m = c2.getVert m ∧
       (c1.drop m).support.tail.Disjoint (c2.drop m).reverse.support.tail) →
     (¬ ∀ v, ∃ a b, G.Adj v a ∧ G.Adj v b ∧ G.Adj a b) →
@@ -89,18 +90,16 @@ def H2 : Prop :=
       ∀ u, G.Adj a u ↔ u = b ∨ u = c ∨ u = h) →
     (¬ ∃ S : Finset V, (∀ x ∈ S, 3 < G.degree x) ∧ (∃ x, x ∈ S) ∧
       ∀ x ∈ S, ∃ a b c, a ≠ b ∧ a ≠ c ∧ b ≠ c ∧ a ≠ x ∧ b ≠ x ∧ c ≠ x ∧
-        a ∈ S ∧ b ∈ S ∧ c ∈ S ∧
-        (∃ u, G.degree u = 3 ∧ G.Adj x u ∧ G.Adj a u) ∧
-        (∃ v, G.degree v = 3 ∧ G.Adj x v ∧ G.Adj b v) ∧
-        (∃ w, G.degree w = 3 ∧ G.Adj x w ∧ G.Adj c w)) →
-    (¬ ∃ k : ℕ, 4 ≤ k ∧ ∃ w : (Fin (2 ^ k) → V),
-      (∀ i, 3 < G.degree (w i)) ∧ (∀ i j, i ≠ j → w i ≠ w j) ∧
-      ∀ i, ∃ u, G.degree u = 3 ∧ G.Adj (w i) u ∧ G.Adj (w (i + 1)) u) →
+       a ∈ S ∧ b ∈ S ∧ c ∈ S ∧
+       (∃ u, G.degree u = 3 ∧ G.Adj x u ∧ G.Adj a u) ∧
+       (∃ v, G.degree v = 3 ∧ G.Adj x v ∧ G.Adj b v) ∧
+       (∃ w, G.degree w = 3 ∧ G.Adj x w ∧ G.Adj c w)) →
+    (¬ ∃ k : ℕ, 4 ≤ k ∧ ∃ w : (Fin (2^k) → V),
+      (∀ i, 3 < G.degree (w i)) ∧ (∀ i j, i ≠ j → w i ≠ w j) ∧ ∀ i, ∃ u, G.degree u = 3 ∧ G.Adj (w i) u ∧ G.Adj (w (i+1)) u) →
     (¬ ∃ S : Finset V, (∃ x, x ∈ S) ∧ (∃ x, x ∉ S) ∧
-      ∀ x ∈ S, ∃ a b c, a ≠ b ∧ a ≠ c ∧ b ≠ c ∧
-        G.Adj x a ∧ G.Adj x b ∧ G.Adj x c ∧ a ∈ S ∧ b ∈ S ∧ c ∈ S) →
-    (¬ ∃ (m k : ℕ) (u : V) (c1 c2 : G.Walk u u), 1 ≤ m ∧ 2 ≤ k ∧ c1.IsCycle ∧ c2.IsCycle ∧ c1.length = 2^k+m ∧ c2.length = c1.length ∧ c1.getVert m = c2.getVert m ∧ (c1.drop m).support.tail.Disjoint (c2.drop m).reverse.support.tail) →
-    ∃ (k : ℕ) (v : V) (c : G.Walk v v), 2 ≤ k ∧ c.IsCycle ∧ c.length = 2 ^ k
+      ∀ x ∈ S, ∃ a b c, a ≠ b ∧ a ≠ c ∧ b ≠ c ∧ G.Adj x a ∧ G.Adj x b ∧ G.Adj x c ∧ a ∈ S ∧ b ∈ S ∧ c ∈ S) →
+    (¬ ∃ (m a b k : ℕ) (u : V) (c1 c2 : G.Walk u u), 1 ≤ m ∧ 1 ≤ a ∧ 1 ≤ b ∧ 2 ≤ k ∧ a+b = 2^k ∧ c1.IsCycle ∧ c2.IsCycle ∧ c1.length = a+m ∧ c2.length = b+m ∧ c1.getVert m = c2.getVert m ∧ (c1.drop m).support.tail.Disjoint (c2.drop m).reverse.support.tail) →
+    ∃ (k : ℕ) (v : V) (c : G.Walk v v), 2 ≤ k ∧ c.IsCycle ∧ c.length = 2^k
 
 theorem cycle_of_chain {V : Type} {G : SimpleGraph V} (l : List V)
     (hne : l ≠ []) (nodup : l.Nodup) (chain : l.IsChain G.Adj)
@@ -539,11 +538,12 @@ theorem dyadic_of_equal_paths {V : Type} {G : SimpleGraph V} {u v : V}
   exact this
 
 theorem dyadic_of_shared_arc {V : Type} {G : SimpleGraph V} {u : V}
-    {c1 c2 : G.Walk u u} (hc1 : c1.IsCycle) (hc2 : c2.IsCycle) (m k : ℕ)
-    (hm : 1 ≤ m) (hk : 2 ≤ k) (h1 : c1.length = 2 ^ k + m) (h2 : c2.length = c1.length)
+    {c1 c2 : G.Walk u u} (hc1 : c1.IsCycle) (hc2 : c2.IsCycle) (m a b k : ℕ)
+    (hm : 1 ≤ m) (ha : 1 ≤ a) (hb : 1 ≤ b) (hk : 2 ≤ k) (hab : a + b = 2 ^ k)
+    (h1 : c1.length = a + m) (h2 : c2.length = b + m)
     (hvert : c1.getVert m = c2.getVert m)
     (hdisj : (c1.drop m).support.tail.Disjoint (c2.drop m).reverse.support.tail) :
-    ∃ w, ∃ c : G.Walk w w, c.IsCycle ∧ c.length = 2 ^ (k + 1) := by
+    ∃ w, ∃ c : G.Walk w w, c.IsCycle ∧ c.length = 2 ^ k := by
   have dropNodup : ∀ (n : ℕ) {l : List V}, l.Nodup → (l.drop n).Nodup := by
     intro n l h
     induction n generalizing l with
@@ -551,14 +551,14 @@ theorem dyadic_of_shared_arc {V : Type} {G : SimpleGraph V} {u : V}
     | succ n ih =>
       cases l with
       | nil => simp
-      | cons a t =>
+      | cons z t =>
         exact ih h.tail
   have hlen1 : m ≤ c1.length := by
     rw [h1]
-    exact Nat.le_add_left m (2 ^ k)
+    exact Nat.le_add_left m a
   have hlen2 : m ≤ c2.length := by
-    rw [h2, h1]
-    exact Nat.le_add_left m (2 ^ k)
+    rw [h2]
+    exact Nat.le_add_left m b
   have hp : (c1.drop m).IsPath := by
     apply IsPath.mk'
     rw [drop_support_eq_support_drop_min, Nat.min_eq_left hlen1]
@@ -571,18 +571,40 @@ theorem dyadic_of_shared_arc {V : Type} {G : SimpleGraph V} {u : V}
     have hm1 : m = 1 + (m - 1) := by omega
     rw [hm1, ← List.drop_drop, List.drop_one]
     exact dropNodup (m - 1) hc2.support_nodup
-  have hpL : (c1.drop m).length = 2 ^ k := by
+  have hpL : (c1.drop m).length = a := by
     simp only [drop_length, h1]
-    exact Nat.add_sub_cancel (2 ^ k) m
-  have hrL : (c2.drop m).length = 2 ^ k := by
-    simp only [drop_length, h2, h1]
-    exact Nat.add_sub_cancel (2 ^ k) m
+    exact Nat.add_sub_cancel a m
+  have hrL : (c2.drop m).length = b := by
+    simp only [drop_length, h2]
+    exact Nat.add_sub_cancel b m
   let r : G.Walk (c1.getVert m) u := (c2.drop m).copy hvert.symm rfl
   have hr' : r.IsPath := by simpa [r] using hr
-  have hrL' : r.length = 2 ^ k := by simpa [r] using hrL
+  have hrL' : r.length = b := by simpa [r] using hrL
   have hdisj' : (c1.drop m).support.tail.Disjoint r.reverse.support.tail := by
     simpa [r] using hdisj
-  exact dyadic_of_equal_paths hp hr' k hk hpL hrL' hdisj'
+  have hlong : 1 < (c1.drop m).length ∨ 1 < r.reverse.length := by
+    rw [hpL, Walk.length_reverse, hrL']
+    have h4 : 4 ≤ a + b := by
+      rw [hab]
+      simpa using Nat.pow_le_pow_right (by decide : 0 < 2) hk
+    by_cases hlt : 1 < a
+    · exact Or.inl hlt
+    · right
+      have ha1 : a = 1 := le_antisymm (Nat.not_lt.mp hlt) ha
+      have h4' : 4 ≤ 1 + b := by simpa [ha1] using h4
+      have hb3 : 3 ≤ b :=
+        Nat.le_of_add_le_add_right
+          (show 3 + 1 ≤ b + 1 from by
+            calc
+              3 + 1 = 4 := rfl
+              _ ≤ 1 + b := h4'
+              _ = b + 1 := Nat.add_comm 1 b)
+      exact lt_of_lt_of_le (by decide : 1 < 3) hb3
+  have hcyc : ((c1.drop m).append r.reverse).IsCycle :=
+    hp.isCycle_append hr'.reverse hdisj' hlong
+  refine ⟨c1.getVert m, (c1.drop m).append r.reverse, hcyc, ?_⟩
+  simp only [Walk.length_append, Walk.length_reverse, hpL, hrL']
+  exact hab
 
 theorem nonempty_of_min_degree {V : Type} [Fintype V] (G : SimpleGraph V)
     [DecidableRel G.Adj] (minimum : 3 ≤ G.minDegree) : Nonempty V := by
@@ -4232,15 +4254,17 @@ theorem solve_restricted (cubic : H1) (mixed : H2) (n : ℕ) :
                   refine ⟨3, w, p, by decide, hp, ?_⟩
                   rw [hl]
                   decide
-                · by_cases sharedArc : ∃ (m k : ℕ) (u : V) (c1 c2 : G.Walk u u),
-                      1 ≤ m ∧ 2 ≤ k ∧ c1.IsCycle ∧ c2.IsCycle ∧
-                      c1.length = 2^k+m ∧ c2.length = c1.length ∧
+                · by_cases sharedArc : ∃ (m a b k : ℕ) (u : V) (c1 c2 : G.Walk u u),
+                      1 ≤ m ∧ 1 ≤ a ∧ 1 ≤ b ∧ 2 ≤ k ∧ a+b = 2^k ∧
+                      c1.IsCycle ∧ c2.IsCycle ∧
+                      c1.length = a+m ∧ c2.length = b+m ∧
                       c1.getVert m = c2.getVert m ∧
                       (c1.drop m).support.tail.Disjoint (c2.drop m).reverse.support.tail
-                  · obtain ⟨m, k, u, c1, c2, hm, hk, hc1, hc2, h1, h2, hvert, hdisj⟩ := sharedArc
+                  · obtain ⟨m, a, b, k, u, c1, c2, hm, ha, hb, hk, hab, hc1, hc2, h1, h2, hvert,
+                      hdisj⟩ := sharedArc
                     obtain ⟨w, p, hp, hl⟩ :=
-                      dyadic_of_shared_arc hc1 hc2 m k hm hk h1 h2 hvert hdisj
-                    refine ⟨k + 1, w, p, by omega, hp, hl⟩
+                      dyadic_of_shared_arc hc1 hc2 m a b k hm ha hb hk hab h1 h2 hvert hdisj
+                    refine ⟨k, w, p, hk, hp, hl⟩
                   · by_cases uniform : ∀ v, G.degree v = 3
                     · by_cases covered : ∀ v, ∃ a b, G.Adj v a ∧ G.Adj v b ∧ G.Adj a b
                       · haveI : DecidableEq V := Classical.decEq V
