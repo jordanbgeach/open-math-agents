@@ -3,14 +3,15 @@ import Mathlib.Combinatorics.SimpleGraph.DeleteEdges
 import Mathlib.Combinatorics.SimpleGraph.Paths
 import Mathlib.Combinatorics.SimpleGraph.Connectivity.Connected
 import Mathlib.Combinatorics.SimpleGraph.Walk.Traversal
+import Mathlib.Combinatorics.SimpleGraph.Walk.Operations
 import Mathlib.Data.List.ChainOfFn
 import Mathlib.Tactic.FinCases
 
 /-! A 4-cycle is already a dyadic cycle. An 8-cycle appears when the two children of
 one vertex send edges into the other two branches, and also when two triangles
 on neighbors of one vertex share a common neighbor. A disconnected graph reduces
-to one component, which is strictly smaller. A bridge with an endpoint of degree
-at least four leaves that endpoint's side as a smaller minimum-degree-three graph. -/
+to one component, which is strictly smaller. A bridge contracts to one vertex.
+Every cycle of that contraction lies on one side and keeps its length. -/
 
 namespace OMA.R_Erdos64_erdos_64_R9
 
@@ -42,6 +43,7 @@ def H1 : Prop :=
     (¬ ∃ (v : V) (c : G.Walk v v), c.IsCycle ∧ c.length = 8) →
     (¬ ∃ (v : V) (c : G.Walk v v), c.IsCycle ∧ c.length = 16) →
     (∀ u v, G.Reachable u v) →
+    (∀ a b, G.Adj a b → (G.deleteEdges {s(a, b)}).Reachable a b) →
     ∃ (k : ℕ) (v : V) (c : G.Walk v v), 2 ≤ k ∧ c.IsCycle ∧ c.length = 2 ^ k
 
 -- The noncubic case after removing dispensable edges and vertices.
@@ -59,8 +61,7 @@ def H2 : Prop :=
     (¬ ∃ (v : V) (c : G.Walk v v), c.IsCycle ∧ c.length = 8) →
     (¬ ∃ (v : V) (c : G.Walk v v), c.IsCycle ∧ c.length = 16) →
     (∀ u v, G.Reachable u v) →
-    (∀ a b, G.Adj a b → ¬ (G.deleteEdges {s(a, b)}).Reachable a b →
-      G.degree a = 3 ∧ G.degree b = 3) →
+    (∀ a b, G.Adj a b → (G.deleteEdges {s(a, b)}).Reachable a b) →
     ∃ (k : ℕ) (v : V) (c : G.Walk v v), 2 ≤ k ∧ c.IsCycle ∧ c.length = 2 ^ k
 
 theorem cycle_of_chain {V : Type} {G : SimpleGraph V} (l : List V)
@@ -1237,6 +1238,443 @@ theorem dyadic_of_triangle_cover {n : ℕ}
   refine ⟨k + 1, l.head hne, p, by omega, hp, ?_⟩
   simp [hpl, hlenl, hlen, pow_succ, mul_comm]
 
+/-- Contracting a bridge identifies its endpoints. The quotient is smaller, still has
+minimum degree at least three, and every cycle lies entirely on one side. -/
+theorem dyadic_of_bridge {n : ℕ}
+    (ih : ∀ m < n, ∀ (W : Type) (H : SimpleGraph W) [Fintype W] [DecidableRel H.Adj],
+      Fintype.card W + H.edgeFinset.card = m → 3 ≤ H.minDegree →
+      ∃ (k : ℕ) (w : W) (c : H.Walk w w), 2 ≤ k ∧ c.IsCycle ∧ c.length = 2 ^ k)
+    {V : Type} [Fintype V] [DecidableEq V] (G : SimpleGraph V) [DecidableRel G.Adj]
+    (measure : Fintype.card V + G.edgeFinset.card = n)
+    (minimum : 3 ≤ G.minDegree) {u v : V} (huv : G.Adj u v)
+    (hbr : ¬ (G.deleteEdges {s(u, v)}).Reachable u v) :
+    ∃ (k : ℕ) (w : V) (c : G.Walk w w), 2 ≤ k ∧ c.IsCycle ∧ c.length = 2 ^ k := by
+  classical
+  let D := G.deleteEdges {s(u, v)}
+  have noCommon (w : V) : ¬ (G.Adj u w ∧ G.Adj v w) := by
+    intro h
+    apply hbr
+    have e1 : D.Adj u w := by
+      rw [deleteEdges_adj]
+      refine ⟨h.1, ?_⟩
+      intro hs
+      simp only [Set.mem_singleton_iff] at hs
+      rcases Sym2.eq_iff.mp hs with ⟨-, hwv⟩ | ⟨hu, -⟩
+      · exact h.2.ne hwv.symm
+      · exact huv.ne hu
+    have e2 : D.Adj w v := by
+      rw [deleteEdges_adj]
+      refine ⟨h.2.symm, ?_⟩
+      intro hs
+      simp only [Set.mem_singleton_iff] at hs
+      rcases Sym2.eq_iff.mp hs with ⟨hwu, -⟩ | ⟨-, hvw⟩
+      · exact h.1.ne.symm hwu
+      · exact huv.ne hvw.symm
+    exact ⟨Walk.cons e1 (Walk.cons e2 Walk.nil)⟩
+  let S := {x : V // x ≠ v}
+  haveI : Nonempty S := ⟨⟨u, huv.ne⟩⟩
+  let su : S := ⟨u, huv.ne⟩
+  let rel : S → S → Prop := fun x y =>
+    (x.1 = u ∧ (G.Adj u y.1 ∨ G.Adj v y.1)) ∨ (x.1 ≠ u ∧ y.1 ≠ u ∧ G.Adj x.1 y.1)
+  let H := SimpleGraph.fromRel rel
+  have adj_su (y : S) : H.Adj su y ↔ y ≠ su ∧ (G.Adj u y.1 ∨ G.Adj v y.1) := by
+    rw [SimpleGraph.fromRel_adj]
+    constructor
+    · rintro ⟨hne, hrel⟩
+      refine ⟨hne.symm, ?_⟩
+      rcases hrel with h | h
+      · rcases h with ⟨-, hor⟩ | ⟨hnu, -, -⟩
+        · exact hor
+        · exact (hnu rfl).elim
+      · rcases h with ⟨hyu, -⟩ | ⟨-, hnu, -⟩
+        · exact (hne (Subtype.ext hyu.symm)).elim
+        · exact (hnu rfl).elim
+    · rintro ⟨hne, hor⟩
+      exact ⟨hne.symm, Or.inl (Or.inl ⟨rfl, hor⟩)⟩
+  have adj_other (x y : S) (hx : x.1 ≠ u) (hy : y.1 ≠ u) :
+      H.Adj x y ↔ x ≠ y ∧ G.Adj x.1 y.1 := by
+    rw [SimpleGraph.fromRel_adj]
+    constructor
+    · rintro ⟨hne, h | h⟩
+      · rcases h with ⟨heq, -⟩ | ⟨-, -, hg⟩
+        · exact (hx heq).elim
+        · exact ⟨hne, hg⟩
+      · rcases h with ⟨heq, -⟩ | ⟨-, -, hg⟩
+        · exact (hy heq).elim
+        · exact ⟨hne, hg.symm⟩
+    · rintro ⟨hne, hg⟩
+      exact ⟨hne, Or.inl (Or.inr ⟨hx, hy, hg⟩)⟩
+  have ordinary (x : S) (hx : x.1 ≠ u) : H.degree x = G.degree x.1 := by
+    rw [← card_neighborFinset_eq_degree, ← card_neighborFinset_eq_degree]
+    let send (w : V) : S := if h : w = v then su else ⟨w, h⟩
+    apply Eq.symm
+    refine @Finset.card_bij V S (G.neighborFinset x.val) (H.neighborFinset x)
+      (fun w _ => send w) ?_ ?_ ?_
+    · intro w hw
+      rw [mem_neighborFinset] at hw
+      rw [mem_neighborFinset]
+      by_cases hv : w = v
+      · have hsend : send w = su := by rw [hv]; simp [send, dif_pos rfl]
+        rw [hsend]
+        exact ((adj_su x).mpr ⟨fun h => hx (congrArg Subtype.val h), Or.inr (hv ▸ hw).symm⟩).symm
+      · by_cases hwu : w = u
+        · have hsend : send w = su := by
+            rw [hwu]
+            simp only [send]
+            rw [dif_neg huv.ne]
+          rw [hsend]
+          exact ((adj_su x).mpr ⟨fun h => hx (congrArg Subtype.val h), Or.inl (hwu ▸ hw).symm⟩).symm
+        · have hsend : send w = ⟨w, hv⟩ := by simp [send, dif_neg hv]
+          rw [hsend]
+          exact (adj_other x ⟨w, hv⟩ hx hwu).mpr ⟨fun h => hw.ne (congrArg Subtype.val h), hw⟩
+    · intro w1 hw1 w2 hw2 heq
+      by_cases h1 : w1 = v <;> by_cases h2 : w2 = v
+      · exact h1.trans h2.symm
+      · rw [mem_neighborFinset] at hw1 hw2
+        have hu2 : w2 = u := by
+          have hs1 : send w1 = su := by rw [h1]; simp [send, dif_pos rfl]
+          have hs2 : send w2 = ⟨w2, h2⟩ := by simp [send, dif_neg h2]
+          exact (congrArg Subtype.val ((hs1.symm.trans heq).trans hs2)).symm
+        have hw1v : G.Adj x.1 v := h1 ▸ hw1
+        have hw2u : G.Adj x.1 u := hu2 ▸ hw2
+        exact (noCommon x.1 ⟨hw2u.symm, hw1v.symm⟩).elim
+      · rw [mem_neighborFinset] at hw1 hw2
+        have hu1 : w1 = u := by
+          have hs2 : send w2 = su := by rw [h2]; simp [send, dif_pos rfl]
+          have hs1 : send w1 = ⟨w1, h1⟩ := by simp [send, dif_neg h1]
+          exact congrArg Subtype.val ((hs1.symm.trans heq).trans hs2)
+        have hw2v : G.Adj x.1 v := h2 ▸ hw2
+        have hw1u : G.Adj x.1 u := hu1 ▸ hw1
+        exact (noCommon x.1 ⟨hw1u.symm, hw2v.symm⟩).elim
+      · have hs1 : send w1 = ⟨w1, h1⟩ := by simp [send, dif_neg h1]
+        have hs2 : send w2 = ⟨w2, h2⟩ := by simp [send, dif_neg h2]
+        exact congrArg Subtype.val ((hs1.symm.trans heq).trans hs2)
+    · intro y hy
+      rw [mem_neighborFinset] at hy
+      by_cases hysu : y = su
+      · have hside := (adj_su x).mp (hysu ▸ hy.symm)
+        rcases hside.2 with hu | hv
+        · refine ⟨u, ?_, ?_⟩
+          · rw [mem_neighborFinset]; exact hu.symm
+          · apply Subtype.ext
+            simp [send, su, dif_neg huv.ne, hysu]
+        · refine ⟨v, ?_, ?_⟩
+          · rw [mem_neighborFinset]; exact hv.symm
+          · simp [send, hysu]
+      · have hyu : y.1 ≠ u := fun h => hysu (Subtype.ext h)
+        have hg := (adj_other x y hx hyu).mp hy
+        refine ⟨y.1, ?_, ?_⟩
+        · rw [mem_neighborFinset]; exact hg.2
+        · apply Subtype.ext
+          simp [send, y.2]
+  have super : H.degree su = G.degree u + G.degree v - 2 := by
+    have hqmem : v ∈ G.neighborFinset u := by rw [mem_neighborFinset]; exact huv
+    have hpmem : u ∈ G.neighborFinset v := by rw [mem_neighborFinset]; exact huv.symm
+    have hdisj : Disjoint ((G.neighborFinset u).erase v) ((G.neighborFinset v).erase u) := by
+      rw [Finset.disjoint_left]
+      intro w hwl hwr
+      rw [mem_erase, mem_neighborFinset] at hwl hwr
+      exact noCommon w ⟨hwl.2, hwr.2⟩
+    have hbij : (H.neighborFinset su).card =
+        (((G.neighborFinset u).erase v) ∪ ((G.neighborFinset v).erase u)).card := by
+      refine Finset.card_bij (fun (y : S) (_ : y ∈ H.neighborFinset su) => y.1) ?_ ?_ ?_
+      · intro y hy
+        rw [mem_neighborFinset] at hy
+        have hy' := (adj_su y).mp hy
+        rcases hy'.2 with hu | hv
+        · exact mem_union.mpr (Or.inl (mem_erase.mpr ⟨y.2, by rw [mem_neighborFinset]; exact hu⟩))
+        · exact mem_union.mpr (Or.inr (mem_erase.mpr ⟨fun h =>
+            hy'.1 (Subtype.ext (show y.1 = su.1 from h)), by
+            rw [mem_neighborFinset]; exact hv⟩))
+      · intro y1 _ y2 _ heq
+        exact Subtype.ext heq
+      · intro w hw
+        rw [mem_union] at hw
+        rcases hw with hw | hw
+        · rw [mem_erase, mem_neighborFinset] at hw
+          refine ⟨⟨w, hw.1⟩, ?_, rfl⟩
+          rw [mem_neighborFinset]
+          exact (adj_su _).mpr ⟨fun h => hw.2.ne (congrArg Subtype.val h).symm, Or.inl hw.2⟩
+        · rw [mem_erase, mem_neighborFinset] at hw
+          refine ⟨⟨w, hw.2.ne.symm⟩, ?_, rfl⟩
+          rw [mem_neighborFinset]
+          exact (adj_su _).mpr ⟨fun h => hw.1 (congrArg Subtype.val h), Or.inr hw.2⟩
+    rw [← card_neighborFinset_eq_degree, hbij, Finset.card_union_of_disjoint hdisj,
+      Finset.card_erase_of_mem hqmem, Finset.card_erase_of_mem hpmem,
+      card_neighborFinset_eq_degree, card_neighborFinset_eq_degree]
+    have hdu : 1 ≤ G.degree u := by
+      have := minimum.trans (G.minDegree_le_degree u)
+      omega
+    have hdv : 1 ≤ G.degree v := by
+      have := minimum.trans (G.minDegree_le_degree v)
+      omega
+    omega
+  have minimumH : 3 ≤ H.minDegree := by
+    apply H.le_minDegree_of_forall_le_degree
+    intro x
+    by_cases hx : x = su
+    · have lower : 3 ≤ G.degree u + G.degree v - 2 := by
+        have hdu := minimum.trans (G.minDegree_le_degree u)
+        have hdv := minimum.trans (G.minDegree_le_degree v)
+        omega
+      rw [hx]
+      exact lower.trans (le_of_eq super.symm)
+    · have hxu : x.1 ≠ u := fun h => hx (Subtype.ext h)
+      have lower : 3 ≤ G.degree x.1 := minimum.trans (G.minDegree_le_degree x.1)
+      exact (ordinary x hxu).symm ▸ lower
+  have sumImage : ∑ x : S, G.degree x.1 =
+      ∑ w ∈ (Finset.univ : Finset S).map ⟨Subtype.val, Subtype.val_injective⟩, G.degree w :=
+    (Finset.sum_map (Finset.univ : Finset S) (⟨Subtype.val, Subtype.val_injective⟩ : S ↪ V)
+      (fun w => G.degree w)).symm
+  have himg : (Finset.univ : Finset S).map ⟨Subtype.val, Subtype.val_injective⟩ =
+      (Finset.univ : Finset V).erase v := by
+    ext w
+    constructor
+    · intro hw
+      rw [Finset.mem_map] at hw
+      obtain ⟨x, -, rfl⟩ := hw
+      exact Finset.mem_erase.mpr ⟨x.2, Finset.mem_univ _⟩
+    · intro hw
+      rw [Finset.mem_erase] at hw
+      rw [Finset.mem_map]
+      exact ⟨⟨w, hw.1⟩, Finset.mem_univ _, rfl⟩
+  have sumS : ∑ x : S, G.degree x.1 + G.degree v = ∑ w : V, G.degree w := by
+    rw [sumImage, himg]
+    exact Finset.sum_erase_add (Finset.univ : Finset V) (fun w => G.degree w) (Finset.mem_univ v)
+  have sumTwice : ∑ x : S, H.degree x + 2 = ∑ w : V, G.degree w := by
+    have hadd := Finset.sum_erase_add (Finset.univ : Finset S)
+      (fun x : S => H.degree x) (Finset.mem_univ su)
+    have herase : ∑ x ∈ (Finset.univ : Finset S).erase su, H.degree x =
+        ∑ x ∈ (Finset.univ : Finset S).erase su, G.degree x.1 := by
+      refine Finset.sum_congr rfl fun x hx => ?_
+      have hx' : x ≠ su := (Finset.mem_erase.mp hx).1
+      exact ordinary x (fun h => hx' (Subtype.ext h))
+    have hdu : 3 ≤ G.degree u := minimum.trans (G.minDegree_le_degree u)
+    have hdv : 3 ≤ G.degree v := minimum.trans (G.minDegree_le_degree v)
+    have hcancel : G.degree u + G.degree v - 2 + 2 = G.degree u + G.degree v :=
+      Nat.sub_add_cancel (by omega)
+    calc
+      ∑ x, H.degree x + 2
+          = (∑ x ∈ (Finset.univ : Finset S).erase su, H.degree x + H.degree su) + 2 := by
+            rw [← hadd]
+      _ = (∑ x ∈ (Finset.univ : Finset S).erase su, G.degree x.1 +
+            (G.degree u + G.degree v - 2)) + 2 := by rw [herase, super]
+      _ = ∑ x ∈ (Finset.univ : Finset S).erase su, G.degree x.1 +
+            ((G.degree u + G.degree v - 2) + 2) := by omega
+      _ = ∑ x ∈ (Finset.univ : Finset S).erase su, G.degree x.1 +
+            (G.degree u + G.degree v) := by rw [hcancel]
+      _ = (∑ x ∈ (Finset.univ : Finset S).erase su, G.degree x.1 + G.degree u) +
+            G.degree v := by omega
+      _ = (∑ x : S, G.degree x.1) + G.degree v := by
+            rw [← Finset.sum_erase_add (Finset.univ : Finset S) (fun x : S => G.degree x.1)
+              (Finset.mem_univ su)]
+      _ = ∑ w, G.degree w := sumS
+  have cards : H.edgeFinset.card + 1 = G.edgeFinset.card := by
+    have sumDegH := H.sum_degrees_eq_twice_card_edges
+    have sumDegG := G.sum_degrees_eq_twice_card_edges
+    have htwice : 2 * H.edgeFinset.card + 2 = 2 * G.edgeFinset.card := by
+      rw [← sumDegH, ← sumDegG]
+      exact sumTwice
+    omega
+  have hcard : Fintype.card S < Fintype.card V :=
+    Fintype.card_lt_of_injective_of_notMem Subtype.val Subtype.val_injective (b := v)
+      (by
+        intro hr
+        obtain ⟨x, hx⟩ := hr
+        exact x.2 hx)
+  have smaller : Fintype.card S + H.edgeFinset.card < n := by omega
+  obtain ⟨k, _, cyc, hk, hc, hl⟩ := ih _ smaller S H rfl minimumH
+  have build {m : ℕ} (hm : 3 ≤ m) (img : Fin m → V)
+      (adj : ∀ i : ℕ, (hi : i + 1 < m) →
+        G.Adj (img ⟨i, Nat.lt_of_succ_lt hi⟩) (img ⟨i + 1, hi⟩))
+      (close : G.Adj (img ⟨m - 1, by omega⟩) (img ⟨0, by omega⟩))
+      (inj : Function.Injective img) :
+      ∃ (w : V) (p : G.Walk w w), p.IsCycle ∧ p.length = m := by
+    let l := List.ofFn img
+    have hne : l ≠ [] := by
+      intro hempty
+      have := List.ofFn_eq_nil_iff.mp hempty
+      omega
+    have nodup : l.Nodup := by
+      rw [List.nodup_ofFn]
+      exact inj
+    have chain : l.IsChain G.Adj := by
+      rw [List.isChain_ofFn]
+      intro i hi
+      simpa using adj i hi
+    have hlong : 3 ≤ l.length := by simp [l, hm]
+    have hclose : G.Adj (l.getLast hne) (l.head hne) := by
+      have hlast : l.getLast hne = img ⟨m - 1, by omega⟩ := by
+        simp [l, List.getLast_eq_getElem, List.getElem_ofFn]
+      have hhead : l.head hne = img ⟨0, by omega⟩ := by
+        simp [l, List.head_eq_getElem, List.getElem_ofFn]
+      simpa [hlast, hhead] using close
+    obtain ⟨p, hp, hpl⟩ := cycle_of_chain l hne nodup chain hlong hclose
+    refine ⟨l.head hne, p, hp, ?_⟩
+    rw [hpl]
+    simp [l]
+  have injGet {a : S} (p : H.Walk a a) (hp : p.IsCycle) {i j : ℕ}
+      (hi : i < p.length) (hj : j < p.length) (heq : p.getVert i = p.getVert j) : i = j := by
+    have hnodup := hp.nodup_dropLast_support
+    have hlenp : p.support.dropLast.length = p.length := by
+      rw [List.length_dropLast, p.length_support]
+      omega
+    have hi' : i < p.support.dropLast.length := by simpa [hlenp] using hi
+    have hj' : j < p.support.dropLast.length := by simpa [hlenp] using hj
+    have hie : p.support.dropLast[i] = p.support.dropLast[j] := by
+      simp [List.getElem_dropLast, support_getElem_eq_getVert, heq, hi, hj]
+    exact (List.Nodup.getElem_inj_iff hnodup).mp hie
+  by_cases hmem : su ∈ cyc.support
+  · let d := cyc.rotate su hmem
+    have hd : d.IsCycle := hc.rotate hmem
+    have hlen3 : 3 ≤ d.length := hd.isCircuit.three_le_length
+    have notSu (t : ℕ) (ht : t < d.length) (h0 : t ≠ 0) : d.getVert t ≠ su := by
+      intro heq
+      exact h0 (injGet d hd ht (by omega : 0 < d.length) (heq.trans d.getVert_zero.symm))
+    let nxt := d.snd
+    let pred := d.penultimate
+    have hnotnil : ¬ d.Nil := by
+      rw [Walk.not_nil_iff_lt_length]
+      omega
+    have hnxt : H.Adj su nxt := d.adj_snd hnotnil
+    have hpred : H.Adj su pred := (d.adj_penultimate hnotnil).symm
+    have exclusive (y : S) (hy : H.Adj su y) :
+        (G.Adj u y.1 ∧ ¬ G.Adj v y.1) ∨ (G.Adj v y.1 ∧ ¬ G.Adj u y.1) := by
+      have hy' := (adj_su y).mp hy
+      rcases hy'.2 with hu | hv
+      · exact Or.inl ⟨hu, fun hva => noCommon y.1 ⟨hu, hva⟩⟩
+      · exact Or.inr ⟨hv, fun hua => noCommon y.1 ⟨hua, hv⟩⟩
+    have bridgeU {x : S} (hu : G.Adj u x.1) : D.Adj u x.1 := by
+      rw [deleteEdges_adj]
+      refine ⟨hu, ?_⟩
+      intro hs
+      simp only [Set.mem_singleton_iff] at hs
+      rcases Sym2.eq_iff.mp hs with ⟨-, hxv⟩ | ⟨hvu, -⟩
+      · exact x.2 hxv
+      · exact huv.ne hvu
+    have bridgeV {x : S} (hx : x ≠ su) (hv : G.Adj v x.1) : D.Adj v x.1 := by
+      rw [deleteEdges_adj]
+      refine ⟨hv, ?_⟩
+      intro hs
+      simp only [Set.mem_singleton_iff] at hs
+      rcases Sym2.eq_iff.mp hs with ⟨hvu, -⟩ | ⟨-, hxu⟩
+      · exact huv.ne hvu.symm
+      · exact hx (Subtype.ext hxu)
+    let mid : List V := List.ofFn (fun j : Fin (d.length - 1) => (d.getVert (j.1 + 1)).1)
+    have hmidne : mid ≠ [] := by
+      intro hempty
+      have := List.ofFn_eq_nil_iff.mp hempty
+      omega
+    have hchain : mid.IsChain G.Adj := by
+      rw [List.isChain_ofFn]
+      intro i hi
+      have ha := d.adj_getVert_succ (i := i + 1) (by omega)
+      have h1 := notSu (i + 1) (by omega) (by omega)
+      have h2 := notSu (i + 2) (by omega) (by omega)
+      exact ((adj_other _ _ (fun h => h1 (Subtype.ext h)) (fun h => h2 (Subtype.ext h))).mp ha).2
+    let path := ofSupport mid hmidne hchain
+    have avoid : s(u, v) ∉ path.edges := by
+      intro hmeme
+      obtain ⟨i, hi, heq⟩ := (Walk.mk_mem_edges_iff_exists path).mp hmeme
+      have endNe (t : ℕ) (ht : t ≤ path.length) : path.getVert t ≠ u := by
+        intro hu
+        have hmemv : path.getVert t ∈ mid := by
+          have hsup : path.support = mid := support_ofSupport hmidne hchain
+          have hmems : path.getVert t ∈ path.support := path.getVert_mem_support t
+          simpa [hsup] using hmems
+        rw [List.mem_ofFn] at hmemv
+        obtain ⟨j, hj⟩ := hmemv
+        exact notSu (j.1 + 1) (by omega) (by omega) (Subtype.ext (hj.trans hu))
+      rcases Sym2.eq_iff.mp heq with ⟨hl, -⟩ | ⟨-, hr⟩
+      · exact endNe i (Nat.le_of_lt hi) hl
+      · exact endNe (i + 1) (Nat.succ_le_of_lt hi) hr
+    let q := path.toDeleteEdge s(u, v) avoid
+    have hhead : mid.head hmidne = nxt.1 := by
+      simp [mid, nxt, List.head_eq_getElem, List.getElem_ofFn]
+    have hlast : mid.getLast hmidne = pred.1 := by
+      have hidx : d.length - 1 - 1 + 1 = d.length - 1 := by omega
+      simp [mid, pred, Walk.penultimate, List.getLast_eq_getElem, List.getElem_ofFn, hidx]
+    have qwalk : D.Walk nxt.1 pred.1 := q.copy hhead hlast
+    rcases exclusive nxt hnxt with ⟨huN, -⟩ | ⟨hvN, -⟩
+    · rcases exclusive pred hpred with ⟨huP, -⟩ | ⟨hvP, -⟩
+      · let img : Fin d.length → V := fun i => (d.getVert i.1).1
+        obtain ⟨w, pth, hp, hpl⟩ := build hlen3 img
+          (fun i hi => by
+            by_cases h0 : i = 0
+            · simpa [img, h0, nxt] using huN
+            · have ha := d.adj_getVert_succ (i := i) (Nat.lt_of_succ_lt hi)
+              have h1 := notSu i (Nat.lt_of_succ_lt hi) h0
+              have h2 := notSu (i + 1) hi (by omega)
+              simpa [img] using
+                ((adj_other _ _ (fun h => h1 (Subtype.ext h)) (fun h => h2 (Subtype.ext h))).mp ha).2)
+          (by simpa [img, pred] using huP.symm)
+          (fun i j h => by
+            apply Fin.ext
+            exact injGet d hd i.2 j.2 (Subtype.ext h))
+        refine ⟨k, w, pth, hk, hp, ?_⟩
+        rw [hpl, show d.length = cyc.length from by simp [d], hl]
+      · exact (hbr ⟨(Walk.cons (bridgeU huN) qwalk).append
+          (Walk.cons (bridgeV hpred.ne.symm hvP).symm Walk.nil)⟩).elim
+    · rcases exclusive pred hpred with ⟨huP, -⟩ | ⟨hvP, -⟩
+      · have hreach : D.Reachable v u :=
+          ⟨(Walk.cons (bridgeV hnxt.ne.symm hvN) qwalk).append
+            (Walk.cons (bridgeU huP).symm Walk.nil)⟩
+        exact (hbr hreach.symm).elim
+      · let img : Fin d.length → V := fun i =>
+          if h : d.getVert i.1 = su then v else (d.getVert i.1).1
+        obtain ⟨w, pth, hp, hpl⟩ := build hlen3 img
+          (fun i hi => by
+            by_cases h0 : i = 0
+            · have hsu : d.getVert 0 = su := d.getVert_zero
+              have hnot : d.getVert 1 ≠ su := notSu 1 (by omega) (by omega)
+              simpa [img, h0, hsu, hnot, nxt] using hvN
+            · have ha := d.adj_getVert_succ (i := i) (Nat.lt_of_succ_lt hi)
+              have h1 := notSu i (Nat.lt_of_succ_lt hi) h0
+              have h2 := notSu (i + 1) hi (by omega)
+              have hg :=
+                ((adj_other _ _ (fun h => h1 (Subtype.ext h)) (fun h => h2 (Subtype.ext h))).mp ha).2
+              simpa [img, h1, h2] using hg)
+          (by
+            have hnot : d.getVert (d.length - 1) ≠ su := notSu _ (by omega) (by omega)
+            simpa [img, pred, d.getVert_zero, hnot] using hvP.symm)
+          (fun i j h => by
+            by_cases hi : d.getVert i.1 = su <;> by_cases hj : d.getVert j.1 = su
+            · exact Fin.ext (injGet d hd i.2 j.2 (hi.trans hj.symm))
+            · exact ((d.getVert j.1).2 (by simpa [img, hi, hj] using h.symm)).elim
+            · exact ((d.getVert i.1).2 (by simpa [img, hi, hj] using h)).elim
+            · exact Fin.ext (injGet d hd i.2 j.2
+                (Subtype.ext (by simpa [img, hi, hj] using h))))
+        refine ⟨k, w, pth, hk, hp, ?_⟩
+        rw [hpl, show d.length = cyc.length from by simp [d], hl]
+  · have hlen3 : 3 ≤ cyc.length := hc.isCircuit.three_le_length
+    have notOn (t : ℕ) (ht : t < cyc.length) : cyc.getVert t ≠ su := by
+      intro heq
+      exact hmem (heq ▸ cyc.getVert_mem_support t)
+    let img : Fin cyc.length → V := fun i => (cyc.getVert i.1).1
+    obtain ⟨w, pth, hp, hpl⟩ := build hlen3 img
+      (fun i hi => by
+        have ha := cyc.adj_getVert_succ (i := i) (Nat.lt_of_succ_lt hi)
+        have h1 := notOn i (Nat.lt_of_succ_lt hi)
+        have h2 := notOn (i + 1) hi
+        simpa [img] using
+          ((adj_other _ _ (fun h => h1 (Subtype.ext h)) (fun h => h2 (Subtype.ext h))).mp ha).2)
+      (by
+        have ha := cyc.adj_getVert_succ (i := cyc.length - 1) (by omega)
+        have hidx : cyc.length - 1 + 1 = cyc.length := by omega
+        have ha0 : H.Adj (cyc.getVert (cyc.length - 1)) (cyc.getVert 0) := by
+          rw [hidx] at ha
+          simpa [cyc.getVert_length, cyc.getVert_zero] using ha
+        have h1 := notOn (cyc.length - 1) (by omega)
+        have h2 := notOn 0 (by omega)
+        have hg :=
+          ((adj_other _ _ (fun h => h1 (Subtype.ext h)) (fun h => h2 (Subtype.ext h))).mp ha0).2
+        simpa [img] using hg)
+      (fun i j h => by
+        apply Fin.ext
+        exact injGet cyc hc i.2 j.2 (Subtype.ext h))
+    refine ⟨k, w, pth, hk, hp, ?_⟩
+    rw [hpl, hl]
+
 theorem solve_restricted (cubic : H1) (mixed : H2) (n : ℕ) :
     ∀ (V : Type) (G : SimpleGraph V) [Fintype V] [DecidableRel G.Adj],
       Fintype.card V + G.edgeFinset.card = n → 3 ≤ G.minDegree →
@@ -1247,8 +1685,8 @@ theorem solve_restricted (cubic : H1) (mixed : H2) (n : ℕ) :
     classical
     haveI : Nonempty V := nonempty_of_min_degree G minimum
     by_cases hpre : G.Preconnected
-    · by_cases hdeg3bridge : ∀ a b, G.Adj a b →
-        ¬ (G.deleteEdges {s(a, b)}).Reachable a b → G.degree a = 3 ∧ G.degree b = 3
+    · by_cases hbridge : ∀ a b, G.Adj a b →
+        (G.deleteEdges {s(a, b)}).Reachable a b
       · by_cases square : ∃ a b c d, G.Adj a b ∧ G.Adj b c ∧ G.Adj c d ∧ G.Adj d a ∧
             ([a, b, c, d] : List V).Nodup
         · obtain ⟨a, b, c, d, hab, hbc, hcd, hda, nd⟩ := square
@@ -1302,7 +1740,7 @@ theorem solve_restricted (cubic : H1) (mixed : H2) (n : ℕ) :
                     · by_cases covered : ∀ v, ∃ a b, G.Adj v a ∧ G.Adj v b ∧ G.Adj a b
                       · haveI : DecidableEq V := Classical.decEq V
                         exact dyadic_of_triangle_cover ih G measure minimum uniform square covered
-                      · exact cubic V G inferInstance uniform square split linked shared covered c8 c16 hpre
+                      · exact cubic V G inferInstance uniform square split linked shared covered c8 c16 hpre hbridge
                     have mixedDegrees : ∃ v, 3 < G.degree v := by
                       rw [not_forall] at uniform
                       obtain ⟨v, hv⟩ := uniform
@@ -1310,7 +1748,7 @@ theorem solve_restricted (cubic : H1) (mixed : H2) (n : ℕ) :
                       exact ⟨v, by omega⟩
                     by_cases edgeCondition : ∀ ⦃a b⦄, G.Adj a b → G.degree a = 3 ∨ G.degree b = 3
                     · by_cases vertexCondition : ∀ a, ∃ b, G.Adj a b ∧ G.degree b = 3
-                      · exact mixed V G minimum mixedDegrees edgeCondition vertexCondition linked c8 c16 hpre hdeg3bridge
+                      · exact mixed V G minimum mixedDegrees edgeCondition vertexCondition linked c8 c16 hpre hbridge
                       · rw [not_forall] at vertexCondition
                         obtain ⟨a, bad⟩ := vertexCondition
                         let S : Set V := {v | v ≠ a}
@@ -1373,134 +1811,10 @@ theorem solve_restricted (cubic : H1) (mixed : H2) (n : ℕ) :
                       have hinj : Function.Injective hom := Function.injective_id
                       exact ⟨k, v, walk.map hom, hk, hc.map hinj, by simpa using hl⟩
 
-      · push Not at hdeg3bridge
-        obtain ⟨a, b, hab, hsep, hdeg⟩ := hdeg3bridge
-        have ha3 := minimum.trans (G.minDegree_le_degree a)
-        have hb3 := minimum.trans (G.minDegree_le_degree b)
-        have heavy : 4 ≤ G.degree a ∨ 4 ≤ G.degree b := by
-          rcases em (G.degree a = 3) with ha | ha
-          · have hb : G.degree b ≠ 3 := hdeg ha
-            exact Or.inr (by omega)
-          · exact Or.inl (by omega)
-        have side {p q : V} (hpq : G.Adj p q)
-            (hsepq : ¬ (G.deleteEdges {s(p, q)}).Reachable p q) (hdegP : 4 ≤ G.degree p) :
-            ∃ (k : ℕ) (w : V) (c : G.Walk w w), 2 ≤ k ∧ c.IsCycle ∧ c.length = 2 ^ k := by
-          let D := G.deleteEdges {s(p, q)}
-          let C := D.connectedComponentMk p
-          have hpC : p ∈ C.supp := ConnectedComponent.connectedComponentMk_mem
-          have hqC : q ∉ C.supp := by
-            intro hqmem
-            exact hsepq (ConnectedComponent.reachable_of_mem_supp C hpC hqmem)
-          haveI : Nonempty C := ⟨⟨p, hpC⟩⟩
-          let H := C.toSimpleGraph
-          have endpoint : H.degree (⟨p, hpC⟩ : C) = G.degree p - 1 := by
-            have hbij : (H.neighborFinset (⟨p, hpC⟩ : C)).card =
-                ((G.neighborFinset p).erase q).card := by
-              refine Finset.card_bij (fun (y : C) (_ : y ∈ H.neighborFinset ⟨p, hpC⟩) => y.val) ?_ ?_ ?_
-              · intro y hy
-                rw [mem_neighborFinset] at hy
-                have hD := (C.toSimpleGraph_adj hpC y.prop).mp hy
-                refine Finset.mem_erase.mpr ⟨?_, ?_⟩
-                · intro heq
-                  exact hqC (heq ▸ y.prop)
-                · rw [mem_neighborFinset]
-                  exact hD.1
-              · intro y1 _ y2 _ heq
-                exact Subtype.ext heq
-              · intro w hw
-                rw [Finset.mem_erase, mem_neighborFinset] at hw
-                have hDw : D.Adj p w := by
-                  refine ⟨hw.2, ?_⟩
-                  intro hmem
-                  rw [SimpleGraph.fromEdgeSet_adj] at hmem
-                  obtain ⟨hmem, -⟩ := hmem
-                  have heq : s(p, w) = s(p, q) := Set.eq_of_mem_singleton hmem
-                  rw [Sym2.eq_iff] at heq
-                  rcases heq with ⟨_, hwq⟩ | ⟨hpqeq, _⟩
-                  · exact hw.1 hwq
-                  · exact hqC (hpqeq ▸ hpC)
-                have hwC : w ∈ C.supp := ConnectedComponent.mem_supp_of_adj_mem_supp C hpC hDw
-                refine ⟨⟨w, hwC⟩, ?_, rfl⟩
-                rw [mem_neighborFinset]
-                exact (C.toSimpleGraph_adj hpC hwC).mpr hDw
-            have hqmem : q ∈ G.neighborFinset p := by
-              rw [mem_neighborFinset]
-              exact hpq
-            rw [← card_neighborFinset_eq_degree, hbij, Finset.card_erase_of_mem hqmem]
-            rw [card_neighborFinset_eq_degree]
-          have minimumH : 3 ≤ H.minDegree := by
-            apply H.le_minDegree_of_forall_le_degree
-            intro x
-            by_cases hx : x.val = p
-            · have hxeq : x = ⟨p, hpC⟩ := Subtype.ext hx
-              have lower : 3 ≤ G.degree p - 1 := by omega
-              rw [hxeq]
-              exact lower.trans (le_of_eq endpoint.symm)
-            · have hsub : G.neighborSet x.val ⊆ C.supp := by
-                intro y hy
-                have hD : D.Adj x.val y := by
-                  refine ⟨hy, ?_⟩
-                  intro hmem
-                  rw [SimpleGraph.fromEdgeSet_adj] at hmem
-                  obtain ⟨hmem, -⟩ := hmem
-                  have heq : s(x.val, y) = s(p, q) := Set.eq_of_mem_singleton hmem
-                  rw [Sym2.eq_iff] at heq
-                  rcases heq with ⟨hxp, _⟩ | ⟨hxq, _⟩
-                  · exact hx hxp
-                  · exact hqC (hxq ▸ x.prop)
-                exact ConnectedComponent.mem_supp_of_adj_mem_supp C x.prop hD
-              have lower : 3 ≤ G.degree x.val := minimum.trans (G.minDegree_le_degree x.val)
-              have hdegx : H.degree x = G.degree x.val := by
-                rw [← card_neighborFinset_eq_degree, ← card_neighborFinset_eq_degree]
-                refine Finset.card_bij (fun y _ => y.val) ?_ ?_ ?_
-                · intro y hy
-                  rw [mem_neighborFinset] at hy ⊢
-                  exact ((C.toSimpleGraph_adj x.prop y.prop).mp hy).1
-                · intro y1 _ y2 _ heq
-                  exact Subtype.ext heq
-                · intro y hy
-                  rw [mem_neighborFinset] at hy
-                  have hD : D.Adj x.val y := by
-                    refine ⟨hy, ?_⟩
-                    intro hmem
-                    rw [SimpleGraph.fromEdgeSet_adj] at hmem
-                    obtain ⟨hmem, -⟩ := hmem
-                    have heq : s(x.val, y) = s(p, q) := Set.eq_of_mem_singleton hmem
-                    rw [Sym2.eq_iff] at heq
-                    rcases heq with ⟨hxp, _⟩ | ⟨hxq, _⟩
-                    · exact hx hxp
-                    · exact hqC (hxq ▸ x.prop)
-                  have hyC : y ∈ C.supp := hsub hy
-                  refine ⟨⟨y, hyC⟩, ?_, rfl⟩
-                  rw [mem_neighborFinset]
-                  exact (C.toSimpleGraph_adj x.prop hyC).mpr hD
-              exact hdegx.symm ▸ lower
-          have hcard : Fintype.card C < Fintype.card V :=
-            Fintype.card_lt_of_injective_of_notMem Subtype.val Subtype.val_injective (b := q)
-              (by
-                intro hr
-                obtain ⟨x, hx⟩ := hr
-                exact hqC (hx ▸ x.prop))
-          have hedge : H.edgeFinset.card ≤ G.edgeFinset.card := by
-            refine Finset.card_le_card_of_injOn (fun e => Sym2.map Subtype.val e) ?_ ?_
-            · intro e hemem
-              rw [Finset.mem_coe, SimpleGraph.mem_edgeFinset] at hemem ⊢
-              exact Sym2.inductionOn
-                (f := fun e => e ∈ H.edgeSet → Sym2.map Subtype.val e ∈ G.edgeSet) e
-                (fun x y hxy => by
-                  rw [Sym2.map_mk, SimpleGraph.mem_edgeSet]
-                  exact ((C.toSimpleGraph_adj x.prop y.prop).mp hxy).1) hemem
-            · intro e1 _ e2 _ h
-              exact Sym2.map.injective Subtype.val_injective h
-          have smaller : Fintype.card C + H.edgeFinset.card < n := by omega
-          obtain ⟨k, w, c, hk, hc, hl⟩ := ih _ smaller C H rfl minimumH
-          let lift : H →g G := ⟨Subtype.val, fun h => ((C.toSimpleGraph_adj _ _).mp h).1⟩
-          exact ⟨k, w.val, c.map lift, hk, hc.map Subtype.val_injective,
-            by rw [Walk.length_map]; exact hl⟩
-        rcases heavy with hp | hq
-        · exact side hab hsep hp
-        · exact side hab.symm (fun h => hsep (by
-            simpa [show s(b, a) = s(a, b) from Sym2.eq_swap] using h.symm)) hq
+      · push Not at hbridge
+        obtain ⟨a, b, hab, hsep⟩ := hbridge
+        haveI : DecidableEq V := Classical.decEq V
+        exact dyadic_of_bridge ih G measure minimum hab hsep
 
     · simp only [SimpleGraph.Preconnected] at hpre
       push Not at hpre
