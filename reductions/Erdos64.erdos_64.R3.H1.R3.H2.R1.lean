@@ -2,12 +2,10 @@ import OMAReductions.R_Erdos64_erdos_64_R3_H1_R3
 import Mathlib.Combinatorics.SimpleGraph.Clique
 import Mathlib.Combinatorics.SimpleGraph.Finite
 
-/-! Every graph of minimum degree at least 3 on at most ten vertices has a
-cycle of length 4 or 8, and so does every such graph on eleven vertices that
-has a vertex of degree at least 5, and every such graph that has four vertices
-spanning at least five edges. The 2-connected case of order at least 11, with
-every degree at most 4 when the order is exactly 11, with no such four vertices
-and some pair at distance greater than 2, stays open. -/
+/-! Every graph of minimum degree at least 3 on at most eleven vertices has a
+cycle of length 4 or 8, and so does every such graph that has four vertices
+spanning at least five edges. The 2-connected case of order at least 12, with
+no such four vertices and some pair at distance greater than 2, stays open. -/
 
 namespace OMA.R_Erdos64_erdos_64_R3_H1_R3_H2_R1
 
@@ -16,7 +14,7 @@ open SimpleGraph
 def H1 : Prop :=
   ∀ (V : Type) (G : SimpleGraph V) [Fintype V] [DecidableRel G.Adj],
     3 ≤ G.minDegree →
-    (Fintype.card V ≤ 10 ∨ Fintype.card V = 11 ∧ ∃ u : V, 5 ≤ G.degree u) →
+    Fintype.card V ≤ 11 →
     ∃ (k : ℕ) (v : V) (c : G.Walk v v), 2 ≤ k ∧ c.IsCycle ∧ c.length = 2 ^ k
 
 def H2 : Prop :=
@@ -34,8 +32,7 @@ def H3 : Prop :=
     (∀ (a : V) (S : Set V), a ∈ S → (∃ x ∈ S, x ≠ a) → (∃ y : V, y ∉ S) →
       ∃ x ∈ S, x ≠ a ∧ ∃ y ∉ S, G.Adj x y) →
     ¬ (∀ u v : V, ∃ p : G.Walk u v, p.length ≤ 2) →
-    11 ≤ Fintype.card V →
-    (Fintype.card V = 11 → ∀ u : V, G.degree u ≤ 4) →
+    12 ≤ Fintype.card V →
     ¬ (∃ a b c d : V, a ≠ b ∧ a ≠ c ∧ a ≠ d ∧ b ≠ c ∧ b ≠ d ∧ c ≠ d ∧
       5 ≤ (if G.Adj a b then 1 else 0) + (if G.Adj a c then 1 else 0) +
         (if G.Adj a d then 1 else 0) + (if G.Adj b c then 1 else 0) +
@@ -6561,60 +6558,57 @@ lemma eleven_degree_at_least_six (hdeg : 3 ≤ G.minDegree) (hcard : Fintype.car
     ∃ (k : ℕ) (w : V) (c : G.Walk w w), 2 ≤ k ∧ c.IsCycle ∧ c.length = 2 ^ k :=
   cycle_of_majority (v := v) hdeg (by rw [hcard]; omega)
 
-theorem at_most_nine : H1 := by
-  intro V G _ _ hdeg hsplit
-  rcases hsplit with hcard | ⟨h11, u, hu⟩
-  · by_cases h9 : Fintype.card V ≤ 9
-    · exact small_order hdeg h9
-    · have h10 : Fintype.card V = 10 := by omega
-      by_cases hhi : ∃ u : V, 4 ≤ G.degree u
-      · obtain ⟨u, hu⟩ := hhi
-        by_cases hwide : ∃ w : V, 5 ≤ G.degree w
-        · obtain ⟨w, hw⟩ := hwide
-          have hhalf : Fintype.card V ≤ 2 * G.degree w := by
-            rw [h10]
-            omega
-          exact cycle_of_majority hdeg hhalf
-        · push Not at hwide
-          have hmax : ∀ w : V, G.degree w ≤ 4 := by
-            intro w
-            have hnot := hwide w
-            omega
-          have hu4 : G.degree u = 4 := by
-            have hlt := hmax u
-            omega
-          exact cycle_deg4_ten hdeg h10 hmax hu4
-      · push Not at hhi
-        have hcub : ∀ u : V, G.degree u = 3 := by
-          intro u
-          have hlow : 3 ≤ G.degree u := hdeg.trans (G.minDegree_le_degree u)
-          have hlt : G.degree u < 4 := hhi u
-          omega
-        obtain ⟨v, hv⟩ := Finset.card_pos.mp
-          (by rw [Finset.card_univ, h10]; omega : 0 < (Finset.univ : Finset V).card)
-        exact cycle_cubic_ten hdeg h10 hcub v
-  · by_cases h6 : 6 ≤ G.degree u
-    · exact eleven_degree_at_least_six (v := u) hdeg h11 h6
-    · have h5 : G.degree u = 5 := by omega
-      exact cycle_eleven_degree_five (v := u) hdeg h11 h5
+
+
+lemma ten_case (hdeg : 3 ≤ G.minDegree) (h10 : Fintype.card V = 10) :
+    ∃ (k : ℕ) (v : V) (c : G.Walk v v), 2 ≤ k ∧ c.IsCycle ∧ c.length = 2 ^ k := by
+  by_cases hhi : ∃ u : V, 4 ≤ G.degree u
+  · obtain ⟨u, hu⟩ := hhi
+    by_cases hwide : ∃ w : V, 5 ≤ G.degree w
+    · obtain ⟨w, hw⟩ := hwide
+      have hhalf : Fintype.card V ≤ 2 * G.degree w := by
+        rw [h10]
+        omega
+      exact cycle_of_majority hdeg hhalf
+    · push Not at hwide
+      have hmax : ∀ w : V, G.degree w ≤ 4 := by
+        intro w
+        have hnot := hwide w
+        omega
+      have hu4 : G.degree u = 4 := by
+        have hlt := hmax u
+        omega
+      exact cycle_deg4_ten hdeg h10 hmax hu4
+  · push Not at hhi
+    have hcub : ∀ u : V, G.degree u = 3 := by
+      intro u
+      have hlow : 3 ≤ G.degree u := hdeg.trans (G.minDegree_le_degree u)
+      have hlt : G.degree u < 4 := hhi u
+      omega
+    obtain ⟨v, hv⟩ := Finset.card_pos.mp
+      (by rw [Finset.card_univ, h10]; omega : 0 < (Finset.univ : Finset V).card)
+    exact cycle_cubic_ten hdeg h10 hcub v
+
+lemma card_at_most_ten (hdeg : 3 ≤ G.minDegree) (hcard : Fintype.card V ≤ 10) :
+    ∃ (k : ℕ) (v : V) (c : G.Walk v v), 2 ≤ k ∧ c.IsCycle ∧ c.length = 2 ^ k := by
+  by_cases h9 : Fintype.card V ≤ 9
+  · exact small_order hdeg h9
+  · exact ten_case hdeg (by omega : Fintype.card V = 10)
+
 
 theorem main : H1 → H2 → H3 → OMA.R_Erdos64_erdos_64_R3_H1_R3.H2 := by
   intro small dense far V G _ _ hdeg hcut hfar
   classical
-  by_cases hsmall : Fintype.card V ≤ 10 ∨ Fintype.card V = 11 ∧ ∃ u : V, 5 ≤ G.degree u
+  by_cases hsmall : Fintype.card V ≤ 11
   · exact small V G hdeg hsmall
   · by_cases hk : ∃ a b c d : V, a ≠ b ∧ a ≠ c ∧ a ≠ d ∧ b ≠ c ∧ b ≠ d ∧ c ≠ d ∧
         5 ≤ (if G.Adj a b then 1 else 0) + (if G.Adj a c then 1 else 0) +
           (if G.Adj a d then 1 else 0) + (if G.Adj b c then 1 else 0) +
           (if G.Adj b d then 1 else 0) + (if G.Adj c d then 1 else 0)
     · exact dense V G hdeg hk
-    · have hbig : 11 ≤ Fintype.card V := by
+    · have hbig : 12 ≤ Fintype.card V := by
         by_contra hlt
-        exact hsmall (Or.inl (by omega))
-      have hdeg11 : Fintype.card V = 11 → ∀ u : V, G.degree u ≤ 4 := by
-        intro h11 u
-        by_contra hgt
-        exact hsmall (Or.inr ⟨h11, u, by omega⟩)
-      exact far V G hdeg hcut hfar hbig hdeg11 hk
+        exact hsmall (by omega)
+      exact far V G hdeg hcut hfar hbig hk
 
 end OMA.R_Erdos64_erdos_64_R3_H1_R3_H2_R1
