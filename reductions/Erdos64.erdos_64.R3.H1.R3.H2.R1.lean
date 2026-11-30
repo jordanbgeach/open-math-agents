@@ -3,9 +3,11 @@ import Mathlib.Combinatorics.SimpleGraph.Clique
 import Mathlib.Combinatorics.SimpleGraph.Finite
 
 /-! Every graph of minimum degree at least 3 on at most ten vertices has a
-cycle of length 4 or 8, and so does every such graph that has four vertices
+cycle of length 4 or 8, and so does every such graph on eleven vertices that
+has a vertex of degree at least 5, and every such graph that has four vertices
 spanning at least five edges. The 2-connected case of order at least 11, with
-no such four vertices and some pair at distance greater than 2, stays open. -/
+every degree at most 4 when the order is exactly 11, with no such four vertices
+and some pair at distance greater than 2, stays open. -/
 
 namespace OMA.R_Erdos64_erdos_64_R3_H1_R3_H2_R1
 
@@ -14,7 +16,7 @@ open SimpleGraph
 def H1 : Prop :=
   ∀ (V : Type) (G : SimpleGraph V) [Fintype V] [DecidableRel G.Adj],
     3 ≤ G.minDegree →
-    Fintype.card V ≤ 10 →
+    (Fintype.card V ≤ 10 ∨ Fintype.card V = 11 ∧ ∃ u : V, 5 ≤ G.degree u) →
     ∃ (k : ℕ) (v : V) (c : G.Walk v v), 2 ≤ k ∧ c.IsCycle ∧ c.length = 2 ^ k
 
 def H2 : Prop :=
@@ -33,6 +35,7 @@ def H3 : Prop :=
       ∃ x ∈ S, x ≠ a ∧ ∃ y ∉ S, G.Adj x y) →
     ¬ (∀ u v : V, ∃ p : G.Walk u v, p.length ≤ 2) →
     11 ≤ Fintype.card V →
+    (Fintype.card V = 11 → ∀ u : V, G.degree u ≤ 4) →
     ¬ (∃ a b c d : V, a ≠ b ∧ a ≠ c ∧ a ≠ d ∧ b ≠ c ∧ b ≠ d ∧ c ≠ d ∧
       5 ≤ (if G.Adj a b then 1 else 0) + (if G.Adj a c then 1 else 0) +
         (if G.Adj a d then 1 else 0) + (if G.Adj b c then 1 else 0) +
@@ -6332,6 +6335,210 @@ lemma cycle_cubic_ten (hdeg : 3 ≤ G.minDegree) (hcard : Fintype.card V = 10)
               obtain ⟨ha'z2, hb'z2⟩ := linkBoth z2 hz2M (subZ2 hzsym) h3z2 (notBoth z2 hz2in)
               exact give4 ha'z1.symm hb'z1 hb'z2.symm ha'z2 ha'b' hz12
 
+lemma cycle_eleven_degree_five (hdeg : 3 ≤ G.minDegree) (hcard : Fintype.card V = 11)
+    {v : V} (hv : G.degree v = 5) :
+    ∃ (k : ℕ) (w : V) (c : G.Walk w w), 2 ≤ k ∧ c.IsCycle ∧ c.length = 2 ^ k := by
+  classical
+  let N := G.neighborFinset v
+  let missed := (Finset.univ.erase v) \ N
+  have hNeq : N = G.neighborFinset v := rfl
+  have hN : N.card = 5 := by rw [hNeq, card_neighborFinset_eq_degree, hv]
+  have hM : missed.card = 5 := by
+    have hraw : missed.card = 11 - 1 - 5 := by
+      rw [show missed = (Finset.univ.erase v) \ G.neighborFinset v from rfl]
+      exact outside_card hv hcard
+    omega
+  by_cases hhit : ∃ x ∈ missed, 2 ≤ (G.neighborFinset x ∩ N).card
+  · obtain ⟨x, hx, h2⟩ := hhit
+    have hx1 := Finset.mem_sdiff.mp hx
+    exact cycle_from_two_hits ((Finset.mem_erase.mp hx1.1).1).symm (by rwa [hNeq] at h2)
+  · push Not at hhit
+    have hits_le (t : V) (ht : t ∈ missed) : (G.neighborFinset t ∩ N).card ≤ 1 := by
+      have hnot := hhit t ht
+      omega
+    by_cases htwoN : ∃ d ∈ N, 2 ≤ (G.neighborFinset d ∩ N).card
+    · obtain ⟨d, hdN, h2⟩ := htwoN
+      have hdv : G.Adj v d := (G.mem_neighborFinset v d).mp hdN
+      obtain ⟨a, ha⟩ := Finset.card_pos.mp (by omega : 0 < (G.neighborFinset d ∩ N).card)
+      have hresta : 0 < ((G.neighborFinset d ∩ N).erase a).card := by
+        rw [Finset.card_erase_of_mem ha]; omega
+      obtain ⟨b, hb⟩ := Finset.card_pos.mp hresta
+      have ha' := Finset.mem_inter.mp ha
+      have hb' := Finset.mem_inter.mp (Finset.mem_of_mem_erase hb)
+      have hab : a ≠ b := (Finset.mem_erase.mp hb).1.symm
+      have hae : G.Adj d a := (G.mem_neighborFinset d a).mp ha'.1
+      have hbe : G.Adj d b := (G.mem_neighborFinset d b).mp hb'.1
+      have hav : G.Adj v a := (G.mem_neighborFinset v a).mp ha'.2
+      have hbv : G.Adj v b := (G.mem_neighborFinset v b).mp hb'.2
+      obtain ⟨cyc, hcyc, hlen⟩ :=
+        OMA.R_Erdos64_erdos_64_R3_H1_R3.exists_cycle4 hav hae.symm hbe hbv.symm hdv.ne hab
+      exact of_cycle4 hcyc hlen
+    · push Not at htwoN
+      have hleN (d : V) (hd : d ∈ N) : (G.neighborFinset d ∩ N).card ≤ 1 := by
+        have hnot := htwoN d hd
+        omega
+      have deg_parts (d : V) (hd : d ∈ N) :
+          G.degree d = 1 + (G.neighborFinset d ∩ N).card +
+            (G.neighborFinset d ∩ missed).card := by
+        have hvN : v ∉ N := by
+          intro hvv
+          exact ((G.mem_neighborFinset v v).mp hvv).ne rfl
+        have hvM : v ∉ missed := by
+          intro hvm
+          exact (Finset.mem_erase.mp (Finset.mem_sdiff.mp hvm).1).1 rfl
+        have hdisj : Disjoint (G.neighborFinset d ∩ N) (G.neighborFinset d ∩ missed) := by
+          rw [Finset.disjoint_left]
+          intro t ht hm
+          exact (Finset.mem_sdiff.mp (Finset.mem_inter.mp hm).2).2 (Finset.mem_inter.mp ht).2
+        have hvU : v ∉ (G.neighborFinset d ∩ N) ∪ (G.neighborFinset d ∩ missed) := by
+          intro h
+          rcases Finset.mem_union.mp h with h | h
+          · exact hvN (Finset.mem_inter.mp h).2
+          · exact hvM (Finset.mem_inter.mp h).2
+        have hunion : G.neighborFinset d =
+            insert v ((G.neighborFinset d ∩ N) ∪ (G.neighborFinset d ∩ missed)) := by
+          ext t
+          constructor
+          · intro ht
+            by_cases htv : t = v
+            · exact Finset.mem_insert.mpr (Or.inl htv)
+            · by_cases htN : t ∈ N
+              · exact Finset.mem_insert.mpr (Or.inr (Finset.mem_union.mpr
+                  (Or.inl (Finset.mem_inter.mpr ⟨ht, htN⟩))))
+              · have htm : t ∈ missed :=
+                  Finset.mem_sdiff.mpr ⟨Finset.mem_erase.mpr ⟨htv, Finset.mem_univ t⟩, htN⟩
+                exact Finset.mem_insert.mpr (Or.inr (Finset.mem_union.mpr
+                  (Or.inr (Finset.mem_inter.mpr ⟨ht, htm⟩))))
+          · intro ht
+            rcases Finset.mem_insert.mp ht with htv | ht
+            · rw [htv]
+              exact (G.mem_neighborFinset d v).mpr ((G.mem_neighborFinset v d).mp hd).symm
+            · rcases Finset.mem_union.mp ht with ht | ht
+              · exact (Finset.mem_inter.mp ht).1
+              · exact (Finset.mem_inter.mp ht).1
+        have hcardu := congrArg Finset.card hunion
+        rw [Finset.card_insert_of_notMem hvU, Finset.card_union_of_disjoint hdisj,
+          card_neighborFinset_eq_degree] at hcardu
+        omega
+      have edge_swap :
+          ∑ d ∈ N, (G.neighborFinset d ∩ missed).card =
+            ∑ x ∈ missed, (G.neighborFinset x ∩ N).card := by
+        have left_sum (d : V) :
+            (G.neighborFinset d ∩ missed).card =
+              ∑ x ∈ missed, if G.Adj d x then (1 : ℕ) else 0 := by
+          have hfilter :
+              (G.neighborFinset d ∩ missed).card =
+                (missed.filter fun x => G.Adj d x).card := by
+            apply congrArg Finset.card
+            ext x
+            simp only [Finset.mem_filter, Finset.mem_inter, G.mem_neighborFinset]
+            exact and_comm
+          rw [hfilter]
+          exact (Finset.sum_boole (fun x => G.Adj d x) missed).symm
+        have right_sum (x : V) :
+            (G.neighborFinset x ∩ N).card =
+              ∑ d ∈ N, if G.Adj x d then (1 : ℕ) else 0 := by
+          have hfilter :
+              (G.neighborFinset x ∩ N).card =
+                (N.filter fun d => G.Adj x d).card := by
+            apply congrArg Finset.card
+            ext d
+            simp only [Finset.mem_filter, Finset.mem_inter, G.mem_neighborFinset]
+            exact and_comm
+          rw [hfilter]
+          exact (Finset.sum_boole (fun d => G.Adj x d) N).symm
+        have hflip (a b : V) :
+            (if G.Adj a b then (1 : ℕ) else 0) = (if G.Adj b a then 1 else 0) := by
+          by_cases h : G.Adj a b
+          · simp [h, h.symm]
+          · have hba : ¬ G.Adj b a := fun hba => h hba.symm
+            simp [h, hba]
+        rw [show ∑ d ∈ N, (G.neighborFinset d ∩ missed).card =
+            ∑ d ∈ N, ∑ x ∈ missed, if G.Adj d x then (1 : ℕ) else 0 by
+          apply Finset.sum_congr rfl
+          intro d _
+          exact left_sum d]
+        rw [Finset.sum_comm]
+        apply Finset.sum_congr rfl
+        intro x hx
+        rw [right_sum x]
+        apply Finset.sum_congr rfl
+        intro d _
+        exact hflip d x
+      let H := G.induce (N : Set V)
+      have hdegH (d : {x // x ∈ (N : Set V)}) :
+          H.degree d = (G.neighborFinset d.val ∩ N).card := by
+        rw [← card_neighborFinset_eq_degree]
+        apply Finset.card_bij (fun (x : {y // y ∈ (N : Set V)}) (_ : x ∈ H.neighborFinset d) =>
+          x.val)
+        · intro x hx
+          have hadj : G.Adj d.val x.val := (H.mem_neighborFinset d x).mp hx
+          exact Finset.mem_inter.mpr
+            ⟨(G.mem_neighborFinset d.val x.val).mpr hadj, x.prop⟩
+        · intro x _ y _ h
+          exact Subtype.ext h
+        · intro a ha
+          have ha' := Finset.mem_inter.mp ha
+          have hadj : G.Adj d.val a := (G.mem_neighborFinset d.val a).mp ha'.1
+          exact ⟨⟨a, ha'.2⟩, (H.mem_neighborFinset d ⟨a, ha'.2⟩).mpr hadj, rfl⟩
+      have hsumN : ∑ d ∈ N, (G.neighborFinset d ∩ N).card = 2 * H.edgeFinset.card := by
+        have hsumH := H.sum_degrees_eq_twice_card_edges
+        rw [← hsumH]
+        symm
+        apply Finset.sum_bij'
+          (fun (d : {x // x ∈ (N : Set V)}) (_ : d ∈ Finset.univ) => d.val)
+          (fun (a : V) (ha : a ∈ N) => (⟨a, ha⟩ : {x // x ∈ (N : Set V)}))
+          (fun d _ => d.prop)
+          (fun _ _ => Finset.mem_univ _)
+          (fun _ _ => Subtype.ext rfl)
+          (fun _ _ => rfl)
+          (fun d _ => hdegH d)
+      have hlow (d : V) (hd : d ∈ N) :
+          2 - (G.neighborFinset d ∩ N).card ≤ (G.neighborFinset d ∩ missed).card := by
+        have hdegd := deg_parts d hd
+        have hmin := hdeg.trans (G.minDegree_le_degree d)
+        have hle := hleN d hd
+        omega
+      have hge : ∑ d ∈ N, (2 - (G.neighborFinset d ∩ N).card) ≤
+          ∑ d ∈ N, (G.neighborFinset d ∩ missed).card :=
+        Finset.sum_le_sum fun d hd => hlow d hd
+      have hpoint (d : V) (hd : d ∈ N) :
+          (2 - (G.neighborFinset d ∩ N).card) + (G.neighborFinset d ∩ N).card = 2 := by
+        have hle := hleN d hd
+        omega
+      have hsplit : ∑ d ∈ N, (2 - (G.neighborFinset d ∩ N).card) +
+          ∑ d ∈ N, (G.neighborFinset d ∩ N).card = 10 := by
+        have hsum2 : ∑ d ∈ N, ((2 - (G.neighborFinset d ∩ N).card) +
+            (G.neighborFinset d ∩ N).card) = ∑ d ∈ N, (2 : ℕ) :=
+          Finset.sum_congr rfl hpoint
+        rw [Finset.sum_add_distrib] at hsum2
+        rw [hsum2]
+        rw [Finset.sum_const, hN]
+        norm_num
+      have hmiss_le : ∑ d ∈ N, (G.neighborFinset d ∩ missed).card ≤ 5 := by
+        rw [edge_swap]
+        have hle : ∑ x ∈ missed, (G.neighborFinset x ∩ N).card ≤ ∑ x ∈ missed, (1 : ℕ) :=
+          Finset.sum_le_sum fun x hx => hits_le x hx
+        have hone : ∑ x ∈ missed, (1 : ℕ) = 5 := by
+          rw [Finset.sum_const, hM]
+          norm_num
+        omega
+      have hN_le : ∑ d ∈ N, (G.neighborFinset d ∩ N).card ≤ 5 := by
+        have hle : ∑ d ∈ N, (G.neighborFinset d ∩ N).card ≤ ∑ d ∈ N, (1 : ℕ) :=
+          Finset.sum_le_sum fun d hd => hleN d hd
+        have hone : ∑ d ∈ N, (1 : ℕ) = 5 := by
+          rw [Finset.sum_const, hN]
+          norm_num
+        omega
+      have hfive : ∑ d ∈ N, (G.neighborFinset d ∩ N).card = 5 := by
+        omega
+      have heven : Even (∑ d ∈ N, (G.neighborFinset d ∩ N).card) := by
+        refine ⟨H.edgeFinset.card, ?_⟩
+        rw [hsumN, two_mul]
+      rw [hfive] at heven
+      obtain ⟨k, hk⟩ := heven
+      omega
+
 lemma eleven_has_high_degree (hdeg : 3 ≤ G.minDegree) (hcard : Fintype.card V = 11) :
     ∃ u : V, 4 ≤ G.degree u := by
   classical
@@ -6355,41 +6562,46 @@ lemma eleven_degree_at_least_six (hdeg : 3 ≤ G.minDegree) (hcard : Fintype.car
   cycle_of_majority (v := v) hdeg (by rw [hcard]; omega)
 
 theorem at_most_nine : H1 := by
-  intro V G _ _ hdeg hcard
-  by_cases h9 : Fintype.card V ≤ 9
-  · exact small_order hdeg h9
-  · have h10 : Fintype.card V = 10 := by omega
-    by_cases hhi : ∃ u : V, 4 ≤ G.degree u
-    · obtain ⟨u, hu⟩ := hhi
-      by_cases hwide : ∃ w : V, 5 ≤ G.degree w
-      · obtain ⟨w, hw⟩ := hwide
-        have hhalf : Fintype.card V ≤ 2 * G.degree w := by
-          rw [h10]
+  intro V G _ _ hdeg hsplit
+  rcases hsplit with hcard | ⟨h11, u, hu⟩
+  · by_cases h9 : Fintype.card V ≤ 9
+    · exact small_order hdeg h9
+    · have h10 : Fintype.card V = 10 := by omega
+      by_cases hhi : ∃ u : V, 4 ≤ G.degree u
+      · obtain ⟨u, hu⟩ := hhi
+        by_cases hwide : ∃ w : V, 5 ≤ G.degree w
+        · obtain ⟨w, hw⟩ := hwide
+          have hhalf : Fintype.card V ≤ 2 * G.degree w := by
+            rw [h10]
+            omega
+          exact cycle_of_majority hdeg hhalf
+        · push Not at hwide
+          have hmax : ∀ w : V, G.degree w ≤ 4 := by
+            intro w
+            have hnot := hwide w
+            omega
+          have hu4 : G.degree u = 4 := by
+            have hlt := hmax u
+            omega
+          exact cycle_deg4_ten hdeg h10 hmax hu4
+      · push Not at hhi
+        have hcub : ∀ u : V, G.degree u = 3 := by
+          intro u
+          have hlow : 3 ≤ G.degree u := hdeg.trans (G.minDegree_le_degree u)
+          have hlt : G.degree u < 4 := hhi u
           omega
-        exact cycle_of_majority hdeg hhalf
-      · push Not at hwide
-        have hmax : ∀ w : V, G.degree w ≤ 4 := by
-          intro w
-          have hnot := hwide w
-          omega
-        have hu4 : G.degree u = 4 := by
-          have hlt := hmax u
-          omega
-        exact cycle_deg4_ten hdeg h10 hmax hu4
-    · push Not at hhi
-      have hcub : ∀ u : V, G.degree u = 3 := by
-        intro u
-        have hlow : 3 ≤ G.degree u := hdeg.trans (G.minDegree_le_degree u)
-        have hlt : G.degree u < 4 := hhi u
-        omega
-      obtain ⟨v, hv⟩ := Finset.card_pos.mp
-        (by rw [Finset.card_univ, h10]; omega : 0 < (Finset.univ : Finset V).card)
-      exact cycle_cubic_ten hdeg h10 hcub v
+        obtain ⟨v, hv⟩ := Finset.card_pos.mp
+          (by rw [Finset.card_univ, h10]; omega : 0 < (Finset.univ : Finset V).card)
+        exact cycle_cubic_ten hdeg h10 hcub v
+  · by_cases h6 : 6 ≤ G.degree u
+    · exact eleven_degree_at_least_six (v := u) hdeg h11 h6
+    · have h5 : G.degree u = 5 := by omega
+      exact cycle_eleven_degree_five (v := u) hdeg h11 h5
 
 theorem main : H1 → H2 → H3 → OMA.R_Erdos64_erdos_64_R3_H1_R3.H2 := by
   intro small dense far V G _ _ hdeg hcut hfar
   classical
-  by_cases hsmall : Fintype.card V ≤ 10
+  by_cases hsmall : Fintype.card V ≤ 10 ∨ Fintype.card V = 11 ∧ ∃ u : V, 5 ≤ G.degree u
   · exact small V G hdeg hsmall
   · by_cases hk : ∃ a b c d : V, a ≠ b ∧ a ≠ c ∧ a ≠ d ∧ b ≠ c ∧ b ≠ d ∧ c ≠ d ∧
         5 ≤ (if G.Adj a b then 1 else 0) + (if G.Adj a c then 1 else 0) +
@@ -6398,7 +6610,11 @@ theorem main : H1 → H2 → H3 → OMA.R_Erdos64_erdos_64_R3_H1_R3.H2 := by
     · exact dense V G hdeg hk
     · have hbig : 11 ≤ Fintype.card V := by
         by_contra hlt
-        exact hsmall (by omega)
-      exact far V G hdeg hcut hfar hbig hk
+        exact hsmall (Or.inl (by omega))
+      have hdeg11 : Fintype.card V = 11 → ∀ u : V, G.degree u ≤ 4 := by
+        intro h11 u
+        by_contra hgt
+        exact hsmall (Or.inr ⟨h11, u, by omega⟩)
+      exact far V G hdeg hcut hfar hbig hdeg11 hk
 
 end OMA.R_Erdos64_erdos_64_R3_H1_R3_H2_R1
