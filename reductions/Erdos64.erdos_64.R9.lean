@@ -27,7 +27,9 @@ in that set, each joined to it by a degree-three vertex, that set carries a
 smaller minimum-degree-three graph and a dyadic cycle there doubles.
 If higher-degree vertices form a cycle of length at least 16 and consecutive
 vertices of that cycle are joined by a degree-three vertex, inserting those
-vertices doubles the cycle. -/
+vertices doubles the cycle.
+If a proper subset induces a subgraph of minimum degree at least three, that
+subgraph is strictly smaller and a dyadic cycle there is a dyadic cycle. -/
 
 namespace OMA.R_Erdos64_erdos_64_R9
 
@@ -92,6 +94,9 @@ def H2 : Prop :=
     (¬ ∃ k : ℕ, 4 ≤ k ∧ ∃ w : (Fin (2 ^ k) → V),
       (∀ i, 3 < G.degree (w i)) ∧ (∀ i j, i ≠ j → w i ≠ w j) ∧
       ∀ i, ∃ u, G.degree u = 3 ∧ G.Adj (w i) u ∧ G.Adj (w (i + 1)) u) →
+    (¬ ∃ S : Finset V, (∃ x, x ∈ S) ∧ (∃ x, x ∉ S) ∧
+      ∀ x ∈ S, ∃ a b c, a ≠ b ∧ a ≠ c ∧ b ≠ c ∧
+        G.Adj x a ∧ G.Adj x b ∧ G.Adj x c ∧ a ∈ S ∧ b ∈ S ∧ c ∈ S) →
     ∃ (k : ℕ) (v : V) (c : G.Walk v v), 2 ≤ k ∧ c.IsCycle ∧ c.length = 2 ^ k
 
 theorem cycle_of_chain {V : Type} {G : SimpleGraph V} (l : List V)
@@ -4081,6 +4086,75 @@ theorem dyadic_of_witness_cycle
   refine ⟨k + 1, v0, path, by omega, hp, ?_⟩
   rw [hpl, show m = 2 * n by simp [m], show n = 2 ^ k by simp [n], Nat.pow_succ, Nat.mul_comm]
 
+/-- A proper induced subgraph of minimum degree at least three is strictly smaller,
+so a dyadic cycle there is a dyadic cycle of the original graph. -/
+theorem dyadic_of_induced_core {n : ℕ}
+    (ih : ∀ m < n, ∀ (W : Type) (H : SimpleGraph W) [Fintype W] [DecidableRel H.Adj],
+      Fintype.card W + H.edgeFinset.card = m → 3 ≤ H.minDegree →
+      ∃ (k : ℕ) (w : W) (c : H.Walk w w), 2 ≤ k ∧ c.IsCycle ∧ c.length = 2 ^ k)
+    {V : Type} [Fintype V] [DecidableEq V] (G : SimpleGraph V) [DecidableRel G.Adj]
+    (measure : Fintype.card V + G.edgeFinset.card = n)
+    (core : ∃ S : Finset V, (∃ x, x ∈ S) ∧ (∃ x, x ∉ S) ∧
+      ∀ x ∈ S, ∃ a b c, a ≠ b ∧ a ≠ c ∧ b ≠ c ∧
+        G.Adj x a ∧ G.Adj x b ∧ G.Adj x c ∧ a ∈ S ∧ b ∈ S ∧ c ∈ S) :
+    ∃ (k : ℕ) (w : V) (c : G.Walk w w), 2 ≤ k ∧ c.IsCycle ∧ c.length = 2 ^ k := by
+  classical
+  obtain ⟨S, hsome, hother, hdeg⟩ := core
+  obtain ⟨x0, hx0⟩ := hsome
+  obtain ⟨z, hz⟩ := hother
+  let T : Set V := S
+  let H := G.induce T
+  haveI : Nonempty T := ⟨⟨x0, hx0⟩⟩
+  have minimumH : 3 ≤ H.minDegree := by
+    apply H.le_minDegree_of_forall_le_degree
+    intro x
+    obtain ⟨a, b, c, hab, hac, hbc, hxa, hxb, hxc, ha, hb, hc⟩ := hdeg x.1 x.2
+    have hb_not : (⟨b, hb⟩ : T) ∉ ({⟨c, hc⟩} : Finset T) := by
+      intro hmem
+      simp only [mem_singleton] at hmem
+      exact hbc (congrArg Subtype.val hmem)
+    have ha_not : (⟨a, ha⟩ : T) ∉ ({⟨b, hb⟩, ⟨c, hc⟩} : Finset T) := by
+      intro hmem
+      simp only [mem_insert, mem_singleton] at hmem
+      rcases hmem with hmem | hmem
+      · exact hab (congrArg Subtype.val hmem)
+      · exact hac (congrArg Subtype.val hmem)
+    have hcard : #({⟨a, ha⟩, ⟨b, hb⟩, ⟨c, hc⟩} : Finset T) = 3 := by
+      rw [card_insert_of_notMem ha_not, card_insert_of_notMem hb_not, card_singleton]
+    have hsub : ({⟨a, ha⟩, ⟨b, hb⟩, ⟨c, hc⟩} : Finset T) ⊆ H.neighborFinset x := by
+      intro t ht
+      simp only [mem_insert, mem_singleton] at ht
+      rw [mem_neighborFinset]
+      rcases ht with rfl | rfl | rfl
+      · exact hxa
+      · exact hxb
+      · exact hxc
+    have hle : 3 ≤ #(H.neighborFinset x) := by
+      rw [← hcard]
+      exact card_le_card hsub
+    rwa [card_neighborFinset_eq_degree] at hle
+  have hv : Fintype.card T < Fintype.card V :=
+    Fintype.card_lt_of_injective_of_notMem Subtype.val Subtype.val_injective
+      (b := z) (fun ⟨x, eq⟩ => hz (eq ▸ x.property))
+  have he : H.edgeFinset.card ≤ G.edgeFinset.card := by
+    refine Finset.card_le_card_of_injOn (fun e => Sym2.map Subtype.val e) ?_ ?_
+    · intro e hemem
+      rw [Finset.mem_coe, SimpleGraph.mem_edgeFinset] at hemem ⊢
+      exact Sym2.inductionOn
+        (f := fun e => e ∈ H.edgeSet → Sym2.map Subtype.val e ∈ G.edgeSet) e
+        (fun x y hxy => by
+          rw [Sym2.map_mk, SimpleGraph.mem_edgeSet]
+          exact induce_adj.mp hxy) hemem
+    · intro e1 _ e2 _ h
+      exact Sym2.map.injective Subtype.val_injective h
+  have smaller : Fintype.card T + H.edgeFinset.card < n := by
+    have hsum : Fintype.card T + H.edgeFinset.card < Fintype.card V + G.edgeFinset.card := by
+      omega
+    rwa [measure] at hsum
+  obtain ⟨k, v, c, hk, hc, hl⟩ := ih _ smaller T H rfl minimumH
+  let lift : H →g G := ⟨Subtype.val, fun h => h⟩
+  exact ⟨k, v.val, c.map lift, hk, hc.map Subtype.val_injective, by simpa using hl⟩
+
 theorem solve_restricted (cubic : H1) (mixed : H2) (n : ℕ) :
     ∀ (V : Type) (G : SimpleGraph V) [Fintype V] [DecidableRel G.Adj],
       Fintype.card V + G.edgeFinset.card = n → 3 ≤ G.minDegree →
@@ -4184,8 +4258,14 @@ theorem solve_restricted (cubic : H1) (mixed : H2) (n : ℕ) :
                                     G.Adj (w (i + 1)) u
                               · haveI : DecidableEq V := Classical.decEq V
                                 exact dyadic_of_witness_cycle G vertexCondition longCycle
-                              · exact mixed V G minimum mixedDegrees edgeCondition vertexCondition
-                                  linked c8 c16 hpre hbridge matched lowTri dense longCycle
+                              · by_cases induced : ∃ S : Finset V, (∃ x, x ∈ S) ∧ (∃ x, x ∉ S) ∧
+                                    ∀ x ∈ S, ∃ a b c, a ≠ b ∧ a ≠ c ∧ b ≠ c ∧
+                                      G.Adj x a ∧ G.Adj x b ∧ G.Adj x c ∧
+                                      a ∈ S ∧ b ∈ S ∧ c ∈ S
+                                · haveI : DecidableEq V := Classical.decEq V
+                                  exact dyadic_of_induced_core ih G measure induced
+                                · exact mixed V G minimum mixedDegrees edgeCondition vertexCondition
+                                    linked c8 c16 hpre hbridge matched lowTri dense longCycle induced
                       · rw [not_forall] at vertexCondition
                         obtain ⟨a, bad⟩ := vertexCondition
                         let S : Set V := {v | v ≠ a}
