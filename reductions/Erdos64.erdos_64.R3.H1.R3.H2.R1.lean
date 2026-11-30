@@ -775,18 +775,19 @@ lemma neighbor_split_card [DecidableEq V] {v x : V} (hn : ¬ G.Adj v x) {missed 
   have hunion := neighbor_split hn hmiss hx
   exact (congrArg Finset.card hunion).trans (Finset.card_union_of_disjoint hdisj)
 
-lemma cycle_deg4_eight (hdeg : 3 ≤ G.minDegree) (hcard : Fintype.card V = 8) {v : V}
-    (hv : G.degree v = 4) :
+lemma cycle_three_misses (hdeg : 3 ≤ G.minDegree) {v : V}
+    (hn : 8 ≤ Fintype.card V) (hv : G.degree v + 4 = Fintype.card V) :
     ∃ (k : ℕ) (w : V) (c : G.Walk w w), 2 ≤ k ∧ c.IsCycle ∧ c.length = 2 ^ k := by
   classical
   let N := G.neighborFinset v
   let missed := (Finset.univ.erase v) \ N
   have hmiss : missed = (Finset.univ.erase v) \ G.neighborFinset v := rfl
   have hNeq : N = G.neighborFinset v := rfl
-  have hN : N.card = 4 := by rw [hNeq, card_neighborFinset_eq_degree, hv]
+  have hd : G.degree v = Fintype.card V - 4 := by omega
+  have hN : N.card = Fintype.card V - 4 := by rw [hNeq, card_neighborFinset_eq_degree, hd]
   have hM : missed.card = 3 := by
-    have hraw := outside_card hv hcard
-    have : missed.card = 8 - 1 - 4 := by
+    have hraw := outside_card hd rfl
+    have : missed.card = Fintype.card V - 1 - (Fintype.card V - 4) := by
       rw [show missed = (Finset.univ.erase v) \ G.neighborFinset v from rfl]
       exact hraw
     omega
@@ -916,12 +917,11 @@ lemma cycle_deg4_eight (hdeg : 3 ≤ G.minDegree) (hcard : Fintype.card V = 8) {
       have hpy_er : py ∈ N.erase px := Finset.mem_erase.mpr ⟨hshare.1.symm, hpyN⟩
       have hpz_er : pz ∈ (N.erase px).erase py :=
         Finset.mem_erase.mpr ⟨hshare.2.2.symm, Finset.mem_erase.mpr ⟨hshare.2.1.symm, hpzN⟩⟩
-      have hlast : (((N.erase px).erase py).erase pz).card = 1 := by
+      have hlast : 0 < (((N.erase px).erase py).erase pz).card := by
         rw [Finset.card_erase_of_mem hpz_er, Finset.card_erase_of_mem hpy_er,
           Finset.card_erase_of_mem hpxN, hN]
-      obtain ⟨d, hd⟩ := Finset.card_eq_one.mp hlast
-      have hd_mem : d ∈ ((N.erase px).erase py).erase pz := by
-        rw [hd]; exact Finset.mem_singleton_self d
+        omega
+      obtain ⟨d, hd_mem⟩ := Finset.card_pos.mp hlast
       have hd1 := Finset.mem_erase.mp hd_mem
       have hd2 := Finset.mem_erase.mp hd1.2
       have hd3 := Finset.mem_erase.mp hd2.2
@@ -1460,36 +1460,66 @@ lemma cycle_cubic_eight (hdeg : 3 ≤ G.minDegree) (hcard : Fintype.card V = 8)
         omega
       exact cycle_two_regular hM hdeg2
 
+lemma cycle_of_at_most_three_misses [DecidableEq V] (hdeg : 3 ≤ G.minDegree) {v : V}
+    (hn : 8 ≤ Fintype.card V)
+    (hM : ((Finset.univ.erase v) \ G.neighborFinset v).card ≤ 3) :
+    ∃ (k : ℕ) (w : V) (c : G.Walk w w), 2 ≤ k ∧ c.IsCycle ∧ c.length = 2 ^ k := by
+  classical
+  set m := ((Finset.univ.erase v) \ G.neighborFinset v).card with hm_def
+  have hraw : m = Fintype.card V - 1 - G.degree v :=
+    outside_card (rfl : G.degree v = G.degree v) rfl
+  have hlt := G.degree_lt_card_verts v
+  have hsplit : m = 0 ∨ m = 1 ∨ m = 2 ∨ m = 3 := by omega
+  rcases hsplit with h0 | h1 | h2 | h3
+  · have hu : G.degree v = Fintype.card V - 1 := by
+      have hraw0 : Fintype.card V - 1 - G.degree v = 0 := hraw.symm.trans h0
+      omega
+    exact cycle_universal hdeg hu
+  · have hlo : 1 ≤ ((Finset.univ.erase v) \ G.neighborFinset v).card := by
+      rw [← hm_def]; omega
+    have hhi : ((Finset.univ.erase v) \ G.neighborFinset v).card ≤ 2 := by
+      rw [← hm_def]; omega
+    exact cycle_of_few_misses hdeg hlo hhi
+  · have hlo : 1 ≤ ((Finset.univ.erase v) \ G.neighborFinset v).card := by
+      rw [← hm_def]; omega
+    have hhi : ((Finset.univ.erase v) \ G.neighborFinset v).card ≤ 2 := by
+      rw [← hm_def]; omega
+    exact cycle_of_few_misses hdeg hlo hhi
+  · have hv4 : G.degree v + 4 = Fintype.card V := by
+      have hraw3 : Fintype.card V - 1 - G.degree v = 3 := hraw.symm.trans h3
+      omega
+    exact cycle_three_misses hdeg hn hv4
+
 lemma cycle_on_eight (hdeg : 3 ≤ G.minDegree) (hcard : Fintype.card V = 8) :
     ∃ (k : ℕ) (w : V) (c : G.Walk w w), 2 ≤ k ∧ c.IsCycle ∧ c.length = 2 ^ k := by
   classical
-  by_cases hhigh : ∃ u : V, 5 ≤ G.degree u
+  by_cases hhigh : ∃ u : V, 4 ≤ G.degree u
   · obtain ⟨u, hu⟩ := hhigh
-    have hlt := G.degree_lt_card_verts u
-    have hsplit : G.degree u = 5 ∨ G.degree u = 6 ∨ G.degree u = 7 := by omega
-    rcases hsplit with h5 | h6 | h7
-    · have hm : ((Finset.univ.erase u) \ G.neighborFinset u).card = 2 := outside_card h5 hcard
-      have hlo : 1 ≤ ((Finset.univ.erase u) \ G.neighborFinset u).card := by omega
-      have hhi : ((Finset.univ.erase u) \ G.neighborFinset u).card ≤ 2 := by omega
-      exact cycle_of_few_misses hdeg hlo hhi
-    · have hm : ((Finset.univ.erase u) \ G.neighborFinset u).card = 1 := outside_card h6 hcard
-      have hlo : 1 ≤ ((Finset.univ.erase u) \ G.neighborFinset u).card := by omega
-      have hhi : ((Finset.univ.erase u) \ G.neighborFinset u).card ≤ 2 := by omega
-      exact cycle_of_few_misses hdeg hlo hhi
-    · exact cycle_universal hdeg (by rw [h7, hcard])
+    have hm : ((Finset.univ.erase u) \ G.neighborFinset u).card ≤ 3 := by
+      have hraw : ((Finset.univ.erase u) \ G.neighborFinset u).card = 8 - 1 - G.degree u :=
+        outside_card (rfl : G.degree u = G.degree u) hcard
+      have hlt := G.degree_lt_card_verts u
+      omega
+    exact cycle_of_at_most_three_misses hdeg (by omega) hm
   · push Not at hhigh
-    by_cases hfour : ∃ u : V, G.degree u = 4
-    · obtain ⟨u, hu⟩ := hfour
-      exact cycle_deg4_eight hdeg hcard hu
-    · push Not at hfour
-      have hreg : ∀ u : V, G.degree u = 3 := by
-        intro u
-        have hlow := hdeg.trans (G.minDegree_le_degree u)
-        have hlt : G.degree u < 5 := hhigh u
-        have hne : G.degree u ≠ 4 := hfour u
-        omega
-      obtain ⟨v⟩ := nonempty_of_degree hdeg
-      exact cycle_cubic_eight hdeg hcard hreg v
+    have hreg : ∀ u : V, G.degree u = 3 := by
+      intro u
+      have hlow := hdeg.trans (G.minDegree_le_degree u)
+      have hlt : G.degree u < 4 := hhigh u
+      omega
+    obtain ⟨v⟩ := nonempty_of_degree hdeg
+    exact cycle_cubic_eight hdeg hcard hreg v
+
+lemma cycle_high_nine (hdeg : 3 ≤ G.minDegree) (hcard : Fintype.card V = 9) {u : V}
+    (hu : 5 ≤ G.degree u) :
+    ∃ (k : ℕ) (w : V) (c : G.Walk w w), 2 ≤ k ∧ c.IsCycle ∧ c.length = 2 ^ k := by
+  classical
+  have hm : ((Finset.univ.erase u) \ G.neighborFinset u).card ≤ 3 := by
+    have hraw : ((Finset.univ.erase u) \ G.neighborFinset u).card = 9 - 1 - G.degree u :=
+      outside_card (rfl : G.degree u = G.degree u) hcard
+    have hlt := G.degree_lt_card_verts u
+    omega
+  exact cycle_of_at_most_three_misses hdeg (by omega) hm
 
 theorem small_order (hdeg : 3 ≤ G.minDegree) (hcard : Fintype.card V ≤ 8) :
     ∃ (k : ℕ) (v : V) (c : G.Walk v v), 2 ≤ k ∧ c.IsCycle ∧ c.length = 2 ^ k := by
