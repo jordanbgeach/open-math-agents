@@ -8,7 +8,7 @@ children of one vertex send edges into the other two branches. -/
 
 namespace OMA.R_Erdos64_erdos_64_R9
 
-open SimpleGraph Walk
+open SimpleGraph Walk Finset
 
 -- Cubic graphs with no 4-cycle and no split second neighborhood.
 def H1 : Prop :=
@@ -95,6 +95,187 @@ theorem c4_of_quad {V : Type} {G : SimpleGraph V} {a b c d : V}
   obtain ⟨p, hp, hl⟩ := cycle_of_chain cyc hne ndc chain (by simp [cyc]) close
   refine ⟨cyc.head hne, p, hp, ?_⟩
   simpa [cyc] using hl
+
+theorem ports_of_triangle_cover {V : Type} [Fintype V] [DecidableEq V]
+    (G : SimpleGraph V) [DecidableRel G.Adj]
+    (uniform : ∀ v, G.degree v = 3)
+    (noC4 : ¬ ∃ a b c d, G.Adj a b ∧ G.Adj b c ∧ G.Adj c d ∧ G.Adj d a ∧
+      ([a, b, c, d] : List V).Nodup)
+    (cover : ∀ v, ∃ a b, G.Adj v a ∧ G.Adj v b ∧ G.Adj a b) (v : V) :
+    ∃ a b c, a ≠ b ∧ a ≠ c ∧ b ≠ c ∧
+      G.Adj v a ∧ G.Adj v b ∧ G.Adj a b ∧ G.Adj v c ∧
+      ¬ G.Adj a c ∧ ¬ G.Adj b c ∧
+      G.neighborFinset v = {a, b, c} := by
+  classical
+  obtain ⟨a, b, ha, hb, hab⟩ := cover v
+  have hne : a ≠ b := G.ne_of_adj hab
+  have hcard : #(G.neighborFinset v) = 3 := by
+    simp [card_neighborFinset_eq_degree, uniform v]
+  have hamem : a ∈ G.neighborFinset v := (G.mem_neighborFinset v a).mpr ha
+  have hbmem : b ∈ G.neighborFinset v := (G.mem_neighborFinset v b).mpr hb
+  have hb_erase : b ∈ (G.neighborFinset v).erase a :=
+    mem_erase.mpr ⟨hne.symm, hbmem⟩
+  have hleft : #(((G.neighborFinset v).erase a).erase b) = 1 := by
+    rw [card_erase_of_mem hb_erase, card_erase_of_mem hamem, hcard]
+  obtain ⟨c, hc⟩ := card_eq_one.mp hleft
+  have hcmem_erase : c ∈ ((G.neighborFinset v).erase a).erase b := by simp [hc]
+  have hc_ne_b : c ≠ b := (mem_erase.mp hcmem_erase).1
+  have hcmem_a : c ∈ (G.neighborFinset v).erase a := mem_of_mem_erase hcmem_erase
+  have hc_ne_a : c ≠ a := (mem_erase.mp hcmem_a).1
+  have hcmem : c ∈ G.neighborFinset v := mem_of_mem_erase hcmem_a
+  have hcadj : G.Adj v c := (G.mem_neighborFinset v c).mp hcmem
+  have hset : G.neighborFinset v = {a, b, c} := by
+    ext w
+    constructor
+    · intro hw
+      by_cases hwa : w = a
+      · simp [hwa]
+      · by_cases hwb : w = b
+        · simp [hwb]
+        · have : w ∈ ((G.neighborFinset v).erase a).erase b :=
+            mem_erase.mpr ⟨hwb, mem_erase.mpr ⟨hwa, hw⟩⟩
+          simp [hc] at this
+          simp [this]
+    · intro hw
+      simp only [mem_insert, mem_singleton] at hw
+      rcases hw with h | h | h
+      · simpa [h] using hamem
+      · simpa [h] using hbmem
+      · simpa [h] using hcmem
+  have hav : a ≠ v := (G.ne_of_adj ha).symm
+  have hbv : b ≠ v := (G.ne_of_adj hb).symm
+  have hcv : c ≠ v := (G.ne_of_adj hcadj).symm
+  have hnot_ac : ¬ G.Adj a c := by
+    intro hac
+    apply noC4
+    refine ⟨a, b, v, c, hab, hb.symm, hcadj, hac.symm, ?_⟩
+    exact List.Nodup.cons (by simp [hne, hc_ne_a.symm, hav])
+      (List.Nodup.cons (by simp [hc_ne_b.symm, hbv])
+        (List.Nodup.cons (by simp [hcv.symm]) (List.nodup_singleton _)))
+  have hnot_bc : ¬ G.Adj b c := by
+    intro hbc
+    apply noC4
+    refine ⟨b, a, v, c, hab.symm, ha.symm, hcadj, hbc.symm, ?_⟩
+    exact List.Nodup.cons (by simp [hne.symm, hc_ne_b.symm, hbv])
+      (List.Nodup.cons (by simp [hc_ne_a.symm, hav])
+        (List.Nodup.cons (by simp [hcv.symm]) (List.nodup_singleton _)))
+  exact ⟨a, b, c, hne, hc_ne_a.symm, hc_ne_b.symm, ha, hb, hab, hcadj, hnot_ac, hnot_bc, hset⟩
+
+theorem ports_prod {V : Type} [Fintype V] [DecidableEq V]
+    (G : SimpleGraph V) [DecidableRel G.Adj]
+    (uniform : ∀ v, G.degree v = 3)
+    (noC4 : ¬ ∃ a b c d, G.Adj a b ∧ G.Adj b c ∧ G.Adj c d ∧ G.Adj d a ∧
+      ([a, b, c, d] : List V).Nodup)
+    (cover : ∀ v, ∃ a b, G.Adj v a ∧ G.Adj v b ∧ G.Adj a b) (v : V) :
+    ∃ p : V × V × V,
+      p.1 ≠ p.2.1 ∧ p.1 ≠ p.2.2 ∧ p.2.1 ≠ p.2.2 ∧
+      G.Adj v p.1 ∧ G.Adj v p.2.1 ∧ G.Adj p.1 p.2.1 ∧ G.Adj v p.2.2 ∧
+      ¬ G.Adj p.1 p.2.2 ∧ ¬ G.Adj p.2.1 p.2.2 ∧
+      G.neighborFinset v = {p.1, p.2.1, p.2.2} := by
+  obtain ⟨a, b, c, h1, h2, h3, h4, h5, h6, h7, h8, h9, h10⟩ :=
+    ports_of_triangle_cover G uniform noC4 cover v
+  exact ⟨(a, b, c), h1, h2, h3, h4, h5, h6, h7, h8, h9, h10⟩
+
+theorem mate_exit {V : Type} [Fintype V] [DecidableEq V]
+    (G : SimpleGraph V) [DecidableRel G.Adj]
+    (uniform : ∀ v, G.degree v = 3)
+    (noC4 : ¬ ∃ a b c d, G.Adj a b ∧ G.Adj b c ∧ G.Adj c d ∧ G.Adj d a ∧
+      ([a, b, c, d] : List V).Nodup)
+    (cover : ∀ v, ∃ a b, G.Adj v a ∧ G.Adj v b ∧ G.Adj a b)
+    {v a b c : V}
+    (ha : G.Adj v a) (hb : G.Adj v b) (hab : G.Adj a b) (hc : G.Adj v c)
+    (hnac : ¬ G.Adj a c) (hnbc : ¬ G.Adj b c)
+    (hset : G.neighborFinset v = {a, b, c}) :
+    ∃ e, e ≠ c ∧ G.neighborFinset a = {v, b, e} ∧ ¬ G.Adj v e ∧ ¬ G.Adj b e ∧
+      G.Adj a e := by
+  classical
+  obtain ⟨a', b', c', ha'b', ha'c', hb'c', haa', hab', hab_pair, hac', hna, hnb, hseta⟩ :=
+    ports_of_triangle_cover G uniform noC4 cover a
+  have hvmem : v ∈ G.neighborFinset a := (G.mem_neighborFinset a v).mpr ha.symm
+  have hbmem : b ∈ G.neighborFinset a := (G.mem_neighborFinset a b).mpr hab
+  have hvne : v ≠ b := G.ne_of_adj hb
+  have hv_not_exit : v ≠ c' := by
+    intro h
+    have hb_in : b ∈ ({a', b', c'} : Finset V) := by simpa [hseta] using hbmem
+    simp only [mem_insert, mem_singleton] at hb_in
+    rcases hb_in with h1 | h1 | h1
+    · exact hna (by simpa [h1, h] using hb.symm)
+    · exact hnb (by simpa [h1, h] using hb.symm)
+    · exact hvne (h.trans h1.symm)
+  have hb_not_exit : b ≠ c' := by
+    intro h
+    have hv_in : v ∈ ({a', b', c'} : Finset V) := by simpa [hseta] using hvmem
+    simp only [mem_insert, mem_singleton] at hv_in
+    rcases hv_in with h1 | h1 | h1
+    · exact hna (by simpa [h1, h] using hb)
+    · exact hnb (by simpa [h1, h] using hb)
+    · exact hvne (h1.trans h.symm)
+  have hv_pair : v ∈ ({a', b'} : Finset V) := by
+    have hv_in : v ∈ ({a', b', c'} : Finset V) := by simpa [hseta] using hvmem
+    simp only [mem_insert, mem_singleton] at hv_in
+    rcases hv_in with h1 | h1 | h1
+    · simp [h1]
+    · simp [h1]
+    · exact absurd h1 hv_not_exit
+  have hb_pair : b ∈ ({a', b'} : Finset V) := by
+    have hb_in : b ∈ ({a', b', c'} : Finset V) := by simpa [hseta] using hbmem
+    simp only [mem_insert, mem_singleton] at hb_in
+    rcases hb_in with h1 | h1 | h1
+    · simp [h1]
+    · simp [h1]
+    · exact absurd h1 hb_not_exit
+  have hpair_eq : ({v, b} : Finset V) = {a', b'} := by
+    apply Finset.eq_of_subset_of_card_le
+    · intro t ht
+      simp only [mem_insert, mem_singleton] at ht
+      rcases ht with h | h
+      · simpa [h] using hv_pair
+      · simpa [h] using hb_pair
+    · simp [ha'b', hvne]
+  have hset_eq : G.neighborFinset a = {v, b, c'} := by
+    rw [hseta]
+    ext t
+    simp only [mem_insert, mem_singleton]
+    constructor
+    · intro ht
+      rcases ht with h | h | h
+      · have : a' ∈ ({v, b} : Finset V) := by
+          simpa [hpair_eq] using (show a' ∈ ({a', b'} : Finset V) by simp)
+        simp only [mem_insert, mem_singleton] at this
+        rcases this with h' | h' <;> simp [h, h']
+      · have : b' ∈ ({v, b} : Finset V) := by
+          simpa [hpair_eq] using (show b' ∈ ({a', b'} : Finset V) by simp)
+        simp only [mem_insert, mem_singleton] at this
+        rcases this with h' | h' <;> simp [h, h']
+      · simp [h]
+    · intro ht
+      rcases ht with h | h | h
+      · have : v ∈ ({a', b'} : Finset V) := by
+          simpa [← hpair_eq] using (show v ∈ ({v, b} : Finset V) by simp)
+        simp only [mem_insert, mem_singleton] at this
+        rcases this with h' | h' <;> simp [h, h']
+      · have : b ∈ ({a', b'} : Finset V) := by
+          simpa [← hpair_eq] using (show b ∈ ({v, b} : Finset V) by simp)
+        simp only [mem_insert, mem_singleton] at this
+        rcases this with h' | h' <;> simp [h, h']
+      · simp [h]
+  have hne_c : c' ≠ c := by
+    intro h
+    exact hnac (by simpa [h] using hac')
+  have hnv : ¬ G.Adj v c' := by
+    intro hvc
+    simp only [mem_insert, mem_singleton] at hv_pair
+    rcases hv_pair with h | h
+    · exact hna (by simpa [h] using hvc)
+    · exact hnb (by simpa [h] using hvc)
+  have hnb' : ¬ G.Adj b c' := by
+    intro hbc
+    simp only [mem_insert, mem_singleton] at hb_pair
+    rcases hb_pair with h | h
+    · exact hna (by simpa [h] using hbc)
+    · exact hnb (by simpa [h] using hbc)
+  exact ⟨c', hne_c, hset_eq, hnv, hnb', hac'⟩
+
 
 theorem c8_of_split {V : Type} {G : SimpleGraph V}
     {v a b c a1 a2 b1 c1 : V}
