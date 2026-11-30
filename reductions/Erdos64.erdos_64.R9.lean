@@ -84,37 +84,7 @@ def H1 : Prop :=
 
 -- The noncubic case after removing dispensable edges and vertices.
 def H2 : Prop :=
-  ∀ (V : Type) (G : SimpleGraph V) [Fintype V] [DecidableRel G.Adj],
-    3 ≤ G.minDegree → (∃ v, 3 < G.degree v) →
-    (∀ ⦃a b⦄, G.Adj a b → G.degree a = 3 ∨ G.degree b = 3) →
-    (∀ a, ∃ b, G.Adj a b ∧ G.degree b = 3) →
-    (¬ ∃ v a b x a1 a2 b1 b2,
-      G.Adj v a ∧ G.Adj v b ∧
-      G.Adj a a1 ∧ G.Adj a a2 ∧ G.Adj a1 a2 ∧
-      G.Adj b b1 ∧ G.Adj b b2 ∧ G.Adj b1 b2 ∧
-      G.Adj a1 x ∧ G.Adj b1 x ∧
-      ([v, a, b, x, a1, a2, b1, b2] : List V).Nodup) →
-    (¬ ∃ (v : V) (c : G.Walk v v), c.IsCycle ∧ c.length = 8) →
-    (¬ ∃ (v : V) (c : G.Walk v v), c.IsCycle ∧ c.length = 16) →
-    (∀ u v, G.Reachable u v) →
-    (∀ a b, G.Adj a b → (G.deleteEdges {s(a, b)}).Reachable a b) →
-    (¬ ∀ a, G.degree a = 3 → ∃ b, G.Adj a b ∧ G.degree b = 3 ∧
-      ∀ c, G.Adj a c → G.degree c = 3 → c = b) →
-    (¬ ∀ a, G.degree a = 3 → ∃ b c h, b ≠ c ∧ G.Adj a b ∧ G.Adj a c ∧ G.Adj b c ∧
-      G.degree b = 3 ∧ G.degree c = 3 ∧ G.Adj a h ∧ 3 < G.degree h ∧
-      ∀ u, G.Adj a u ↔ u = b ∨ u = c ∨ u = h) →
-    (¬ ∃ S : Finset V, (∀ x ∈ S, 3 < G.degree x) ∧ (∃ x, x ∈ S) ∧
-      ∀ x ∈ S, ∃ a b c, a ≠ b ∧ a ≠ c ∧ b ≠ c ∧ a ≠ x ∧ b ≠ x ∧ c ≠ x ∧
-       a ∈ S ∧ b ∈ S ∧ c ∈ S ∧
-       (∃ u, G.degree u = 3 ∧ G.Adj x u ∧ G.Adj a u) ∧
-       (∃ v, G.degree v = 3 ∧ G.Adj x v ∧ G.Adj b v) ∧
-       (∃ w, G.degree w = 3 ∧ G.Adj x w ∧ G.Adj c w)) →
-    (¬ ∃ k : ℕ, 4 ≤ k ∧ ∃ w : (Fin (2^k) → V),
-      (∀ i, 3 < G.degree (w i)) ∧ (∀ i j, i ≠ j → w i ≠ w j) ∧ ∀ i, ∃ u, G.degree u = 3 ∧ G.Adj (w i) u ∧ G.Adj (w (i+1)) u) →
-    (¬ ∃ S : Finset V, (∃ x, x ∈ S) ∧ (∃ x, x ∉ S) ∧
-      ∀ x ∈ S, ∃ a b c, a ≠ b ∧ a ≠ c ∧ b ≠ c ∧ G.Adj x a ∧ G.Adj x b ∧ G.Adj x c ∧ a ∈ S ∧ b ∈ S ∧ c ∈ S) →
-    (¬ ∃ (m a b k : ℕ) (u : V) (c1 c2 : G.Walk u u), 1 ≤ m ∧ 1 ≤ a ∧ 1 ≤ b ∧ 2 ≤ k ∧ a+b = 2^k ∧ c1.IsCycle ∧ c2.IsCycle ∧ c1.length = a+m ∧ c2.length = b+m ∧ c1.getVert m = c2.getVert m ∧ (c1.drop m).support.tail.Disjoint (c2.drop m).reverse.support.tail) →
-    ∃ (k : ℕ) (v : V) (c : G.Walk v v), 2 ≤ k ∧ c.IsCycle ∧ c.length = 2^k
+  ∀ (V : Type) (G : SimpleGraph V) [Fintype V] [DecidableRel G.Adj], 3 ≤ G.minDegree → (∃ v, 3 < G.degree v) → (∀ ⦃a b⦄, G.Adj a b → G.degree a = 3 ∨ G.degree b = 3) → (∀ a, ∃ b, G.Adj a b ∧ G.degree b = 3) → (¬ ∃ v a b x a1 a2 b1 b2, G.Adj v a ∧ G.Adj v b ∧ G.Adj a a1 ∧ G.Adj a a2 ∧ G.Adj a1 a2 ∧ G.Adj b b1 ∧ G.Adj b b2 ∧ G.Adj b1 b2 ∧ G.Adj a1 x ∧ G.Adj b1 x ∧ ([v, a, b, x, a1, a2, b1, b2] : List V).Nodup) → (¬ ∃ (v : V) (c : G.Walk v v), c.IsCycle ∧ c.length = 8) → (¬ ∃ (v : V) (c : G.Walk v v), c.IsCycle ∧ c.length = 16) → (∀ u v, G.Reachable u v) → (∀ a b, G.Adj a b → (G.deleteEdges {s(a, b)}).Reachable a b) → (¬ ∀ a, G.degree a = 3 → ∃ b, G.Adj a b ∧ G.degree b = 3 ∧ ∀ c, G.Adj a c → G.degree c = 3 → c = b) → (¬ ∀ a, G.degree a = 3 → ∃ b c h, b ≠ c ∧ G.Adj a b ∧ G.Adj a c ∧ G.Adj b c ∧ G.degree b = 3 ∧ G.degree c = 3 ∧ G.Adj a h ∧ 3 < G.degree h ∧ ∀ u, G.Adj a u ↔ u = b ∨ u = c ∨ u = h) → (¬ ∃ S : Finset V, (∀ x ∈ S, 3 < G.degree x) ∧ (∃ x, x ∈ S) ∧ ∀ x ∈ S, ∃ a b c, a ≠ b ∧ a ≠ c ∧ b ≠ c ∧ a ≠ x ∧ b ≠ x ∧ c ≠ x ∧ a ∈ S ∧ b ∈ S ∧ c ∈ S ∧ (∃ u, G.degree u = 3 ∧ G.Adj x u ∧ G.Adj a u) ∧ (∃ v, G.degree v = 3 ∧ G.Adj x v ∧ G.Adj b v) ∧ (∃ w, G.degree w = 3 ∧ G.Adj x w ∧ G.Adj c w)) → (¬ ∃ k : ℕ, 4 ≤ k ∧ ∃ w : (Fin (2^k) → V), (∀ i, 3 < G.degree (w i)) ∧ (∀ i j, i ≠ j → w i ≠ w j) ∧ ∀ i, ∃ u, G.degree u = 3 ∧ G.Adj (w i) u ∧ G.Adj (w (i+1)) u) → (¬ ∃ S : Finset V, (∃ x, x ∈ S) ∧ (∃ x, x ∉ S) ∧ ∀ x ∈ S, ∃ a b c, a ≠ b ∧ a ≠ c ∧ b ≠ c ∧ G.Adj x a ∧ G.Adj x b ∧ G.Adj x c ∧ a ∈ S ∧ b ∈ S ∧ c ∈ S) → (¬ ∃ (m a b k : ℕ) (u : V) (c1 c2 : G.Walk u u), 1 ≤ m ∧ 1 ≤ a ∧ 1 ≤ b ∧ 2 ≤ k ∧ a+b = 2^k ∧ c1.IsCycle ∧ c2.IsCycle ∧ c1.length = a+m ∧ c2.length = b+m ∧ c1.getVert m = c2.getVert m ∧ (c1.drop m).support.tail.Disjoint (c2.drop m).reverse.support.tail) → (¬ ∃ k : ℕ, 4≤k ∧ ∃ w : (Fin (2^k)→V), (∀ i j, i≠j→w i≠w j) ∧ ∀ i, ∃ u, (∀ j, u≠w j ∧ (G.Adj u (w j)→j=i∨j=i+1)) ∧ G.Adj (w i) u ∧ G.Adj (w (i+1)) u) → ∃ (k : ℕ) (v : V) (c : G.Walk v v), 2 ≤ k ∧ c.IsCycle ∧ c.length = 2^k
 
 theorem cycle_of_chain {V : Type} {G : SimpleGraph V} (l : List V)
     (hne : l ≠ []) (nodup : l.Nodup) (chain : l.IsChain G.Adj)
@@ -5021,9 +4991,16 @@ theorem solve_restricted (cubic : H1) (mixed : H2) (n : ℕ) :
                                           G.Adj x w ∧ G.Adj c w)
                                   · haveI : DecidableEq V := Classical.decEq V
                                     exact dyadic_of_private_core ih G measure minimum privateCore
-                                  · exact mixed V G minimum mixedDegrees edgeCondition
-                                      vertexCondition linked c8 c16 hpre hbridge matched lowTri
-                                      dense longCycle induced sharedArc
+                                  · by_cases privateCycle : ∃ k : ℕ, 4 ≤ k ∧
+                                        ∃ w : (Fin (2^k) → V), (∀ i j, i ≠ j → w i ≠ w j) ∧
+                                        ∀ i, ∃ u, (∀ j, u ≠ w j ∧
+                                          (G.Adj u (w j) → j = i ∨ j = i + 1)) ∧
+                                          G.Adj (w i) u ∧ G.Adj (w (i + 1)) u
+                                    · haveI : DecidableEq V := Classical.decEq V
+                                      exact dyadic_of_private_cycle G privateCycle
+                                    · exact mixed V G minimum mixedDegrees edgeCondition
+                                        vertexCondition linked c8 c16 hpre hbridge matched lowTri
+                                        dense longCycle induced sharedArc privateCycle
                       · rw [not_forall] at vertexCondition
                         obtain ⟨a, bad⟩ := vertexCondition
                         let S : Set V := {v | v ≠ a}
