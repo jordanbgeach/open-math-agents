@@ -16,7 +16,9 @@ has a power-of-two cycle. A vertex of degree at least `2m - 1` whose
 neighborhood has no independent set of size `m`, for some `m` at least 3,
 lies on a 4-cycle. A claw-free graph of minimum degree at least 3 whose
 shortest cycle of length at least 4 has length `s` with `2 ^ k` in the
-interval from `s` to `s + (s + 1) / 2` has a power-of-two cycle. The same
+interval from `s` to `s + (s + 1) / 2` has a power-of-two cycle. A cycle
+that carries at least `2 ^ k` minus its length private apexes on distinct
+edges likewise expands to a cycle of length `2 ^ k`. The same
 4-cycle or 8-cycle conclusion holds for any triangle-free edge when every
 distance is at most 3, with no further
 restriction on the degrees of its neighbours beyond the minimum degree.
@@ -5053,6 +5055,212 @@ theorem cycle_of_claw_free_short_cycle
       exact Nat.sub_add_cancel (le_trans (by omega : 1 ≤ 4) (by
         simpa using (Nat.pow_le_pow_right (by decide : 0 < 2) hk)))⟩
 
+theorem cycle_of_private_apexes
+    {V : Type} {G : SimpleGraph V} [DecidableEq V] [DecidableRel G.Adj]
+    {w0 : V} (c : G.Walk w0 w0) (hc : c.IsCycle) (k : ℕ)
+    (hk : 2 ≤ k) (hle : c.length ≤ 2 ^ k) (hroom : 2 ^ k < 2 * c.length)
+    (U : Finset ℕ) (z : ℕ → V) (hcard : U.card = 2 ^ k - c.length)
+    (hU : ∀ i ∈ U, i < c.length)
+    (hzinj : ∀ i ∈ U, ∀ j ∈ U, z i = z j → i = j)
+    (hz : ∀ i ∈ U, (∀ n, n ≤ c.length → z i ≠ c.getVert n) ∧
+      G.Adj (c.getVert i) (z i) ∧ G.Adj (z i) (c.getVert ((i + 1) % c.length))) :
+    ∃ (k : ℕ) (v : V) (p : G.Walk v v), 2 ≤ k ∧ p.IsCycle ∧ p.length = 2 ^ k := by
+  classical
+  let s := c.length
+  have hlen_c : c.length = s := rfl
+  by_cases hpow : s = 2 ^ k
+  · exact ⟨k, w0, c, hk, hc, hpow⟩
+  · let vert : ℕ → V := fun i => c.getVert (i % s)
+    have hvert_lt : ∀ i, i < s → vert i = c.getVert i := by
+      intro i hi
+      simp [vert, Nat.mod_eq_of_lt hi]
+    have hvert_inj : ∀ i j, i < s → j < s → vert i = vert j → i = j := by
+      intro i j hi hj heq
+      have heq' : c.getVert i = c.getVert j := by
+        rw [← hvert_lt i hi, ← hvert_lt j hj, heq]
+      have := hc.getVert_injOn'
+        (by rw [Set.mem_ofPred]; omega)
+        (by rw [Set.mem_ofPred]; omega) heq'
+      omega
+    have hnext : ∀ i, i < s → G.Adj (vert i) (vert ((i + 1) % s)) := by
+      intro i hi
+      have hadj := c.adj_getVert_succ (by rw [hlen_c]; omega : i < c.length)
+      by_cases hlast : i + 1 < s
+      · have hmod : (i + 1) % s = i + 1 := Nat.mod_eq_of_lt hlast
+        rw [hmod, hvert_lt i hi, hvert_lt (i + 1) hlast]
+        exact hadj
+      · have his : i + 1 = s := by omega
+        have hmod : (i + 1) % s = 0 := by rw [his, Nat.mod_self]
+        have hget : c.getVert (i + 1) = c.getVert 0 := by
+          rw [his, ← hlen_c, Walk.getVert_length, Walk.getVert_zero]
+        rw [hvert_lt i hi, hmod, hvert_lt 0 (by have := hc.three_le_length; omega), ← hget]
+        exact hadj
+    have hapex_spec (i : ℕ) (hi : i ∈ U) :
+        (∀ t, t < s → z i ≠ vert t) ∧ G.Adj (vert i) (z i) ∧
+          G.Adj (z i) (vert ((i + 1) % s)) := by
+      obtain ⟨hoff, hadj1, hadj2⟩ := hz i hi
+      refine ⟨?_, ?_, ?_⟩
+      · intro t ht heq
+        exact hoff t (by omega) (by simpa [vert, Nat.mod_eq_of_lt ht] using heq)
+      · have hlt : i < s := by simpa [hlen_c] using hU i hi
+        simpa [vert, Nat.mod_eq_of_lt hlt] using hadj1
+      · simpa [vert, Nat.mod_mod] using hadj2
+    have hUlt : U.card < (Finset.range s).card := by
+      rw [hcard, Finset.card_range, hlen_c]
+      omega
+    obtain ⟨r, hr, hrU⟩ := Finset.exists_mem_notMem_of_card_lt_card hUlt
+    have hrlt : r < s := Finset.mem_range.mp hr
+    let start := (r + 1) % s
+    have hstart_lt : start < s := Nat.mod_lt _ (by omega)
+    have hmod_inj : ∀ a b, a ≤ s - 1 → b ≤ s - 1 →
+        (start + a) % s = (start + b) % s → a = b := by
+      intro a b ha hb heq
+      have hcong : start + a ≡ start + b [MOD s] := heq
+      have hab : a ≡ b [MOD s] := Nat.ModEq.add_left_cancel' start hcong
+      change a % s = b % s at hab
+      rw [Nat.mod_eq_of_lt (by omega : a < s), Nat.mod_eq_of_lt (by omega : b < s)] at hab
+      exact hab
+    have hmiss : (start + (s - 1)) % s = r := by
+      by_cases hr1 : r + 1 < s
+      · have hstart : start = r + 1 := by
+          show (r + 1) % s = r + 1
+          exact Nat.mod_eq_of_lt hr1
+        have hsum : r + 1 + (s - 1) = r + s := by omega
+        calc
+          (start + (s - 1)) % s = (r + 1 + (s - 1)) % s := by rw [hstart]
+          _ = (r + s) % s := by rw [hsum]
+          _ = r % s := by rw [Nat.add_mod, Nat.mod_self, Nat.add_zero, Nat.mod_mod]
+          _ = r := Nat.mod_eq_of_lt hrlt
+      · have hrs : r + 1 = s := by omega
+        have hstart : start = 0 := by
+          show (r + 1) % s = 0
+          rw [hrs, Nat.mod_self]
+        rw [hstart, Nat.zero_add, Nat.mod_eq_of_lt (by omega : s - 1 < s)]
+        omega
+    have hstep_mod : ∀ i, ((start + i) % s + 1) % s = (start + (i + 1)) % s := by
+      intro i
+      calc
+        ((start + i) % s + 1) % s
+          = ((start + i) % s + 1 % s) % s := by rw [Nat.mod_eq_of_lt (by omega : 1 < s)]
+        _ = (start + i + 1) % s := by rw [← Nat.add_mod]
+        _ = (start + (i + 1)) % s := rfl
+    let vertP : ℕ → V := fun i => vert ((start + i) % s)
+    let expand : ℕ → Bool := fun i => decide ((start + i) % s ∈ U)
+    let apexP : ℕ → V := fun i => z ((start + i) % s)
+    have hval : ∀ e, e < s → (start + (e + s - start) % s) % s = e := by
+      intro e he
+      have hsum : start + (e + s - start) = e + s := by omega
+      have hleft : (start + (e + s - start) % s) % s =
+          (start % s + (e + s - start) % s) % s := by
+        simp only [Nat.add_mod, Nat.mod_mod]
+      have hright : (start + (e + s - start)) % s =
+          (start % s + (e + s - start) % s) % s := Nat.add_mod _ _ _
+      calc
+        (start + (e + s - start) % s) % s = (start + (e + s - start)) % s := by
+          rw [hleft, ← hright]
+        _ = (e + s) % s := by rw [hsum]
+        _ = e := by
+          simp only [Nat.add_mod, Nat.mod_self, Nat.add_zero, Nat.mod_mod]
+          exact Nat.mod_eq_of_lt he
+    let sel : Finset ℕ :=
+      (Finset.range (s - 1)).filter (fun i => (start + i) % s ∈ U)
+    have hsel_card : sel.card = U.card := by
+      refine Finset.card_bij (fun i _ => (start + i) % s) ?_ ?_ ?_
+      · intro i hi
+        exact (Finset.mem_filter.mp hi).2
+      · intro i hi j hj heq
+        exact hmod_inj i j
+          (by have := Finset.mem_range.mp (Finset.mem_filter.mp hi).1; omega)
+          (by have := Finset.mem_range.mp (Finset.mem_filter.mp hj).1; omega) heq
+      · intro e he
+        have he_lt : e < s := hU e he
+        have he_ne : e ≠ r := fun h => hrU (h ▸ he)
+        have hi0 : (e + s - start) % s < s - 1 := by
+          have hlt : (e + s - start) % s < s := Nat.mod_lt _ (by omega)
+          have hne : (e + s - start) % s ≠ s - 1 := by
+            intro h
+            have : (start + (e + s - start) % s) % s = (start + (s - 1)) % s := by rw [h]
+            rw [hval e he_lt, hmiss] at this
+            exact he_ne this
+          omega
+        refine ⟨(e + s - start) % s, ?_, hval e he_lt⟩
+        exact Finset.mem_filter.mpr ⟨Finset.mem_range.mpr hi0, by rw [hval e he_lt]; exact he⟩
+    have hfilter : ((List.range (s - 1)).filter expand).length = U.card := by
+      have hlist : (List.range (s - 1)).filter expand =
+          (List.range (s - 1)).filter (fun i => decide (i ∈ sel)) := by
+        refine List.filter_congr ?_
+        intro i hi
+        have hi' : i < s - 1 := by simpa using hi
+        simp only [expand]
+        apply decide_eq_decide.mpr
+        constructor
+        · intro h
+          exact Finset.mem_filter.mpr ⟨Finset.mem_range.mpr hi', h⟩
+        · intro h
+          exact (Finset.mem_filter.mp h).2
+      rw [hlist]
+      have hbound : ∀ i ∈ sel, i < s - 1 := fun i hi =>
+        Finset.mem_range.mp (Finset.mem_filter.mp hi).1
+      rw [range_filter_mem_card sel (s - 1) hbound, hsel_card]
+    have hedge : ∀ i, i < s - 1 → G.Adj (vertP i) (vertP (i + 1)) := by
+      intro i hi
+      have hadj := hnext ((start + i) % s) (Nat.mod_lt _ (by omega))
+      simpa [vertP, hstep_mod i] using hadj
+    have hapex1 : ∀ i, i < s - 1 → expand i = true → G.Adj (vertP i) (apexP i) := by
+      intro i hi hexp
+      have he : (start + i) % s ∈ U := by simpa [expand] using hexp
+      simpa [vertP, apexP] using (hapex_spec _ he).2.1
+    have hapex2 : ∀ i, i < s - 1 → expand i = true → G.Adj (apexP i) (vertP (i + 1)) := by
+      intro i hi hexp
+      have he : (start + i) % s ∈ U := by simpa [expand] using hexp
+      simpa [apexP, vertP, hstep_mod i] using (hapex_spec _ he).2.2
+    have hvertP : ∀ i j, i ≤ s - 1 → j ≤ s - 1 → vertP i = vertP j → i = j := by
+      intro i j hi hj heq
+      apply hmod_inj i j hi hj
+      exact hvert_inj _ _ (Nat.mod_lt _ (by omega)) (Nat.mod_lt _ (by omega))
+        (by simpa [vertP] using heq)
+    have hfresh : ∀ i j, i < s - 1 → expand i = true → j ≤ s - 1 → apexP i ≠ vertP j := by
+      intro i j hi hexp hj
+      have he : (start + i) % s ∈ U := by simpa [expand] using hexp
+      simpa [apexP, vertP] using
+        (hapex_spec _ he).1 ((start + j) % s) (Nat.mod_lt _ (by omega))
+    have hinjP : ∀ i j, i < s - 1 → j < s - 1 → expand i = true → expand j = true →
+        apexP i = apexP j → i = j := by
+      intro i j hi hj hexi hexj heq
+      have he1 : (start + i) % s ∈ U := by simpa [expand] using hexi
+      have he2 : (start + j) % s ∈ U := by simpa [expand] using hexj
+      exact hmod_inj i j (by omega) (by omega)
+        (hzinj _ he1 _ he2 (by simpa [apexP] using heq))
+    obtain ⟨lst, hne, hhead, hlast, hchain, hnodup, hlen, _⟩ :=
+      exists_selective_prefix vertP apexP expand (s - 1) hedge hapex1 hapex2 hvertP hfresh hinjP
+    let wpath := Walk.ofSupport lst hne hchain
+    have hwpath : wpath.IsPath := by
+      rw [Walk.isPath_def, Walk.support_ofSupport]
+      exact hnodup
+    have hlenw : wpath.length = 2 ^ k - 1 := by
+      have hlenp : lst.length = 2 ^ k := by
+        rw [hlen, hfilter, hcard]
+        have hsle : s ≤ 2 ^ k := by simpa [hlen_c] using hle
+        omega
+      rw [Walk.length_ofSupport, hlenp]
+    have hclose : G.Adj (lst.getLast hne) (lst.head hne) := by
+      rw [hlast, hhead]
+      have hlastv : vertP (s - 1) = vert r := by simp [vertP, hmiss]
+      have hheadv : vertP 0 = vert start := by
+        simp [vertP, Nat.zero_add, Nat.mod_eq_of_lt hstart_lt]
+      rw [hlastv, hheadv]
+      simpa [show start = (r + 1) % s from rfl] using hnext r hrlt
+    have hlong : 1 < wpath.length := by
+      rw [hlenw]
+      have h4k : 4 ≤ 2 ^ k := by
+        simpa using (Nat.pow_le_pow_right (by decide : 0 < 2) hk)
+      omega
+    have hcyc := isCycle_of_path_edge wpath hwpath hclose hlong
+    exact ⟨k, lst.head hne, wpath.append (Walk.cons hclose Walk.nil), hk, hcyc, by
+      rw [Walk.length_append, Walk.length_cons, Walk.length_nil, hlenw]
+      exact Nat.sub_add_cancel (le_trans (by omega : 1 ≤ 4) (by
+        simpa using (Nat.pow_le_pow_right (by decide : 0 < 2) hk)))⟩
+
 def H1 : Prop :=
   ∀ (V : Type) (G : SimpleGraph V) [Fintype V] [DecidableRel G.Adj],
     3 ≤ G.minDegree →
@@ -5077,7 +5285,14 @@ def H1 : Prop :=
             2 ≤ k ∧ c.length ≤ 2 ^ k ∧
             2 ^ k ≤ c.length + (c.length + 1) / 2 ∧
             ∀ (w' : V) (c' : G.Walk w' w'), c'.IsCycle → 4 ≤ c'.length →
-              c.length ≤ c'.length))) →
+              c.length ≤ c'.length)) ∨
+        (∃ (w : V) (c : G.Walk w w) (k : ℕ) (U : Finset ℕ) (z : ℕ → V),
+          c.IsCycle ∧ 2 ≤ k ∧ c.length ≤ 2 ^ k ∧ 2 ^ k < 2 * c.length ∧
+          U.card = 2 ^ k - c.length ∧ (∀ i ∈ U, i < c.length) ∧
+          (∀ i ∈ U, ∀ j ∈ U, z i = z j → i = j) ∧
+          (∀ i ∈ U, (∀ n, n ≤ c.length → z i ≠ c.getVert n) ∧
+            G.Adj (c.getVert i) (z i) ∧
+            G.Adj (z i) (c.getVert ((i + 1) % c.length))))) →
     ∃ (k : ℕ) (v : V) (c : G.Walk v v), 2 ≤ k ∧ c.IsCycle ∧ c.length = 2 ^ k
 
 def H2 : Prop :=
@@ -5107,7 +5322,14 @@ def H2 : Prop :=
               2 ≤ k ∧ c.length ≤ 2 ^ k ∧
               2 ^ k ≤ c.length + (c.length + 1) / 2 ∧
               ∀ (w' : V) (c' : G.Walk w' w'), c'.IsCycle → 4 ≤ c'.length →
-                c.length ≤ c'.length))) →
+                c.length ≤ c'.length)) ∨
+          (∃ (w : V) (c : G.Walk w w) (k : ℕ) (U : Finset ℕ) (z : ℕ → V),
+            c.IsCycle ∧ 2 ≤ k ∧ c.length ≤ 2 ^ k ∧ 2 ^ k < 2 * c.length ∧
+            U.card = 2 ^ k - c.length ∧ (∀ i ∈ U, i < c.length) ∧
+            (∀ i ∈ U, ∀ j ∈ U, z i = z j → i = j) ∧
+            (∀ i ∈ U, (∀ n, n ≤ c.length → z i ≠ c.getVert n) ∧
+              G.Adj (c.getVert i) (z i) ∧
+              G.Adj (z i) (c.getVert ((i + 1) % c.length))))) →
     ∃ (k : ℕ) (v : V) (c : G.Walk v v), 2 ≤ k ∧ c.IsCycle ∧ c.length = 2 ^ k
 
 theorem degree_four_diameter_three
@@ -5124,7 +5346,8 @@ theorem degree_or_triangles : H1 := by
   classical
   rcases hsplit with ⟨h4, hdist⟩ | ⟨x, a, b, hx, hxa, hxb, hab, ht, hs⟩ |
       ⟨hdist, u, v, huv, hnotri⟩ | ⟨h4, hclaw⟩ | ⟨v, m, hm, hdegv, hdense⟩ |
-      ⟨hclaw, w, c, k, hc, hs4, hk, hle, hwindow, hshortest⟩
+      ⟨hclaw, w, c, k, hc, hs4, hk, hle, hwindow, hshortest⟩ |
+      ⟨w, c, k, U, z, hc, hk, hle, hroom, hcard, hU, hzinj, hz⟩
   · exact degree_four_diameter_three G h4 hdist
   · obtain ⟨w, c, hc, hlen⟩ :=
       c4_of_degree_three_two_triangles hx hxa hxb hab ht hs
@@ -5144,6 +5367,7 @@ theorem degree_or_triangles : H1 := by
   · obtain ⟨w, c, hc, hlen⟩ := c4_of_dense_neighborhood hm hdegv hdense
     exact ⟨2, w, c, by decide, hc, by rw [hlen]; decide⟩
   · exact cycle_of_claw_free_short_cycle hmin hclaw c hc k hk hs4 hle hwindow hshortest
+  · exact cycle_of_private_apexes c hc k hk hle hroom U z hcard hU hzinj hz
 
 /-- Minimum degree at least 3 and pairwise distance at most 3 force a
 power-of-two cycle. Every edge lying in a triangle is included on the
@@ -5212,7 +5436,14 @@ theorem main : H1 → H2 → OMA.R_Erdos64_erdos_64_R3_H1_R3.H2 := by
             2 ≤ k ∧ c.length ≤ 2 ^ k ∧
             2 ^ k ≤ c.length + (c.length + 1) / 2 ∧
             ∀ (w' : V) (c' : G.Walk w' w'), c'.IsCycle → 4 ≤ c'.length →
-              c.length ≤ c'.length))
+              c.length ≤ c'.length)) ∨
+        (∃ (w : V) (c : G.Walk w w) (k : ℕ) (U : Finset ℕ) (z : ℕ → V),
+          c.IsCycle ∧ 2 ≤ k ∧ c.length ≤ 2 ^ k ∧ 2 ^ k < 2 * c.length ∧
+          U.card = 2 ^ k - c.length ∧ (∀ i ∈ U, i < c.length) ∧
+          (∀ i ∈ U, ∀ j ∈ U, z i = z j → i = j) ∧
+          (∀ i ∈ U, (∀ n, n ≤ c.length → z i ≠ c.getVert n) ∧
+            G.Adj (c.getVert i) (z i) ∧
+            G.Adj (z i) (c.getVert ((i + 1) % c.length))))
   · exact high V G hdeg hstrong
   · exact rest V G hdeg hcut hfar hstrong
 
