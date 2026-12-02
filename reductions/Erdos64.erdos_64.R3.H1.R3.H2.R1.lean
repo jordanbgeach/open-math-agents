@@ -11,7 +11,9 @@ David I. Goldstick under the Apache-2.0 license
 (https://github.com/innov8ion/erdos64-diam3). A degree-3 vertex incident to
 two edges that lie in triangles on distinct third vertices forces a 4-cycle,
 with no distance hypothesis. A claw-free graph of minimum degree at least 4
-has a power-of-two cycle. The same 4-cycle or 8-cycle conclusion holds for any
+has a power-of-two cycle. A vertex of degree at least `2m - 1` whose
+neighborhood has no independent set of size `m`, for some `m` at least 3,
+lies on a 4-cycle. The same 4-cycle or 8-cycle conclusion holds for any
 triangle-free edge when every distance is at most 3, with no further
 restriction on the degrees of its neighbours beyond the minimum degree.
 The complementary hypothesis keeps every remaining graph in this branch. -/
@@ -2687,6 +2689,143 @@ private lemma claw_false {V : Type} {G : SimpleGraph V}
   · exact hnac h
   · exact hnbc h
 
+/-- A set in which every vertex has at most one neighbor still contains a large
+independent set, once the set is larger than twice that target. -/
+private lemma exists_fin_independent_of_sparse
+    {V : Type} {G : SimpleGraph V} [DecidableEq V] [DecidableRel G.Adj]
+    (S : Finset V) (k : ℕ)
+    (hsparse : ∀ x ∈ S, (S.filter (G.Adj x)).card ≤ 1)
+    (hcard : 2 * k - 1 ≤ S.card) (hk : 1 ≤ k) :
+    ∃ f : Fin k → V,
+      (∀ i, f i ∈ S) ∧ (∀ i j, f i = f j → i = j) ∧
+        (∀ i j, i ≠ j → ¬ G.Adj (f i) (f j)) := by
+  induction k generalizing S with
+  | zero => omega
+  | succ k ih =>
+    obtain ⟨x, hx⟩ := Finset.card_pos.mp (by omega : 0 < S.card)
+    by_cases hk0 : k = 0
+    · subst hk0
+      refine ⟨fun _ => x, fun _ => hx, ?_, ?_⟩
+      · intro i j _
+        exact Fin.ext (by omega : (i : ℕ) = (j : ℕ))
+      · intro i j hij
+        exact (hij (Fin.ext (by omega : (i : ℕ) = (j : ℕ)))).elim
+    · have hk1 : 1 ≤ k := by omega
+      have hx_out : x ∉ S.filter (G.Adj x) := by
+        intro hxF
+        exact G.irrefl (v := x) (Finset.mem_filter.mp hxF).2
+      let R : Finset V := insert x (S.filter (G.Adj x))
+      have hRcard : R.card ≤ 2 := by
+        have hxN : (S.filter (G.Adj x)).card ≤ 1 := hsparse x hx
+        rw [Finset.card_insert_of_notMem hx_out]
+        omega
+      have hRsub : R ⊆ S := by
+        intro t ht
+        simp only [R, Finset.mem_insert, Finset.mem_filter] at ht
+        rcases ht with rfl | ⟨htS, _⟩
+        · exact hx
+        · exact htS
+      have hsum : (S \ R).card + R.card = S.card :=
+        Finset.card_sdiff_add_card_eq_card hRsub
+      have hrest : 2 * k - 1 ≤ (S \ R).card := by
+        have hsc : 2 * k + 1 ≤ S.card := by omega
+        omega
+      let S' : Finset V := S \ R
+      have hS'card : 2 * k - 1 ≤ S'.card := by
+        simpa [S'] using hrest
+      have hsparse' : ∀ y ∈ S', (S'.filter (G.Adj y)).card ≤ 1 := by
+        intro y hy
+        have hyS : y ∈ S := (Finset.mem_sdiff.mp hy).1
+        have hsub : S'.filter (G.Adj y) ⊆ S.filter (G.Adj y) := by
+          intro z hz
+          have hzS' : z ∈ S' := (Finset.mem_filter.mp hz).1
+          exact Finset.mem_filter.mpr ⟨(Finset.mem_sdiff.mp hzS').1, (Finset.mem_filter.mp hz).2⟩
+        exact le_trans (Finset.card_le_card hsub) (hsparse y hyS)
+      obtain ⟨f, hfS, hinj, hno⟩ := ih S' hsparse' hS'card hk1
+      let g : Fin (k + 1) → V := fun i =>
+        if h : (i : ℕ) < k then f ⟨(i : ℕ), h⟩ else x
+      refine ⟨g, ?_, ?_, ?_⟩
+      · intro i
+        by_cases h : (i : ℕ) < k
+        · have : g i ∈ S' := by simpa [g, h] using hfS ⟨(i : ℕ), h⟩
+          exact (Finset.mem_sdiff.mp this).1
+        · simp [g, h, hx]
+      · intro i j hij
+        by_cases hi : (i : ℕ) < k <;> by_cases hj : (j : ℕ) < k
+        · have hfeq : f ⟨(i : ℕ), hi⟩ = f ⟨(j : ℕ), hj⟩ := by
+            simpa [g, hi, hj] using hij
+          have := hinj ⟨(i : ℕ), hi⟩ ⟨(j : ℕ), hj⟩ hfeq
+          exact Fin.ext (by simpa using congrArg Fin.val this)
+        · have hfi : f ⟨(i : ℕ), hi⟩ = x := by simpa [g, hi, hj] using hij
+          have hmem : f ⟨(i : ℕ), hi⟩ ∈ S' := hfS _
+          exact ((Finset.mem_sdiff.mp hmem).2 (by
+            rw [hfi]
+            exact Finset.mem_insert_self x _)).elim
+        · have hfj : x = f ⟨(j : ℕ), hj⟩ := by simpa [g, hi, hj] using hij
+          have hmem : f ⟨(j : ℕ), hj⟩ ∈ S' := hfS _
+          exact ((Finset.mem_sdiff.mp hmem).2 (by
+            rw [← hfj]
+            exact Finset.mem_insert_self x _)).elim
+        · exact Fin.ext (by omega : (i : ℕ) = (j : ℕ))
+      · intro i j hij hadj
+        by_cases hi : (i : ℕ) < k <;> by_cases hj : (j : ℕ) < k
+        · have hne : (⟨(i : ℕ), hi⟩ : Fin k) ≠ ⟨(j : ℕ), hj⟩ := by
+            intro h
+            exact hij (Fin.ext (by simpa using congrArg Fin.val h))
+          have hno' := hno ⟨(i : ℕ), hi⟩ ⟨(j : ℕ), hj⟩ hne
+          apply hno'
+          simpa [g, hi, hj] using hadj
+        · have hxg : g j = x := by simp [g, hj]
+          have hfi : g i = f ⟨(i : ℕ), hi⟩ := by simp [g, hi]
+          have hmem : f ⟨(i : ℕ), hi⟩ ∈ S' := hfS _
+          have hinR : f ⟨(i : ℕ), hi⟩ ∈ R := by
+            refine Finset.mem_insert_of_mem ?_
+            refine Finset.mem_filter.mpr ⟨(Finset.mem_sdiff.mp hmem).1, ?_⟩
+            simpa [hfi, hxg] using hadj.symm
+          exact (Finset.mem_sdiff.mp hmem).2 hinR
+        · have hxg : g i = x := by simp [g, hi]
+          have hfj : g j = f ⟨(j : ℕ), hj⟩ := by simp [g, hj]
+          have hmem : f ⟨(j : ℕ), hj⟩ ∈ S' := hfS _
+          have hinR : f ⟨(j : ℕ), hj⟩ ∈ R := by
+            refine Finset.mem_insert_of_mem ?_
+            refine Finset.mem_filter.mpr ⟨(Finset.mem_sdiff.mp hmem).1, ?_⟩
+            simpa [hfj, hxg] using hadj
+          exact (Finset.mem_sdiff.mp hmem).2 hinR
+        · exact hij (Fin.ext (by omega : (i : ℕ) = (j : ℕ)))
+
+/-- A vertex of degree at least `2m - 1` whose neighborhood has no independent
+set of size `m` lies on a 4-cycle. -/
+private lemma c4_of_dense_neighborhood
+    {V : Type} {G : SimpleGraph V} [Fintype V] [DecidableEq V] [DecidableRel G.Adj]
+    {v : V} {m : ℕ} (hm : 3 ≤ m) (hdeg : 2 * m - 1 ≤ G.degree v)
+    (hdense : ∀ f : Fin m → V, (∀ i, G.Adj v (f i)) →
+      (∀ i j, f i = f j → i = j) → ∃ i j, i ≠ j ∧ G.Adj (f i) (f j)) :
+    ∃ (w : V) (c : G.Walk w w), c.IsCycle ∧ c.length = 4 := by
+  let S := G.neighborFinset v
+  have hScard : S.card = G.degree v := by
+    simp [S, SimpleGraph.card_neighborFinset_eq_degree]
+  have hbig : 2 * m - 1 ≤ S.card := by omega
+  have hvS : ∀ {x}, x ∈ S → G.Adj v x := fun {x} hx => (mem_neighborFinset G v x).mp hx
+  by_cases htwo : ∃ x ∈ S, ∃ y ∈ S, ∃ z ∈ S, y ≠ z ∧ G.Adj x y ∧ G.Adj x z
+  · obtain ⟨x, hx, y, hy, z, hz, hyz, hxy, hxz⟩ := htwo
+    exact exists_cycle_four_of_nodup (hvS hy) hxy.symm hxz (hvS hz).symm (hvS hx).ne hyz
+  · have hsparse : ∀ x ∈ S, (S.filter (G.Adj x)).card ≤ 1 := by
+      intro x hx
+      by_contra hge
+      have hpos : 0 < (S.filter (G.Adj x)).card := by omega
+      obtain ⟨y, hy⟩ := Finset.card_pos.mp hpos
+      have hyS : y ∈ S := (Finset.mem_filter.mp hy).1
+      have hxy : G.Adj x y := (Finset.mem_filter.mp hy).2
+      have hlt : 1 < (S.filter (G.Adj x)).card := by omega
+      obtain ⟨z, hz, hzy⟩ := Finset.exists_mem_ne hlt y
+      have hzS : z ∈ S := (Finset.mem_filter.mp hz).1
+      have hxz : G.Adj x z := (Finset.mem_filter.mp hz).2
+      exact htwo ⟨x, hx, y, hyS, z, hzS, hzy.symm, hxy, hxz⟩
+    obtain ⟨f, hfS, hinj, hno⟩ :=
+      exists_fin_independent_of_sparse S m hsparse hbig (by omega : 1 ≤ m)
+    obtain ⟨i, j, hij, hijd⟩ := hdense f (fun i => hvS (hfS i)) hinj
+    exact (hno i j hij hijd).elim
+
 /-- A claw-free vertex of degree at least 5 lies on a 4-cycle. -/
 private lemma c4_of_claw_free_degree_ge_five {V : Type} {G : SimpleGraph V}
     [Fintype V] [DecidableEq V] [DecidableRel G.Adj]
@@ -3928,7 +4067,11 @@ def H1 : Prop :=
       (4 ≤ G.minDegree ∧
         ∀ v a b c : V, G.Adj v a → G.Adj v b → G.Adj v c →
           a ≠ b → a ≠ c → b ≠ c →
-          G.Adj a b ∨ G.Adj a c ∨ G.Adj b c)) →
+          G.Adj a b ∨ G.Adj a c ∨ G.Adj b c) ∨
+        (∃ (v : V) (m : ℕ), 3 ≤ m ∧ 2 * m - 1 ≤ G.degree v ∧
+          ∀ f : Fin m → V, (∀ i, G.Adj v (f i)) →
+            (∀ i j, f i = f j → i = j) →
+              ∃ i j, i ≠ j ∧ G.Adj (f i) (f j))) →
     ∃ (k : ℕ) (v : V) (c : G.Walk v v), 2 ≤ k ∧ c.IsCycle ∧ c.length = 2 ^ k
 
 def H2 : Prop :=
@@ -3946,7 +4089,11 @@ def H2 : Prop :=
         (4 ≤ G.minDegree ∧
           ∀ v a b c : V, G.Adj v a → G.Adj v b → G.Adj v c →
             a ≠ b → a ≠ c → b ≠ c →
-            G.Adj a b ∨ G.Adj a c ∨ G.Adj b c)) →
+            G.Adj a b ∨ G.Adj a c ∨ G.Adj b c) ∨
+          (∃ (v : V) (m : ℕ), 3 ≤ m ∧ 2 * m - 1 ≤ G.degree v ∧
+            ∀ f : Fin m → V, (∀ i, G.Adj v (f i)) →
+              (∀ i j, f i = f j → i = j) →
+                ∃ i j, i ≠ j ∧ G.Adj (f i) (f j))) →
     ∃ (k : ℕ) (v : V) (c : G.Walk v v), 2 ≤ k ∧ c.IsCycle ∧ c.length = 2 ^ k
 
 theorem degree_four_diameter_three
@@ -3962,7 +4109,7 @@ theorem degree_or_triangles : H1 := by
   intro V G _ _ hmin hsplit
   classical
   rcases hsplit with ⟨h4, hdist⟩ | ⟨x, a, b, hx, hxa, hxb, hab, ht, hs⟩ |
-      ⟨hdist, u, v, huv, hnotri⟩ | ⟨h4, hclaw⟩
+      ⟨hdist, u, v, huv, hnotri⟩ | ⟨h4, hclaw⟩ | ⟨v, m, hm, hdegv, hdense⟩
   · exact degree_four_diameter_three G h4 hdist
   · obtain ⟨w, c, hc, hlen⟩ :=
       c4_of_degree_three_two_triangles hx hxa hxb hab ht hs
@@ -3979,6 +4126,8 @@ theorem degree_or_triangles : H1 := by
     · exact ⟨2, w, c, by decide, hc, by rw [hlen]; decide⟩
     · exact ⟨3, w, c, by decide, hc, by rw [hlen]; decide⟩
   · exact cycle_of_claw_free_min_degree_four h4 hclaw
+  · obtain ⟨w, c, hc, hlen⟩ := c4_of_dense_neighborhood hm hdegv hdense
+    exact ⟨2, w, c, by decide, hc, by rw [hlen]; decide⟩
 
 /-- Minimum degree at least 3 and pairwise distance at most 3 force a
 power-of-two cycle. Every edge lying in a triangle is included on the
@@ -4035,7 +4184,11 @@ theorem main : H1 → H2 → OMA.R_Erdos64_erdos_64_R3_H1_R3.H2 := by
         (4 ≤ G.minDegree ∧
           ∀ v a b c : V, G.Adj v a → G.Adj v b → G.Adj v c →
             a ≠ b → a ≠ c → b ≠ c →
-            G.Adj a b ∨ G.Adj a c ∨ G.Adj b c)
+            G.Adj a b ∨ G.Adj a c ∨ G.Adj b c) ∨
+        (∃ (v : V) (m : ℕ), 3 ≤ m ∧ 2 * m - 1 ≤ G.degree v ∧
+          ∀ f : Fin m → V, (∀ i, G.Adj v (f i)) →
+            (∀ i j, f i = f j → i = j) →
+              ∃ i j, i ≠ j ∧ G.Adj (f i) (f j))
   · exact high V G hdeg hstrong
   · exact rest V G hdeg hcut hfar hstrong
 
