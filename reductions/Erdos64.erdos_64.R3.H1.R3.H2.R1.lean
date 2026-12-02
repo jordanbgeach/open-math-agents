@@ -7,9 +7,11 @@ import Mathlib.Combinatorics.SimpleGraph.Paths
 Minimum degree at least 4 and pairwise distance at most 3 still force a
 4-cycle or an 8-cycle. The argument is Temeller's theorem, formalized by
 David I. Goldstick under the Apache-2.0 license
-(https://github.com/innov8ion/erdos64-diam3). The complementary hypothesis
-keeps every graph in this branch that has a degree-3 vertex or a pair at
-distance greater than 3. -/
+(https://github.com/innov8ion/erdos64-diam3). A degree-3 vertex whose
+incident edges all lie in triangles forces a 4-cycle directly, with no
+distance hypothesis. The complementary hypothesis keeps every graph in
+this branch that has minimum degree at least 4 and a pair at distance
+greater than 3, or minimum degree 3 and an edge in no triangle. -/
 
 namespace OMA.R_Erdos64_erdos_64_R3_H1_R3_H2_R1
 
@@ -1057,10 +1059,86 @@ theorem erdos_64_of_minDegree_ge_four_connected_diam_le_three
 
 end MainTheorems
 
+/-- Three distinct neighbors of a degree-3 vertex cannot all complete a
+triangle unless two of them close a 4-cycle through that vertex. -/
+theorem c4_of_degree_three_triangulated
+    {V : Type} {G : SimpleGraph V} [Fintype V] [DecidableRel G.Adj] {x : V}
+    (hdeg : G.degree x = 3)
+    (htri : ∀ ⦃u v : V⦄, G.Adj u v → ∃ t : V, G.Adj u t ∧ G.Adj v t) :
+    ∃ (v : V) (c : G.Walk v v), c.IsCycle ∧ c.length = 4 := by
+  classical
+  have hcard : (G.neighborFinset x).card = 3 := by
+    simpa [SimpleGraph.card_neighborFinset_eq_degree] using hdeg
+  obtain ⟨n1, hn1⟩ := Finset.card_pos.mp (by omega : 0 < (G.neighborFinset x).card)
+  obtain ⟨n2, hn2, hn21⟩ :=
+    Finset.exists_mem_ne (by omega : 1 < (G.neighborFinset x).card) n1
+  have hn2e : n2 ∈ (G.neighborFinset x).erase n1 := Finset.mem_erase.mpr ⟨hn21, hn2⟩
+  have hrest : 0 < (((G.neighborFinset x).erase n1).erase n2).card := by
+    rw [Finset.card_erase_of_mem hn2e, Finset.card_erase_of_mem hn1]
+    omega
+  obtain ⟨n3, hn3⟩ := Finset.card_pos.mp hrest
+  have hn3e := Finset.mem_of_mem_erase hn3
+  have hn3m := Finset.mem_of_mem_erase hn3e
+  have hx1 : G.Adj x n1 := (mem_neighborFinset G x n1).mp hn1
+  have hx2 : G.Adj x n2 := (mem_neighborFinset G x n2).mp hn2
+  have hx3 : G.Adj x n3 := (mem_neighborFinset G x n3).mp hn3m
+  have h12 : n1 ≠ n2 := hn21.symm
+  have h13 : n1 ≠ n3 := ((Finset.mem_erase.mp hn3e).1).symm
+  have h23 : n2 ≠ n3 := ((Finset.mem_erase.mp hn3).1).symm
+  have honly : ({n1, n2, n3} : Finset V) = G.neighborFinset x := by
+    refine Finset.eq_of_subset_of_card_le ?_ ?_
+    · intro y hy
+      simp only [Finset.mem_insert, Finset.mem_singleton] at hy
+      rcases hy with rfl | rfl | rfl
+      · exact hn1
+      · exact hn2
+      · exact hn3m
+    · have hcard3 : ({n1, n2, n3} : Finset V).card = 3 := by
+        have h1_out : n1 ∉ ({n2, n3} : Finset V) := by simp [h12, h13]
+        have h2_out : n2 ∉ ({n3} : Finset V) := by simp [h23]
+        rw [Finset.card_insert_of_notMem h1_out, Finset.card_insert_of_notMem h2_out,
+          Finset.card_singleton]
+      omega
+  obtain ⟨p, hxp, h1p⟩ := htri hx1
+  have hp_mem : p ∈ ({n1, n2, n3} : Finset V) := by
+    rw [honly]
+    exact (mem_neighborFinset G x p).mpr hxp
+  have hp_ne : p ≠ n1 := h1p.ne.symm
+  simp only [Finset.mem_insert, Finset.mem_singleton] at hp_mem
+  rcases hp_mem with hp | hp | hp
+  · exact (hp_ne hp).elim
+  · have h12e : G.Adj n1 n2 := by simpa [hp] using h1p
+    obtain ⟨q, hxq, h3q⟩ := htri hx3
+    have hq_mem : q ∈ ({n1, n2, n3} : Finset V) := by
+      rw [honly]
+      exact (mem_neighborFinset G x q).mpr hxq
+    have hq_ne : q ≠ n3 := h3q.ne.symm
+    simp only [Finset.mem_insert, Finset.mem_singleton] at hq_mem
+    rcases hq_mem with hq | hq | hq
+    · have h31 : G.Adj n3 n1 := by simpa [hq] using h3q
+      exact exists_cycle_four_of_nodup h12e hx2.symm hx3 h31 hx1.ne.symm h23
+    · have h32 : G.Adj n3 n2 := by simpa [hq] using h3q
+      exact exists_cycle_four_of_nodup h12e h32.symm hx3.symm hx1 h13 hx2.ne.symm
+    · exact (hq_ne hq).elim
+  · have h13e : G.Adj n1 n3 := by simpa [hp] using h1p
+    obtain ⟨q, hxq, h2q⟩ := htri hx2
+    have hq_mem : q ∈ ({n1, n2, n3} : Finset V) := by
+      rw [honly]
+      exact (mem_neighborFinset G x q).mpr hxq
+    have hq_ne : q ≠ n2 := h2q.ne.symm
+    simp only [Finset.mem_insert, Finset.mem_singleton] at hq_mem
+    rcases hq_mem with hq | hq | hq
+    · have h21 : G.Adj n2 n1 := by simpa [hq] using h2q
+      exact exists_cycle_four_of_nodup h21.symm hx2.symm hx3 h13e.symm hx1.ne.symm h23
+    · exact (hq_ne hq).elim
+    · have h2n3 : G.Adj n2 n3 := by simpa [hq] using h2q
+      exact exists_cycle_four_of_nodup h13e h2n3.symm hx2.symm hx1 h12 hx3.ne.symm
+
 def H1 : Prop :=
   ∀ (V : Type) (G : SimpleGraph V) [Fintype V] [DecidableRel G.Adj],
-    4 ≤ G.minDegree →
-    (∀ u v : V, G.edist u v ≤ 3) →
+    3 ≤ G.minDegree →
+    ((4 ≤ G.minDegree ∧ ∀ u v : V, G.edist u v ≤ 3) ∨
+      (¬ 4 ≤ G.minDegree ∧ ∀ u v : V, G.Adj u v → ∃ t : V, G.Adj u t ∧ G.Adj v t)) →
     ∃ (k : ℕ) (v : V) (c : G.Walk v v), 2 ≤ k ∧ c.IsCycle ∧ c.length = 2 ^ k
 
 def H2 : Prop :=
@@ -1069,21 +1147,44 @@ def H2 : Prop :=
     (∀ (a : V) (S : Set V), a ∈ S → (∃ x ∈ S, x ≠ a) → (∃ y : V, y ∉ S) →
       ∃ x ∈ S, x ≠ a ∧ ∃ y ∉ S, G.Adj x y) →
     ¬ (∀ u v : V, ∃ p : G.Walk u v, p.length ≤ 2) →
-    ¬ (4 ≤ G.minDegree ∧ ∀ u v : V, G.edist u v ≤ 3) →
+    ¬ ((4 ≤ G.minDegree ∧ ∀ u v : V, G.edist u v ≤ 3) ∨
+        (¬ 4 ≤ G.minDegree ∧ ∀ u v : V, G.Adj u v → ∃ t : V, G.Adj u t ∧ G.Adj v t)) →
     ∃ (k : ℕ) (v : V) (c : G.Walk v v), 2 ≤ k ∧ c.IsCycle ∧ c.length = 2 ^ k
 
-theorem degree_four_diameter_three : H1 := by
-  intro V G _ _ hdeg hdist
+theorem degree_four_diameter_three
+    {V : Type} (G : SimpleGraph V) [Fintype V] [DecidableRel G.Adj]
+    (hdeg : 4 ≤ G.minDegree) (hdist : ∀ u v : V, G.edist u v ≤ 3) :
+    ∃ (k : ℕ) (v : V) (c : G.Walk v v), 2 ≤ k ∧ c.IsCycle ∧ c.length = 2 ^ k := by
   obtain ⟨v, c, hc, hlen | hlen⟩ :=
     exists_cycle_four_or_eight_of_edist_le_three G hdeg hdist
   · exact ⟨2, v, c, by decide, hc, by rw [hlen]; decide⟩
   · exact ⟨3, v, c, by decide, hc, by rw [hlen]; decide⟩
 
+theorem degree_or_triangles : H1 := by
+  intro V G _ _ hmin hsplit
+  classical
+  rcases hsplit with ⟨h4, hdist⟩ | ⟨hnot4, htri⟩
+  · exact degree_four_diameter_three G h4 hdist
+  · have hne : Nonempty V := by
+      by_contra hempty
+      haveI : IsEmpty V := not_nonempty_iff.mp hempty
+      haveI : Subsingleton V := ⟨fun u => isEmptyElim u⟩
+      have : G.minDegree = 0 := G.minDegree_of_subsingleton
+      omega
+    obtain ⟨x, hx⟩ := G.exists_minimal_degree_vertex
+    have h3 : G.degree x = 3 := by
+      have hmin3 : G.minDegree = 3 := by omega
+      omega
+    obtain ⟨v, c, hc, hlen⟩ := c4_of_degree_three_triangulated h3 htri
+    exact ⟨2, v, c, by decide, hc, by rw [hlen]; decide⟩
+
 theorem main : H1 → H2 → OMA.R_Erdos64_erdos_64_R3_H1_R3.H2 := by
   intro high rest V G _ _ hdeg hcut hfar
   classical
-  by_cases hstrong : 4 ≤ G.minDegree ∧ ∀ u v : V, G.edist u v ≤ 3
-  · exact high V G hstrong.1 hstrong.2
+  by_cases hstrong :
+      (4 ≤ G.minDegree ∧ ∀ u v : V, G.edist u v ≤ 3) ∨
+        (¬ 4 ≤ G.minDegree ∧ ∀ u v : V, G.Adj u v → ∃ t : V, G.Adj u t ∧ G.Adj v t)
+  · exact high V G hdeg hstrong
   · exact rest V G hdeg hcut hfar hstrong
 
 end OMA.R_Erdos64_erdos_64_R3_H1_R3_H2_R1
