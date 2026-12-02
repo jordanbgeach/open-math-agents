@@ -9,17 +9,10 @@ Minimum degree at least 4 and pairwise distance at most 3 still force a
 David I. Goldstick under the Apache-2.0 license
 (https://github.com/innov8ion/erdos64-diam3). A degree-3 vertex whose
 incident edges all lie in triangles forces a 4-cycle directly, with no
-distance hypothesis. The same 4-cycle or 8-cycle conclusion holds for a
-triangle-free edge whose endpoints and all of their neighbours have
-degree at least 4, even if some other vertex has degree 3. The same
-conclusion holds when both endpoints have degree 3, provided every other
-neighbour of either endpoint has degree at least 4. Neighbours of the
-pinned end may have degree 3. On the other end, any two adjacent neighbours have degree at least 4,
-unless one neighbour of the pinned end meets every other neighbour of
-that end. Every bridge is pinned to one neighbour of the pinned end.
-On either side, adjacent neighbours have degree at least 4, with that
-same exception on a pinned star. The complementary
-hypothesis keeps every remaining graph in this branch. -/
+distance hypothesis. The same 4-cycle or 8-cycle conclusion holds for any
+triangle-free edge when every distance is at most 3, with no further
+restriction on the degrees of its neighbours beyond the minimum degree.
+The complementary hypothesis keeps every remaining graph in this branch. -/
 
 namespace OMA.R_Erdos64_erdos_64_R3_H1_R3_H2_R1
 
@@ -363,10 +356,7 @@ private lemma case2_oriented
     (hbstar_all : ∀ a ∈ G.neighborFinset u \ {v}, ∀ b ∈ G.neighborFinset v \ {u},
       ∀ z : V, z ∈ G.neighborFinset a \ insert u (G.neighborFinset u \ {v}) →
                z ∈ G.neighborFinset b \ insert v (G.neighborFinset v \ {u}) →
-               b = bstar)
-    (hside : (∀ x : V, G.Adj u x → x ≠ v →
-        (∃ y : V, G.Adj u y ∧ y ≠ v ∧ y ≠ x ∧ G.Adj x y) → 4 ≤ G.degree x) ∨
-      (∀ b : V, G.Adj v b → b ≠ u → b = bstar ∨ G.Adj bstar b)) :
+               b = bstar) :
     False := by
   set A : Finset V := G.neighborFinset u \ {v}
   set B : Finset V := G.neighborFinset v \ {u}
@@ -880,23 +870,621 @@ private lemma case2_oriented
 
   have hdegApar : ∀ x : V, G.Adj u x → x ≠ v →
       (∃ y : V, G.Adj u y ∧ y ≠ v ∧ y ≠ x ∧ G.Adj x y) → 4 ≤ G.degree x := by
-    rcases hside with hpar | hstar
-    · exact hpar
-    · exfalso
-      have hsub : B ⊆ insert bstar (G.neighborFinset bstar ∩ B) := by
-        intro x hx
-        rcases hstar x (mem_B.mp hx).1 (mem_B.mp hx).2 with rfl | hadj
-        · exact Finset.mem_insert_self _ _
-        · exact Finset.mem_insert_of_mem
-            (Finset.mem_inter.mpr ⟨(mem_neighborFinset G bstar x).mpr hadj, hx⟩)
-      have hempty : B \ insert bstar (G.neighborFinset bstar ∩ B) = ∅ := by
-        ext x
-        refine ⟨fun hx => ?_, fun hx => ?_⟩
-        · exact False.elim ((Finset.mem_sdiff.mp hx).2 (hsub (Finset.mem_sdiff.mp hx).1))
-        · simp at hx
-      have hcard0 : (B \ insert bstar (G.neighborFinset bstar ∩ B)).card = 0 :=
-        Finset.card_eq_zero.mpr hempty
+    intro a0 ha0 hne0 hpartner
+    by_contra hlt
+    have hdeg3 : G.degree a0 = 3 := by
+      have h3 : 3 ≤ G.degree a0 := hdegA a0 ha0 hne0
       omega
+    obtain ⟨ap, hapu, hapv, hapa, haap⟩ := hpartner
+    have ha0A : a0 ∈ A := mem_A.mpr ⟨ha0, hne0⟩
+    have hapA : ap ∈ A := mem_A.mpr ⟨hapu, hapv⟩
+    have ha0u : G.Adj a0 u := ha0.symm
+    have hap_ne_u : ap ≠ u := hapu.ne.symm
+    have ha0_ne_u : a0 ≠ u := ha0u.ne
+    have hpar_le : (G.neighborFinset a0 ∩ A).card ≤ 1 := by
+      refine Finset.card_le_one.mpr ?_
+      intro c1 hc1 c2 hc2
+      simp only [Finset.mem_inter, mem_neighborFinset] at hc1 hc2
+      exact eq_of_common_neighbors hno4 ha0.ne (mem_A.mp hc1.2).1 hc1.1
+        (mem_A.mp hc2.2).1 hc2.1
+    have hap_inter : ap ∈ G.neighborFinset a0 ∩ A :=
+      Finset.mem_inter.mpr ⟨(mem_neighborFinset G a0 ap).mpr haap, hapA⟩
+    have hN3 : (G.neighborFinset a0).card = 3 := by
+      simpa [SimpleGraph.card_neighborFinset_eq_degree] using hdeg3
+    have hch_ge : 1 ≤ (ChA a0).card := by
+      have hsub : G.neighborFinset a0 ⊆ ChA a0 ∪ insert u (G.neighborFinset a0 ∩ A) := by
+        intro z hz
+        by_cases hzA : z ∈ insert u A
+        · refine Finset.mem_union_right _ ?_
+          rcases Finset.mem_insert.mp hzA with rfl | hzA'
+          · exact Finset.mem_insert_self _ _
+          · exact Finset.mem_insert_of_mem (Finset.mem_inter.mpr ⟨hz, hzA'⟩)
+        · exact Finset.mem_union_left _ (Finset.mem_sdiff.mpr ⟨hz, hzA⟩)
+      have hcap : (G.neighborFinset a0 ∩ A).card = 1 := by
+        have hpos : 0 < (G.neighborFinset a0 ∩ A).card := Finset.card_pos.mpr ⟨ap, hap_inter⟩
+        omega
+      have hu_out : u ∉ G.neighborFinset a0 ∩ A := fun h => u_not_A (Finset.mem_inter.mp h).2
+      have hins : (insert u (G.neighborFinset a0 ∩ A)).card = 2 := by
+        rw [Finset.card_insert_of_notMem hu_out, hcap]
+      have hc1 := Finset.card_le_card hsub
+      have hc2 := Finset.card_union_le (ChA a0) (insert u (G.neighborFinset a0 ∩ A))
+      omega
+    have hch_le : (ChA a0).card ≤ 1 := by
+      have hu_mem : u ∈ G.neighborFinset a0 := (mem_neighborFinset G a0 u).mpr ha0u
+      have hap_mem : ap ∈ G.neighborFinset a0 := (mem_neighborFinset G a0 ap).mpr haap
+      have hu_ch : u ∉ ChA a0 := fun h => (chA_props ha0A h).2.1 rfl
+      have hap_ch : ap ∉ ChA a0 := fun h => (chA_props ha0A h).2.2.2.1 hapA
+      have hux : u ≠ ap := hap_ne_u.symm
+      have hsub : insert u (insert ap (ChA a0)) ⊆ G.neighborFinset a0 := by
+        intro z hz
+        simp only [Finset.mem_insert] at hz
+        rcases hz with rfl | rfl | hz
+        · exact hu_mem
+        · exact hap_mem
+        · exact (Finset.mem_sdiff.mp hz).1
+      have hu_ins : u ∉ insert ap (ChA a0) := by
+        intro h
+        rcases Finset.mem_insert.mp h with rfl | hch
+        · exact hux rfl
+        · exact hu_ch hch
+      have hcard : (insert u (insert ap (ChA a0))).card = (ChA a0).card + 2 := by
+        rw [Finset.card_insert_of_notMem hu_ins, Finset.card_insert_of_notMem hap_ch]
+      have := Finset.card_le_card hsub
+      omega
+    have hch_one : (ChA a0).card = 1 := by omega
+    obtain ⟨x, hx⟩ := Finset.card_pos.mp (by omega : 0 < (ChA a0).card)
+    have hx_only : ∀ x' ∈ ChA a0, x' = x := by
+      intro x' hx'
+      by_contra hne
+      have hcard := Finset.card_erase_add_one hx
+      rw [Finset.erase_eq, hch_one] at hcard
+      have hx_out : x' ∈ ChA a0 \ {x} :=
+        Finset.mem_sdiff.mpr ⟨hx', by simpa using hne⟩
+      have hempty : ChA a0 \ {x} = ∅ := Finset.card_eq_zero.mp (by omega)
+      rw [hempty] at hx_out
+      simp at hx_out
+    have hxP := chA_props ha0A hx
+    have hxa : G.Adj x a0 := hxP.1.symm
+    have hNsub : ({u, ap, x} : Finset V) ⊆ G.neighborFinset a0 := by
+      intro z hz
+      simp only [Finset.mem_insert, Finset.mem_singleton] at hz
+      rcases hz with hzu | hzap | hzx
+      · rw [hzu]; exact (mem_neighborFinset G a0 u).mpr ha0u
+      · rw [hzap]; exact (mem_neighborFinset G a0 ap).mpr haap
+      · rw [hzx]; exact (mem_neighborFinset G a0 x).mpr hxP.1
+    have hNcard3 : ({u, ap, x} : Finset V).card = 3 := by
+      have hu_out : u ∉ ({ap, x} : Finset V) := by
+        intro h
+        simp only [Finset.mem_insert, Finset.mem_singleton] at h
+        rcases h with h | h
+        · exact hap_ne_u.symm h
+        · exact hxP.2.1.symm h
+      have hap_out : ap ∉ ({x} : Finset V) := by
+        intro h
+        exact hxP.2.2.2.1 (Finset.mem_singleton.mp h ▸ hapA)
+      rw [Finset.card_insert_of_notMem hu_out, Finset.card_insert_of_notMem hap_out,
+        Finset.card_singleton]
+    have hNeq : ({u, ap, x} : Finset V) = G.neighborFinset a0 :=
+      Finset.eq_of_subset_of_card_le hNsub (by simp [hN3, hNcard3])
+    have not_adj_a0 : ∀ {z}, z ≠ u → z ≠ ap → z ≠ x → ¬ G.Adj a0 z := by
+      intro z hzu hzap hzx hz
+      have hzmem : z ∈ ({u, ap, x} : Finset V) := by
+        rw [hNeq]
+        exact (mem_neighborFinset G a0 z).mpr hz
+      simp only [Finset.mem_insert, Finset.mem_singleton] at hzmem
+      rcases hzmem with rfl | rfl | rfl
+      · exact hzu rfl
+      · exact hzap rfl
+      · exact hzx rfl
+    have hpar_ap : (G.neighborFinset ap ∩ A).card ≤ 1 := by
+      refine Finset.card_le_one.mpr ?_
+      intro c1 hc1 c2 hc2
+      simp only [Finset.mem_inter, mem_neighborFinset] at hc1 hc2
+      exact eq_of_common_neighbors hno4 hapu.ne (mem_A.mp hc1.2).1 hc1.1
+        (mem_A.mp hc2.2).1 hc2.1
+    have ha0_inter : a0 ∈ G.neighborFinset ap ∩ A :=
+      Finset.mem_inter.mpr ⟨(mem_neighborFinset G ap a0).mpr haap.symm, ha0A⟩
+    have ht_pos : 0 < (G.neighborFinset ap \ {u, a0}).card := by
+      have h1 := le_card_sdiff_add_card (G.neighborFinset ap) ({u, a0} : Finset V)
+      have hpair : ({u, a0} : Finset V).card = 2 := by
+        rw [Finset.card_insert_of_notMem (by simp [ha0_ne_u.symm]), Finset.card_singleton]
+      have h3 : 3 ≤ (G.neighborFinset ap).card := by
+        simpa [SimpleGraph.card_neighborFinset_eq_degree] using hdegA ap hapu hapv
+      omega
+    obtain ⟨t, ht_sdiff⟩ := Finset.card_pos.mp ht_pos
+    have htap : G.Adj ap t :=
+      (mem_neighborFinset G ap t).mp (Finset.mem_sdiff.mp ht_sdiff).1
+    have ht_ne_pair : t ≠ u ∧ t ≠ a0 := by simpa using (Finset.mem_sdiff.mp ht_sdiff).2
+    have htA : t ∉ A := by
+      intro htA
+      have ht_inter : t ∈ G.neighborFinset ap ∩ A :=
+        Finset.mem_inter.mpr ⟨(mem_neighborFinset G ap t).mpr htap, htA⟩
+      exact ht_ne_pair.2
+        ((Finset.card_le_one.mp hpar_ap) t ht_inter a0 ha0_inter)
+    have ht : t ∈ ChA ap := by
+      refine Finset.mem_sdiff.mpr ⟨(mem_neighborFinset G ap t).mpr htap, ?_⟩
+      intro hin
+      rcases Finset.mem_insert.mp hin with rfl | htA'
+      · exact ht_ne_pair.1 rfl
+      · exact htA htA'
+    have htP := chA_props hapA ht
+    have hxt : x ≠ t := fun h =>
+      hapa (chA_unique hapA ha0A (h ▸ ht) hxP.1)
+    have hxt_adj : ¬ G.Adj x t := by
+      intro hxta
+      exact hno4 (exists_cycle_four_of_nodup hxa haap htap hxta.symm
+        (fun h => hxP.2.2.2.1 (h ▸ hapA)) ht_ne_pair.2.symm)
+    obtain ⟨b, hbmem⟩ := Finset.card_pos.mp hb_rem_pos
+    have hbB : b ∈ B := (Finset.mem_sdiff.mp hbmem).1
+    have hb_out : b ∉ insert bstar (G.neighborFinset bstar ∩ B) :=
+      (Finset.mem_sdiff.mp hbmem).2
+    have hb_ne_s : b ≠ bstar := fun h => hb_out (h ▸ Finset.mem_insert_self _ _)
+    have hbbs : ¬ G.Adj bstar b := by
+      intro h
+      exact hb_out (Finset.mem_insert_of_mem
+        (Finset.mem_inter.mpr ⟨(mem_neighborFinset G bstar b).mpr h, hbB⟩))
+    have hvb : G.Adj v b := (mem_B.mp hbB).1
+    have hvbs : G.Adj v bstar := (mem_B.mp hbstar_B).1
+    have hx_not_b : ¬ G.Adj x b := by
+      intro hxb
+      have hxB : x ∈ ChB b := by
+        refine Finset.mem_sdiff.mpr ⟨(mem_neighborFinset G b x).mpr hxb.symm, ?_⟩
+        intro hin
+        rcases Finset.mem_insert.mp hin with rfl | hxB'
+        · exact hxP.2.2.1 rfl
+        · exact hxP.2.2.2.2.1 hxB'
+      exact hb_ne_s (hbstar_all a0 ha0A b hbB x hx hxB)
+    have ht_not_b : ¬ G.Adj t b := by
+      intro htb
+      have htB : t ∈ ChB b := by
+        refine Finset.mem_sdiff.mpr ⟨(mem_neighborFinset G b t).mpr htb.symm, ?_⟩
+        intro hin
+        rcases Finset.mem_insert.mp hin with rfl | htB'
+        · exact htP.2.2.1 rfl
+        · exact htP.2.2.2.2.1 htB'
+      exact hb_ne_s (hbstar_all ap hapA b hbB t ht htB)
+    have hbt : b ≠ t := fun h => htP.2.2.2.2.1 (h ▸ hbB)
+    have hbx : b ≠ x := fun h => hxP.2.2.2.2.1 (h ▸ hbB)
+    have hba0 : b ≠ a0 := fun h => AB_disj ha0A (h ▸ hbB)
+    have hbap : b ≠ ap := fun h => AB_disj hapA (h ▸ hbB)
+    have hbu : b ≠ u := (mem_B.mp hbB).2
+    have hbv : b ≠ v := hvb.ne.symm
+    have hs_a0 : bstar ≠ a0 := fun h => AB_disj ha0A (h ▸ hbstar_B)
+    have hs_ap : bstar ≠ ap := fun h => AB_disj hapA (h ▸ hbstar_B)
+    have hs_u : bstar ≠ u := (mem_B.mp hbstar_B).2
+    have hs_v : bstar ≠ v := hvbs.ne.symm
+    have hs_x : bstar ≠ x := fun h => hxP.2.2.2.2.1 (h ▸ hbstar_B)
+    have hs_t : bstar ≠ t := fun h => htP.2.2.2.2.1 (h ▸ hbstar_B)
+    have hv_a0 : v ≠ a0 := (mem_A.mp ha0A).2.symm
+    have hv_ap : v ≠ ap := hapv.symm
+    have hv_x : v ≠ x := hxP.2.2.1.symm
+    have hv_t : v ≠ t := htP.2.2.1.symm
+    have ha0_ap : a0 ≠ ap := haap.ne
+    have ha0_t : a0 ≠ t := ht_ne_pair.2.symm
+    have ha0_x : a0 ≠ x := hxP.1.ne
+    have hap_t : ap ≠ t := htap.ne
+    have hap_x : ap ≠ x := fun h => hxP.2.2.2.1 (h ▸ hapA)
+    by_cases hxb : G.Adj x bstar
+    · have htb_ne : t ≠ b := hbt.symm
+      rcases exists_short_path htb_ne (hdiam t b) with hdir | ⟨r, htr, hrb⟩ |
+        ⟨r, q, htr, hrq, hqb, hrt, hrb_ne, hqt, hqb_ne, hrqne⟩
+      · exact ht_not_b hdir
+      · have hr_v : r ≠ v := fun h => htP.2.2.2.2.2.2 (h ▸ htr.symm)
+        have hr_s : r ≠ bstar := fun h => hbbs (h ▸ hrb)
+        have hr_x : r ≠ x := fun h => hx_not_b (h ▸ hrb)
+        have hr_a0 : r ≠ a0 := fun h => no_edge_AB ha0A hbB (h ▸ hrb)
+        have hr_ap : r ≠ ap := fun h => no_edge_AB hapA hbB (h ▸ hrb)
+        have hr_u : r ≠ u := fun h => htP.2.2.2.2.2.1 (h ▸ htr.symm)
+        refine hno8 (exists_cycle_eight_of_nodup hrb hvb.symm hvbs hxb.symm hxa haap htap htr ?_)
+        simp only [List.nodup_cons, List.mem_cons, List.not_mem_nil, or_false, not_or,
+          List.nodup_nil, and_true, not_false_eq_true, ← ne_eq]
+        exact ⟨⟨hrb.ne, hr_v, hr_s, hr_x, hr_a0, hr_ap, htr.ne.symm⟩,
+          ⟨hbv, hb_ne_s, hbx, hba0, hbap, hbt⟩,
+          ⟨hvbs.ne, hv_x, hv_a0, hv_ap, hv_t⟩,
+          ⟨hs_x, hs_a0, hs_ap, hs_t⟩,
+          ⟨hxa.ne, hap_x.symm, hxt⟩,
+          ⟨ha0_ap, ha0_t⟩, hap_t⟩
+      · by_cases hr_ap : r = ap
+        · have hq_v : q ≠ v := fun h =>
+            AB_disj hapA (mem_B.mpr ⟨(h ▸ (hr_ap ▸ hrq)).symm, hap_ne_u⟩)
+          have hq_s : q ≠ bstar := fun h =>
+            no_edge_AB hapA hbstar_B (h ▸ (hr_ap ▸ hrq))
+          have hq_x : q ≠ x := fun h => hx_not_b (h ▸ hqb)
+          have hq_a0 : q ≠ a0 := fun h => no_edge_AB ha0A hbB (h ▸ hqb)
+          have hq_u : q ≠ u := fun h =>
+            AB_disj (mem_A.mpr ⟨h ▸ hqb, hbv⟩) hbB
+          have hq_ap : q ≠ ap := fun h => hrqne (hr_ap.trans h.symm)
+          refine hno8 (exists_cycle_eight_of_nodup hqb hvb.symm hvbs hxb.symm hxa ha0u hapu
+            (hr_ap ▸ hrq) ?_)
+          simp only [List.nodup_cons, List.mem_cons, List.not_mem_nil, or_false, not_or,
+            List.nodup_nil, and_true, not_false_eq_true, ← ne_eq]
+          exact ⟨⟨hqb.ne, hq_v, hq_s, hq_x, hq_a0, hq_u, hq_ap⟩,
+            ⟨hbv, hb_ne_s, hbx, hba0, hbu, hbap⟩,
+            ⟨hvbs.ne, hv_x, hv_a0, huv.ne.symm, hv_ap⟩,
+            ⟨hs_x, hs_a0, hs_u, hs_ap⟩,
+            ⟨hxa.ne, hxP.2.1, hap_x.symm⟩,
+            ⟨ha0_ne_u, ha0_ap⟩, hapu.ne⟩
+        · by_cases hr_s : r = bstar
+          · by_cases hq_v : q = v
+            · have htbs : G.Adj t bstar := hr_s ▸ htr
+              obtain ⟨w, hw⟩ := Finset.card_pos.mp (hChB_pos hbB)
+              have hwP := chB_props hbB hw
+              have hw_x : w ≠ x := fun h =>
+                hb_ne_s (hbstar_all a0 ha0A b hbB x hx (h ▸ hw))
+              have hw_t : w ≠ t := fun h =>
+                hb_ne_s (hbstar_all ap hapA b hbB t ht (h ▸ hw))
+              have hw_not_bs : ¬ G.Adj w bstar := by
+                intro hws
+                exact hno4 (exists_cycle_four_of_nodup hwP.1.symm hvb.symm hvbs hws.symm
+                  hwP.2.2.1 hb_ne_s)
+              have w_not_A : ∀ {z}, z ∈ A → ¬ G.Adj z w := by
+                intro z hz hzw
+                have hwch : w ∈ ChA z := by
+                  refine Finset.mem_sdiff.mpr ⟨(mem_neighborFinset G z w).mpr hzw, ?_⟩
+                  intro hin
+                  rcases Finset.mem_insert.mp hin with rfl | hwA
+                  · exact hwP.2.1 rfl
+                  · exact hwP.2.2.2.1 hwA
+                exact hb_ne_s (hbstar_all z hz b hbB w hwch hw)
+              rcases exists_short_path hw_x (hdiam w x) with hdir | ⟨m, hwm, hmx⟩ |
+                ⟨m, n, hwm, hmn, hnx, hm_w, hm_x, hn_w, hn_x, hmn_ne⟩
+              · refine hno8 (exists_cycle_eight_of_nodup hxP.1 hdir.symm hwP.1.symm hvb.symm
+                  hvbs htbs.symm htap.symm haap.symm ?_)
+                simp only [List.nodup_cons, List.mem_cons, List.not_mem_nil, or_false, not_or,
+                  List.nodup_nil, and_true, not_false_eq_true, ← ne_eq]
+                exact ⟨⟨ha0_x, (fun h => hwP.2.2.2.1 (h ▸ ha0A)), hba0.symm, (mem_A.mp ha0A).2,
+                    hs_a0.symm, ha0_t, ha0_ap⟩,
+                  ⟨hw_x.symm, hbx.symm, hxP.2.2.1, hs_x.symm, hxt, hap_x.symm⟩,
+                  ⟨hwP.1.ne.symm, hwP.2.2.1, (fun h => hwP.2.2.2.2.1 (h ▸ hbstar_B)), hw_t,
+                    (fun h => hwP.2.2.2.1 (h ▸ hapA))⟩,
+                  ⟨hbv, hb_ne_s, hbt, hbap⟩,
+                  ⟨hvbs.ne, hv_t, hv_ap⟩,
+                  ⟨hs_t, hs_ap⟩, hap_t.symm⟩
+              · have hm_b : m ≠ b := fun h => hx_not_b (h ▸ hmx).symm
+                have hm_v : m ≠ v := fun h => hxP.2.2.2.2.2.2 (h ▸ hmx)
+                have hm_u : m ≠ u := fun h => hxP.2.2.2.2.2.1 (h ▸ hmx)
+                have hm_ap : m ≠ ap := fun h =>
+                  hapa (chA_unique ha0A hapA hx (h ▸ hmx)).symm
+                have hm_a0 : m ≠ a0 := fun h => w_not_A ha0A (h ▸ hwm.symm)
+                have hm_t : m ≠ t := fun h => hxt_adj (h ▸ hmx).symm
+                refine hno8 (exists_cycle_eight_of_nodup hwm.symm hwP.1.symm hvb.symm huv.symm
+                  hapu haap.symm hxP.1 hmx.symm ?_)
+                simp only [List.nodup_cons, List.mem_cons, List.not_mem_nil, or_false, not_or,
+                  List.nodup_nil, and_true, not_false_eq_true, ← ne_eq]
+                exact ⟨⟨hwm.ne.symm, hm_b, hm_v, hm_u, hm_ap, hm_a0, hmx.ne⟩,
+                  ⟨hwP.1.ne.symm, hwP.2.2.1, hwP.2.1, (fun h => hwP.2.2.2.1 (h ▸ hapA)),
+                    (fun h => hwP.2.2.2.1 (h ▸ ha0A)), hw_x⟩,
+                  ⟨hbv, hbu, hbap, hba0, hbx⟩,
+                  ⟨huv.ne.symm, hv_ap, hv_a0, hv_x⟩,
+                  ⟨hapu.ne, ha0_ne_u.symm, hxP.2.1.symm⟩,
+                  ⟨ha0_ap.symm, hap_x⟩, ha0_x⟩
+              · by_cases hm_b : m = b
+                · have hn_bs : n ≠ bstar := fun h => hbbs ((h ▸ (hm_b ▸ hmn)).symm)
+                  have hn_t : n ≠ t := fun h => hxt_adj (h ▸ hnx).symm
+                  have hn_ap : n ≠ ap := fun h =>
+                    hapa (chA_unique ha0A hapA hx (h ▸ hnx)).symm
+                  have hn_u : n ≠ u := fun h => hxP.2.2.2.2.2.1 (h ▸ hnx)
+                  have hn_v : n ≠ v := fun h => hxP.2.2.2.2.2.2 (h ▸ hnx)
+                  have hn_b : n ≠ b := fun h => hmn_ne (hm_b.trans h.symm)
+                  refine hno8 (exists_cycle_eight_of_nodup hnx hxb htbs.symm htap.symm
+                    hapu.symm huv hvb (hm_b ▸ hmn) ?_)
+                  simp only [List.nodup_cons, List.mem_cons, List.not_mem_nil, or_false, not_or,
+                    List.nodup_nil, and_true, not_false_eq_true, ← ne_eq]
+                  exact ⟨⟨hnx.ne, hn_bs, hn_t, hn_ap, hn_u, hn_v, hn_b⟩,
+                    ⟨hs_x.symm, hxt, hap_x.symm, hxP.2.1, hxP.2.2.1, hbx.symm⟩,
+                    ⟨hs_t, hs_ap, hs_u, hs_v, hb_ne_s.symm⟩,
+                    ⟨hap_t.symm, ht_ne_pair.1, htP.2.2.1, htb_ne⟩,
+                    ⟨hap_ne_u, hapv, hbap.symm⟩,
+                    ⟨huv.ne, hbu.symm⟩, hbv.symm⟩
+                · have hm_v : m ≠ v := fun h => hwP.2.2.2.2.2.2 (h ▸ hwm.symm)
+                  have hm_u : m ≠ u := fun h => hwP.2.2.2.2.2.1 (h ▸ hwm.symm)
+                  have hm_a0 : m ≠ a0 := fun h => w_not_A ha0A (h ▸ hwm.symm)
+                  have hm_ap : m ≠ ap := fun h => w_not_A hapA (h ▸ hwm.symm)
+                  have hn_b : n ≠ b := fun h => hx_not_b (h ▸ hnx).symm
+                  have hn_v : n ≠ v := fun h => hxP.2.2.2.2.2.2 (h ▸ hnx)
+                  have hn_u : n ≠ u := fun h => hxP.2.2.2.2.2.1 (h ▸ hnx)
+                  have hn_a0 : n ≠ a0 := fun h =>
+                    not_adj_a0 hm_u hm_ap hm_x (h ▸ hmn).symm
+                  have hn_t : n ≠ t := fun h => hxt_adj (h ▸ hnx).symm
+                  refine hno8 (exists_cycle_eight_of_nodup hwm.symm hwP.1.symm hvb.symm huv.symm
+                    ha0 hxP.1 hnx.symm hmn.symm ?_)
+                  simp only [List.nodup_cons, List.mem_cons, List.not_mem_nil, or_false, not_or,
+                    List.nodup_nil, and_true, not_false_eq_true, ← ne_eq]
+                  exact ⟨⟨hm_w, hm_b, hm_v, hm_u, hm_a0, hm_x, hmn_ne⟩,
+                    ⟨hwP.1.ne.symm, hwP.2.2.1, hwP.2.1, (fun h => hwP.2.2.2.1 (h ▸ ha0A)),
+                      hw_x, hn_w.symm⟩,
+                    ⟨hbv, hbu, hba0, hbx, hn_b.symm⟩,
+                    ⟨huv.ne.symm, hv_a0, hv_x, hn_v.symm⟩,
+                    ⟨ha0.ne, hxP.2.1.symm, hn_u.symm⟩,
+                    ⟨ha0_x, hn_a0.symm⟩, hn_x.symm⟩
+            · exact hno4 (exists_cycle_four_of_nodup (hr_s ▸ hrq).symm hvbs.symm hvb hqb.symm
+                hq_v hb_ne_s.symm)
+          · have hq_v : q ≠ v := by
+              intro hqv
+              have hrv : G.Adj r v := hqv ▸ hrq
+              by_cases hru : r = u
+              · exact htP.2.2.2.2.2.1 (hru ▸ htr).symm
+              · have hrB : r ∈ B := mem_B.mpr ⟨hrv.symm, hru⟩
+                have htBr : t ∈ ChB r := by
+                  refine Finset.mem_sdiff.mpr ⟨(mem_neighborFinset G r t).mpr htr.symm, ?_⟩
+                  intro hin
+                  rcases Finset.mem_insert.mp hin with rfl | htB
+                  · exact htP.2.2.1 rfl
+                  · exact htP.2.2.2.2.1 htB
+                exact hr_s (hbstar_all ap hapA r hrB t ht htBr)
+            have hr_a0 : r ≠ a0 := fun h =>
+              not_adj_a0 ht_ne_pair.1 hap_t.symm hxt.symm (h ▸ htr).symm
+            have hr_u : r ≠ u := fun h => htP.2.2.2.2.2.1 (h ▸ htr.symm)
+            have hr_v : r ≠ v := fun h => htP.2.2.2.2.2.2 (h ▸ htr.symm)
+            have hr_x : r ≠ x := fun h => hxt_adj (h ▸ htr).symm
+            have hq_ap : q ≠ ap := fun h => no_edge_AB hapA hbB (h ▸ hqb)
+            have hq_a0 : q ≠ a0 := fun h => no_edge_AB ha0A hbB (h ▸ hqb)
+            have hq_u : q ≠ u := fun h =>
+              AB_disj (mem_A.mpr ⟨h ▸ hqb, hbv⟩) hbB
+            have hq_x : q ≠ x := fun h => hx_not_b (h ▸ hqb)
+            have hq_s : q ≠ bstar := fun h => hbbs (h ▸ hqb)
+            refine hno8 (exists_cycle_eight_of_nodup hrq.symm htr.symm htap.symm haap.symm
+              ha0u huv hvb hqb.symm ?_)
+            simp only [List.nodup_cons, List.mem_cons, List.not_mem_nil, or_false, not_or,
+              List.nodup_nil, and_true, not_false_eq_true, ← ne_eq]
+            exact ⟨⟨hrqne.symm, hqt, hq_ap, hq_a0, hq_u, hq_v, hqb_ne⟩,
+              ⟨hrt, hr_ap, hr_a0, hr_u, hr_v, hrb_ne⟩,
+              ⟨hap_t.symm, ht_ne_pair.2, ht_ne_pair.1, htP.2.2.1, htb_ne⟩,
+              ⟨ha0_ap.symm, hap_ne_u, hapv, hbap.symm⟩,
+              ⟨ha0_ne_u, (mem_A.mp ha0A).2, hba0.symm⟩,
+              ⟨huv.ne, hbu.symm⟩, hvb.ne⟩
+    · have hxb_ne : x ≠ b := hbx.symm
+      rcases exists_short_path hxb_ne (hdiam x b) with hdir | ⟨w, hxw, hwb⟩ |
+        ⟨p, q, hxp, hpq, hqb, hp_x, hp_b, hq_x, hq_b, hpq_ne⟩
+      · exact hx_not_b hdir
+      · have hw_ch : w ∈ ChB b := by
+          refine Finset.mem_sdiff.mpr ⟨(mem_neighborFinset G b w).mpr hwb.symm, ?_⟩
+          intro hin
+          rcases Finset.mem_insert.mp hin with rfl | hwB
+          · exact hxP.2.2.2.2.2.2 hxw.symm
+          · have hxch : x ∈ ChB w := by
+              refine Finset.mem_sdiff.mpr ⟨(mem_neighborFinset G w x).mpr hxw.symm, ?_⟩
+              intro hin'
+              rcases Finset.mem_insert.mp hin' with rfl | hxB
+              · exact hxP.2.2.1 rfl
+              · exact hxP.2.2.2.2.1 hxB
+            exact hxb ((hbstar_all a0 ha0A w hwB x hx hxch) ▸ hxw)
+        have hwP := chB_props hbB hw_ch
+        have hw_not_bs : ¬ G.Adj w bstar := by
+          intro hws
+          exact hno4 (exists_cycle_four_of_nodup hwb hvb.symm hvbs hws.symm hwP.2.2.1 hb_ne_s)
+        have hw_t : w ≠ t := fun h =>
+          hb_ne_s (hbstar_all ap hapA b hbB t ht (h ▸ hw_ch))
+        have w_not_A : ∀ {z}, z ∈ A → ¬ G.Adj z w := by
+          intro z hz hzw
+          have hwch : w ∈ ChA z := by
+            refine Finset.mem_sdiff.mpr ⟨(mem_neighborFinset G z w).mpr hzw, ?_⟩
+            intro hin
+            rcases Finset.mem_insert.mp hin with rfl | hwA
+            · exact hwP.2.1 rfl
+            · exact hwP.2.2.2.1 hwA
+          exact hb_ne_s (hbstar_all z hz b hbB w hwch hw_ch)
+        have hxs_ne : x ≠ bstar := hs_x.symm
+        rcases exists_short_path hxs_ne (hdiam x bstar) with hdir | ⟨p, hxp, hpb⟩ |
+          ⟨p, q, hxp, hpq, hqb, hp_x, hp_s, hq_x, hq_s, hpq_ne⟩
+        · exact hxb hdir
+        · by_cases hp_w : p = w
+          · exact hw_not_bs (hp_w ▸ hpb)
+          · have hp_x : p ≠ x := hxp.ne.symm
+            have hp_bs : p ≠ bstar := hpb.ne
+            have hp_b : p ≠ b := fun h => hbbs (h ▸ hpb).symm
+            have hp_v : p ≠ v := fun h => hxP.2.2.2.2.2.2 (h ▸ hxp).symm
+            have hp_u : p ≠ u := fun h => hxP.2.2.2.2.2.1 (h ▸ hxp).symm
+            have hp_a0 : p ≠ a0 := fun h => no_edge_AB ha0A hbstar_B (h ▸ hpb)
+            have hp_ap : p ≠ ap := fun h => no_edge_AB hapA hbstar_B (h ▸ hpb)
+            have htp : t ≠ p := fun h => hxt_adj (h ▸ hxp)
+            rcases exists_short_path htp (hdiam t p) with hdir | ⟨s, hts, hsp⟩ |
+              ⟨r, q, htr, hrq, hqp, hr_t, hr_p, hq_t, hq_p, hrq_ne⟩
+            · refine hno8 (exists_cycle_eight_of_nodup hapu.symm huv hvb hwP.1 hxw.symm hxp
+                hdir.symm htap.symm ?_)
+              simp only [List.nodup_cons, List.mem_cons, List.not_mem_nil, or_false, not_or,
+                List.nodup_nil, and_true, not_false_eq_true, ← ne_eq]
+              exact ⟨⟨hap_ne_u, hapv, hbap.symm, (fun h => hwP.2.2.2.1 (h ▸ hapA)), hap_x,
+                  hp_ap.symm, hap_t⟩,
+                ⟨huv.ne, hbu.symm, hwP.2.1.symm, hxP.2.1.symm, hp_u.symm, ht_ne_pair.1.symm⟩,
+                ⟨hbv.symm, hwP.2.2.1.symm, hxP.2.2.1.symm, hp_v.symm, htP.2.2.1.symm⟩,
+                ⟨hwP.1.ne, hbx, hp_b.symm, hbt⟩,
+                ⟨hxw.ne.symm, (fun h => hp_w h.symm), hw_t⟩,
+                ⟨hxp.ne, hxt⟩, htp.symm⟩
+            · by_cases h_sap : s = ap
+              · exact hno4 (exists_cycle_four_of_nodup haap (h_sap ▸ hsp) hxp.symm hxa
+                  hp_a0.symm hap_x)
+              · by_cases h_sbs : s = bstar
+                · refine hno8 (exists_cycle_eight_of_nodup hxw hwb hvb.symm hvbs
+                    (h_sbs ▸ hts).symm htap.symm haap.symm hxP.1 ?_)
+                  simp only [List.nodup_cons, List.mem_cons, List.not_mem_nil, or_false, not_or,
+                    List.nodup_nil, and_true, not_false_eq_true, ← ne_eq]
+                  exact ⟨⟨hxw.ne, hbx.symm, hxP.2.2.1, hs_x.symm, hxt, hap_x.symm, ha0_x.symm⟩,
+                    ⟨hwb.ne, hwP.2.2.1, (fun h => hwP.2.2.2.2.1 (h ▸ hbstar_B)), hw_t,
+                      (fun h => hwP.2.2.2.1 (h ▸ hapA)), (fun h => hwP.2.2.2.1 (h ▸ ha0A))⟩,
+                    ⟨hbv, hb_ne_s, hbt, hbap, hba0⟩,
+                    ⟨hvbs.ne, hv_t, hv_ap, hv_a0⟩,
+                    ⟨hs_t, hs_ap, hs_a0⟩,
+                    ⟨hap_t.symm, ha0_t.symm⟩, ha0_ap.symm⟩
+                · have hsv : s ≠ v := fun h => htP.2.2.2.2.2.2 (h ▸ hts).symm
+                  have hsu : s ≠ u := fun h => htP.2.2.2.2.2.1 (h ▸ hts).symm
+                  have hsa0 : s ≠ a0 := fun h =>
+                    not_adj_a0 ht_ne_pair.1 hap_t.symm hxt.symm (h ▸ hts).symm
+                  refine hno8 (exists_cycle_eight_of_nodup hsp hpb hvbs.symm huv.symm ha0 haap
+                    htap hts ?_)
+                  simp only [List.nodup_cons, List.mem_cons, List.not_mem_nil, or_false, not_or,
+                    List.nodup_nil, and_true, not_false_eq_true, ← ne_eq]
+                  exact ⟨⟨hsp.ne, h_sbs, hsv, hsu, hsa0, h_sap, hts.ne.symm⟩,
+                    ⟨hpb.ne, hp_v, hp_u, hp_a0, hp_ap, htp.symm⟩,
+                    ⟨hvbs.ne.symm, hs_u, hs_a0, hs_ap, hs_t⟩,
+                    ⟨huv.ne.symm, hv_a0, hv_ap, hv_t⟩,
+                    ⟨ha0.ne, hapu.ne, ht_ne_pair.1.symm⟩,
+                    ⟨ha0_ap, ha0_t⟩, hap_t⟩
+            · have hr_u : r ≠ u := fun h => htP.2.2.2.2.2.1 (h ▸ htr).symm
+              have hr_v : r ≠ v := fun h => htP.2.2.2.2.2.2 (h ▸ htr).symm
+              have hr_a0 : r ≠ a0 := fun h =>
+                not_adj_a0 ht_ne_pair.1 hap_t.symm hxt.symm (h ▸ htr).symm
+              have hr_x : r ≠ x := fun h => hxt_adj (h ▸ htr).symm
+              have hr_b : r ≠ b := fun h => ht_not_b (h ▸ htr)
+              have hq_a0 : q ≠ a0 := fun h => not_adj_a0 hp_u hp_ap hp_x (h ▸ hqp)
+              have hq_v : q ≠ v := by
+                intro hqv
+                have hpv : G.Adj v p := hqv ▸ hqp
+                by_cases hpu : p = u
+                · exact hxP.2.2.2.2.2.1 (hpu ▸ hxp).symm
+                · have hpB : p ∈ B := mem_B.mpr ⟨hpv, hpu⟩
+                  have hxch : x ∈ ChB p := by
+                    refine Finset.mem_sdiff.mpr ⟨(mem_neighborFinset G p x).mpr hxp.symm, ?_⟩
+                    intro hin
+                    rcases Finset.mem_insert.mp hin with rfl | hxB
+                    · exact hxP.2.2.1 rfl
+                    · exact hxP.2.2.2.2.1 hxB
+                  exact hp_bs (hbstar_all a0 ha0A p hpB x hx hxch)
+              by_cases hq_b : q = b
+              · exact hno4 (exists_cycle_four_of_nodup hvb.symm hvbs hpb.symm (hq_b ▸ hqp).symm
+                  hb_ne_s hp_v.symm)
+              · by_cases hq_ap : q = ap
+                · exact hno4 (exists_cycle_four_of_nodup hxP.1 hxp (hq_ap ▸ hqp).symm haap.symm
+                    hp_a0.symm hap_x.symm)
+                · by_cases hr_ap : r = ap
+                  · by_cases hq_u : q = u
+                    · exact hno4 (exists_cycle_four_of_nodup hxP.1 hxp (hq_u ▸ hqp).symm ha0
+                        hp_a0.symm hxP.2.1)
+                    · have hq_w : q ≠ w := fun h => w_not_A hapA (h ▸ (hr_ap ▸ hrq))
+                      have hq_x : q ≠ x := fun h =>
+                        hapa (chA_unique ha0A hapA hx (h ▸ (hr_ap ▸ hrq))).symm
+                      have hq_s : q ≠ bstar := fun h =>
+                        no_edge_AB hapA hbstar_B (h ▸ (hr_ap ▸ hrq))
+                      have hq_apr : q ≠ ap := fun h => hrq_ne (hr_ap.trans h.symm)
+                      refine hno8 (exists_cycle_eight_of_nodup (hr_ap ▸ hrq).symm hapu.symm huv
+                        hvb hwP.1 hxw.symm hxp hqp.symm ?_)
+                      simp only [List.nodup_cons, List.mem_cons, List.not_mem_nil, or_false,
+                        not_or, List.nodup_nil, and_true, not_false_eq_true, ← ne_eq]
+                      exact ⟨⟨hq_apr, hq_u, hq_v, hq_b, hq_w, hq_x, hq_p⟩,
+                        ⟨hap_ne_u, hapv, hbap.symm, (fun h => hwP.2.2.2.1 (h ▸ hapA)), hap_x,
+                          hp_ap.symm⟩,
+                        ⟨huv.ne, hbu.symm, hwP.2.1.symm, hxP.2.1.symm, hp_u.symm⟩,
+                        ⟨hbv.symm, hwP.2.2.1.symm, hxP.2.2.1.symm, hp_v.symm⟩,
+                        ⟨hwP.1.ne, hbx, hp_b.symm⟩,
+                        ⟨hxw.ne.symm, (fun h => hp_w h.symm)⟩, hxp.ne⟩
+                  · by_cases hr_w : r = w
+                    · by_cases hq_x : q = x
+                      · refine hno8 (exists_cycle_eight_of_nodup htap (hr_w ▸ htr)
+                          (hq_x ▸ (hr_w ▸ hrq)) hxp hpb hvbs.symm huv.symm hapu ?_)
+                        simp only [List.nodup_cons, List.mem_cons, List.not_mem_nil, or_false,
+                          not_or, List.nodup_nil, and_true, not_false_eq_true, ← ne_eq]
+                        exact ⟨⟨hap_t, (fun h => hwP.2.2.2.1 (h ▸ hapA)), hap_x, hp_ap.symm,
+                            hs_ap.symm, hapv, hap_ne_u⟩,
+                          ⟨hw_t.symm, hxt.symm, htp, hs_t.symm, hv_t.symm, ht_ne_pair.1⟩,
+                          ⟨hxw.ne.symm, (fun h => hp_w h.symm),
+                            (fun h => hwP.2.2.2.2.1 (h ▸ hbstar_B)),
+                            hwP.2.2.1, hwP.2.1⟩,
+                          ⟨hxp.ne, hs_x.symm, hxP.2.2.1, hxP.2.1⟩,
+                          ⟨hp_bs, hp_v, hp_u⟩,
+                          ⟨hvbs.ne.symm, hs_u⟩, huv.ne.symm⟩
+                      · exact hno4 (exists_cycle_four_of_nodup hqp hxp.symm hxw (hr_w ▸ hrq)
+                          hq_x hp_w)
+                    · by_cases hq_u : q = u
+                      · exact hno4 (exists_cycle_four_of_nodup htr.symm htap.symm hapu.symm
+                          (hq_u ▸ hrq).symm hr_ap ht_ne_pair.1)
+                      · by_cases hq_x : q = x
+                        · refine hno8 (exists_cycle_eight_of_nodup (hq_x ▸ hrq) hxw hwb hvb.symm
+                            huv.symm hapu htap htr ?_)
+                          simp only [List.nodup_cons, List.mem_cons, List.not_mem_nil, or_false,
+                            not_or, List.nodup_nil, and_true, not_false_eq_true, ← ne_eq]
+                          exact ⟨⟨hr_x, hr_w, hr_b, hr_v, hr_u, hr_ap, hr_t⟩,
+                            ⟨hxw.ne, hbx.symm, hxP.2.2.1, hxP.2.1, hap_x.symm, hxt⟩,
+                            ⟨hwb.ne, hwP.2.2.1, hwP.2.1, (fun h => hwP.2.2.2.1 (h ▸ hapA)),
+                              hw_t⟩,
+                            ⟨hbv, hbu, hbap, hbt⟩,
+                            ⟨huv.ne.symm, hv_ap, hv_t⟩,
+                            ⟨hap_ne_u.symm, ht_ne_pair.1.symm⟩, hap_t⟩
+                        · refine hno8 (exists_cycle_eight_of_nodup hrq.symm htr.symm htap.symm
+                            hapu.symm ha0 hxP.1 hxp hqp.symm ?_)
+                          simp only [List.nodup_cons, List.mem_cons, List.not_mem_nil, or_false,
+                            not_or, List.nodup_nil, and_true, not_false_eq_true, ← ne_eq]
+                          exact ⟨⟨hrq_ne.symm, hq_t, hq_ap, hq_u, hq_a0, hq_x, hq_p⟩,
+                            ⟨hr_t, hr_ap, hr_u, hr_a0, hr_x, hr_p⟩,
+                            ⟨hap_t.symm, ht_ne_pair.1, ha0_t.symm, hxt.symm, htp⟩,
+                            ⟨hap_ne_u, ha0_ap.symm, hap_x, hp_ap.symm⟩,
+                            ⟨ha0.ne, hxP.2.1.symm, hp_u.symm⟩,
+                            ⟨ha0_x, hp_a0.symm⟩, hxp.ne⟩
+        · have hp_a0 : p ≠ a0 := by
+            intro hp
+            have haq : G.Adj a0 q := hp ▸ hpq
+            have hqu : q ≠ u := fun h =>
+              AB_disj (mem_A.mpr ⟨h ▸ hqb, hs_v⟩) hbstar_B
+            have hqap : q ≠ ap := fun h => no_edge_AB hapA hbstar_B (h ▸ hqb)
+            exact not_adj_a0 hqu hqap hq_x haq
+          have hp_ap : p ≠ ap := fun h =>
+            hapa (chA_unique ha0A hapA hx (h ▸ hxp).symm).symm
+          have hp_u : p ≠ u := fun h => hxP.2.2.2.2.2.1 (h ▸ hxp).symm
+          have hp_v : p ≠ v := fun h => hxP.2.2.2.2.2.2 (h ▸ hxp).symm
+          have hq_a0 : q ≠ a0 := fun h => no_edge_AB ha0A hbstar_B (h ▸ hqb)
+          have hq_ap : q ≠ ap := fun h => no_edge_AB hapA hbstar_B (h ▸ hqb)
+          have hq_u : q ≠ u := fun h =>
+            AB_disj (mem_A.mpr ⟨h ▸ hqb, hs_v⟩) hbstar_B
+          have hq_v : q ≠ v := by
+            intro hqv
+            have hpv : G.Adj p v := hqv ▸ hpq
+            by_cases hpu : p = u
+            · exact hxP.2.2.2.2.2.1 (hpu ▸ hxp).symm
+            · have hpB : p ∈ B := mem_B.mpr ⟨hpv.symm, hpu⟩
+              have hxch : x ∈ ChB p := by
+                refine Finset.mem_sdiff.mpr ⟨(mem_neighborFinset G p x).mpr hxp.symm, ?_⟩
+                intro hin
+                rcases Finset.mem_insert.mp hin with rfl | hxB
+                · exact hxP.2.2.1 rfl
+                · exact hxP.2.2.2.2.1 hxB
+              exact hp_s (hbstar_all a0 ha0A p hpB x hx hxch)
+          refine hno8 (exists_cycle_eight_of_nodup hxp.symm hxa haap hapu.symm huv hvbs hqb.symm
+            hpq.symm ?_)
+          simp only [List.nodup_cons, List.mem_cons, List.not_mem_nil, or_false, not_or,
+            List.nodup_nil, and_true, not_false_eq_true, ← ne_eq]
+          exact ⟨⟨hp_x, hp_a0, hp_ap, hp_u, hp_v, hp_s, hpq_ne⟩,
+            ⟨hxa.ne, hap_x.symm, hxP.2.1, hxP.2.2.1, hs_x.symm, hq_x.symm⟩,
+            ⟨ha0_ap, ha0_ne_u, (mem_A.mp ha0A).2, hs_a0.symm, hq_a0.symm⟩,
+            ⟨hap_ne_u, hapv, hs_ap.symm, hq_ap.symm⟩,
+            ⟨huv.ne, hs_u.symm, hq_u.symm⟩,
+            ⟨hvbs.ne, hq_v.symm⟩, hq_s.symm⟩
+      · have hp_a0 : p ≠ a0 := by
+          intro hp
+          have haq : G.Adj a0 q := hp ▸ hpq
+          have hqu : q ≠ u := fun h => AB_disj (mem_A.mpr ⟨h ▸ hqb, hbv⟩) hbB
+          have hqap : q ≠ ap := fun h => no_edge_AB hapA hbB (h ▸ hqb)
+          exact not_adj_a0 hqu hqap hq_x haq
+        have hp_ap : p ≠ ap := fun h =>
+          hapa (chA_unique ha0A hapA hx (h ▸ hxp).symm).symm
+        have hp_u : p ≠ u := fun h => hxP.2.2.2.2.2.1 (h ▸ hxp).symm
+        have hp_v : p ≠ v := fun h => hxP.2.2.2.2.2.2 (h ▸ hxp).symm
+        have hp_t : p ≠ t := fun h => hxt_adj (h ▸ hxp)
+        have hq_a0 : q ≠ a0 := fun h => no_edge_AB ha0A hbB (h ▸ hqb)
+        have hq_ap : q ≠ ap := fun h => no_edge_AB hapA hbB (h ▸ hqb)
+        have hq_u : q ≠ u := fun h => AB_disj (mem_A.mpr ⟨h ▸ hqb, hbv⟩) hbB
+        have hq_t : q ≠ t := fun h => ht_not_b (h ▸ hqb)
+        have hq_v : q ≠ v := by
+          intro hqv
+          have hpv : G.Adj p v := hqv ▸ hpq
+          by_cases hpu : p = u
+          · exact hxP.2.2.2.2.2.1 (hpu ▸ hxp).symm
+          · have hpB : p ∈ B := mem_B.mpr ⟨hpv.symm, hpu⟩
+            have hxch : x ∈ ChB p := by
+              refine Finset.mem_sdiff.mpr ⟨(mem_neighborFinset G p x).mpr hxp.symm, ?_⟩
+              intro hin
+              rcases Finset.mem_insert.mp hin with rfl | hxB
+              · exact hxP.2.2.1 rfl
+              · exact hxP.2.2.2.2.1 hxB
+            exact hxb ((hbstar_all a0 ha0A p hpB x hx hxch) ▸ hxp)
+        refine hno8 (exists_cycle_eight_of_nodup hxp.symm hxa haap hapu.symm huv hvb hqb.symm
+          hpq.symm ?_)
+        simp only [List.nodup_cons, List.mem_cons, List.not_mem_nil, or_false, not_or,
+          List.nodup_nil, and_true, not_false_eq_true, ← ne_eq]
+        exact ⟨⟨hp_x, hp_a0, hp_ap, hp_u, hp_v, hp_b, hpq_ne⟩,
+          ⟨hxa.ne, hap_x.symm, hxP.2.1, hxP.2.2.1, hbx.symm, hq_x.symm⟩,
+          ⟨ha0_ap, ha0_ne_u, (mem_A.mp ha0A).2, hba0.symm, hq_a0.symm⟩,
+          ⟨hap_ne_u, hapv, hbap.symm, hq_ap.symm⟩,
+          ⟨huv.ne, hbu.symm, hq_u.symm⟩,
+          ⟨hbv.symm, hq_v.symm⟩, hq_b.symm⟩
   have hChA_card : ∀ {a}, a ∈ A → 2 ≤ (ChA a).card := by
     intro a ha
     have hau : G.Adj u a := (mem_A.mp ha).1
@@ -1621,12 +2209,8 @@ private lemma case2_edge_of_degrees
     {u v : V} (huv : G.Adj u v)
     (hdu : 3 ≤ G.degree u) (hdv : 3 ≤ G.degree v)
     (hdegA : ∀ x : V, G.Adj u x → x ≠ v → 3 ≤ G.degree x)
-    (hdegApar : ∀ x : V, G.Adj u x → x ≠ v →
-      (∃ y : V, G.Adj u y ∧ y ≠ v ∧ y ≠ x ∧ G.Adj x y) → 4 ≤ G.degree x)
     (hdegB : ∀ x : V, G.Adj v x → x ≠ u → 3 ≤ G.degree x)
     (hdegASwap : ∀ x : V, G.Adj v x → x ≠ u → 3 ≤ G.degree x)
-    (hdegAparSwap : ∀ x : V, G.Adj v x → x ≠ u →
-      (∃ y : V, G.Adj v y ∧ y ≠ u ∧ y ≠ x ∧ G.Adj x y) → 4 ≤ G.degree x)
     (hdegBSwap : ∀ x : V, G.Adj u x → x ≠ v → 3 ≤ G.degree x)
     (hnotri : ∀ t : V, ¬ (G.Adj u t ∧ G.Adj v t)) :
     False := by
@@ -1705,24 +2289,20 @@ private lemma case2_edge_of_degrees
         hdegASwap hdegBSwap
         (fun t ⟨hvt, hut⟩ => hnotri t ⟨hut, hvt⟩) a0 ha0A
         (fun b hb a ha z hzB hzA => ha0 a b ⟨ha, hb, z, hzA, hzB⟩)
-        (Or.inl hdegAparSwap)
     · -- No bridges at all; pick any astar ∈ A and swap u and v
       obtain ⟨astar, hastar⟩ := Finset.card_pos.mp hA_pos
       exact case2_oriented hdiam hno4 hno8 huv.symm hduSwap hdvSwap
         hdegASwap hdegBSwap
         (fun t ⟨hvt, hut⟩ => hnotri t ⟨hut, hvt⟩) astar hastar
         (fun b hb a ha z hzB hzA => (ha0A (ha0 a b ⟨ha, hb, z, hzA, hzB⟩ ▸ ha)).elim)
-        (Or.inl hdegAparSwap)
   · -- All bridges share second coordinate b0
     by_cases hb0B : b0 ∈ B
     · exact case2_oriented hdiam hno4 hno8 huv hdu hdv hdegA hdegB hnotri b0 hb0B
         (fun a ha b hb z hzA hzB => hb0 a b ⟨ha, hb, z, hzA, hzB⟩)
-        (Or.inl hdegApar)
     · -- No bridges at all; pick any bstar ∈ B
       obtain ⟨bstar, hbstar⟩ := Finset.card_pos.mp hB_pos
       exact case2_oriented hdiam hno4 hno8 huv hdu hdv hdegA hdegB hnotri bstar hbstar
         (fun a ha b hb z hzA hzB => (hb0B (hb0 a b ⟨ha, hb, z, hzA, hzB⟩ ▸ hb)).elim)
-        (Or.inl hdegApar)
 
 /-- The degree-4 form of a triangle-free edge, recovered from the degree facts. -/
 private lemma case2_edge_not_in_triangle
@@ -1738,14 +2318,12 @@ private lemma case2_edge_not_in_triangle
     (fun x hx hne => by
       have h4 : 4 ≤ G.degree x := hside x (Or.inl ⟨hx, hne⟩)
       omega)
-    (fun x hx hne _ => hside x (Or.inl ⟨hx, hne⟩))
     (fun x hx hne => by
       have h4 : 4 ≤ G.degree x := hside x (Or.inr ⟨hx, hne⟩)
       omega)
     (fun x hx hne => by
       have h4 : 4 ≤ G.degree x := hside x (Or.inr ⟨hx, hne⟩)
       omega)
-    (fun x hx hne _ => hside x (Or.inr ⟨hx, hne⟩))
     (fun x hx hne => by
       have h4 : 4 ≤ G.degree x := hside x (Or.inl ⟨hx, hne⟩)
       omega)
@@ -1834,20 +2412,15 @@ theorem exists_cycle_four_or_eight_of_loose_edge
     exact hno ⟨w, c, hc, Or.inr hlen⟩
   exact case2_edge_not_in_triangle hdiam hno4 hno8 huv hdu hdv hside hnotri
 
-/-- Both neighbourhoods of a triangle-free edge may meet in adjacent vertices of
-degree at least 4. A degree-3 neighbour on either side has no neighbour in its
-own side. Every distance is at most 3. -/
+/-- A triangle-free edge whose endpoints and their neighbours have degree at least 3
+forces a 4-cycle or an 8-cycle when every distance is at most 3. -/
 theorem exists_cycle_four_or_eight_of_two_partner_sides
     (G : SimpleGraph V) [DecidableRel G.Adj]
     (hdiam : ∀ x y : V, G.edist x y ≤ 3)
     {u v : V} (huv : G.Adj u v)
     (hdu : 3 ≤ G.degree u) (hdv : 3 ≤ G.degree v)
     (hdegA : ∀ x : V, G.Adj u x → x ≠ v → 3 ≤ G.degree x)
-    (hparA : ∀ x y : V, G.Adj u x → x ≠ v → G.Adj u y → y ≠ v → x ≠ y →
-      ¬ G.Adj x y ∨ 4 ≤ G.degree x)
     (hdegB : ∀ x : V, G.Adj v x → x ≠ u → 3 ≤ G.degree x)
-    (hparB : ∀ x y : V, G.Adj v x → x ≠ u → G.Adj v y → y ≠ u → x ≠ y →
-      ¬ G.Adj x y ∨ 4 ≤ G.degree x)
     (hnotri : ∀ t : V, ¬ (G.Adj u t ∧ G.Adj v t)) :
     ∃ (w : V) (c : G.Walk w w), c.IsCycle ∧ (c.length = 4 ∨ c.length = 8) := by
   classical
@@ -1858,19 +2431,10 @@ theorem exists_cycle_four_or_eight_of_two_partner_sides
   have hno8 : ¬ ∃ (w : V) (c : G.Walk w w), c.IsCycle ∧ c.length = 8 := by
     rintro ⟨w, c, hc, hlen⟩
     exact hno ⟨w, c, hc, Or.inr hlen⟩
-  exact case2_edge_of_degrees hdiam hno4 hno8 huv hdu hdv hdegA
-    (fun x hx hne ⟨y, hyu, hyv, hyx, hxy⟩ =>
-      (hparA x y hx hne hyu hyv hyx.symm).resolve_left (fun h => h hxy))
-    hdegB
-    hdegB
-    (fun x hx hne ⟨y, hvy, hyu, hyx, hxy⟩ =>
-      (hparB x y hx hne hvy hyu hyx.symm).resolve_left (fun h => h hxy))
-    hdegA
-    hnotri
+  exact case2_edge_of_degrees hdiam hno4 hno8 huv hdu hdv hdegA hdegB hdegB hdegA hnotri
 
-/-- Neighbours of `v` may have degree 3. On the `u` side, adjacent neighbours have
-degree at least 4, unless one neighbour of `v` meets every other neighbour of `v`.
-Every bridge meets one fixed neighbour of `v`. -/
+/-- Neighbours of either end may have degree 3. Every bridge meets one fixed
+neighbour of `v`. Every distance is at most 3. -/
 theorem exists_cycle_four_or_eight_of_independent_side
     (G : SimpleGraph V) [DecidableEq V] [DecidableRel G.Adj]
     (hdiam : ∀ x y : V, G.edist x y ≤ 3)
@@ -1882,10 +2446,7 @@ theorem exists_cycle_four_or_eight_of_independent_side
     (bstar : V) (hbstar : bstar ∈ G.neighborFinset v \ {u})
     (hpin : ∀ a ∈ G.neighborFinset u \ {v}, ∀ b ∈ G.neighborFinset v \ {u},
       ∀ z ∈ G.neighborFinset a \ insert u (G.neighborFinset u \ {v}),
-        z ∈ G.neighborFinset b \ insert v (G.neighborFinset v \ {u}) → b = bstar)
-    (hside : (∀ x y : V, G.Adj u x → x ≠ v → G.Adj u y → y ≠ v → x ≠ y →
-        ¬ G.Adj x y ∨ 4 ≤ G.degree x) ∨
-      (∀ b : V, G.Adj v b → b ≠ u → b = bstar ∨ G.Adj bstar b)) :
+        z ∈ G.neighborFinset b \ insert v (G.neighborFinset v \ {u}) → b = bstar) :
     ∃ (w : V) (c : G.Walk w w), c.IsCycle ∧ (c.length = 4 ∨ c.length = 8) := by
   classical
   by_contra hno
@@ -1895,12 +2456,7 @@ theorem exists_cycle_four_or_eight_of_independent_side
   have hno8 : ¬ ∃ (w : V) (c : G.Walk w w), c.IsCycle ∧ c.length = 8 := by
     rintro ⟨w, c, hc, hlen⟩
     exact hno ⟨w, c, hc, Or.inr hlen⟩
-  rcases hside with hpar | hstar
-  · exact case2_oriented hdiam hno4 hno8 huv hdu hdv hdegA hdegB hnotri bstar hbstar hpin
-      (Or.inl (fun x hx hne ⟨y, hyu, hyv, hyx, hxy⟩ =>
-        (hpar x y hx hne hyu hyv hyx.symm).resolve_left (fun h => h hxy)))
-  · exact case2_oriented hdiam hno4 hno8 huv hdu hdv hdegA hdegB hnotri bstar hbstar hpin
-      (Or.inr hstar)
+  exact case2_oriented hdiam hno4 hno8 huv hdu hdv hdegA hdegB hnotri bstar hbstar hpin
 
 /-- One end of a triangle-free edge may have degree 3 when every proper neighbour of
 either end has degree at least 4, the other end has degree at least 4, and every
@@ -1934,7 +2490,6 @@ theorem exists_cycle_four_or_eight_of_pinned_bridge
       have h4 : 4 ≤ G.degree x := hside x (Or.inr ⟨hx, hne⟩)
       omega)
     hnotri bstar hbstar hpin
-    (Or.inl (fun x hx hne _ => hside x (Or.inl ⟨hx, hne⟩)))
 
 /-- **Main Theorem (extended diameter form):** Every finite simple graph with `G.minDegree ≥ 4`
 and `G.ediam ≤ 3` contains a simple cycle of length 4 or 8. -/
@@ -2069,27 +2624,8 @@ def H1 : Prop :=
     3 ≤ G.minDegree →
     ((4 ≤ G.minDegree ∧ ∀ u v : V, G.edist u v ≤ 3) ∨
       (¬ 4 ≤ G.minDegree ∧ ∀ u v : V, G.Adj u v → ∃ t : V, G.Adj u t ∧ G.Adj v t) ∨
-      ((∀ u v : V, G.edist u v ≤ 3) ∧
-        ∃ u v : V, G.Adj u v ∧ (∀ t : V, ¬ (G.Adj u t ∧ G.Adj v t)) ∧
-          ∀ x : V, G.Adj u x ∨ G.Adj v x → 4 ≤ G.degree x) ∨
       ((∀ p q : V, G.edist p q ≤ 3) ∧
-        ∃ u v : V, G.Adj u v ∧ (∀ t : V, ¬ (G.Adj u t ∧ G.Adj v t)) ∧
-          ∀ x : V, (G.Adj u x ∧ x ≠ v) ∨ (G.Adj v x ∧ x ≠ u) → 4 ≤ G.degree x) ∨
-      ((∀ p q : V, G.edist p q ≤ 3) ∧
-        ∃ u v bstar : V, G.Adj u v ∧ G.Adj v bstar ∧ bstar ≠ u ∧
-          (∀ t : V, ¬ (G.Adj u t ∧ G.Adj v t)) ∧
-          ((∀ x y : V, G.Adj u x → x ≠ v → G.Adj u y → y ≠ v → x ≠ y →
-            ¬ G.Adj x y ∨ 4 ≤ G.degree x) ∨
-            (∀ b : V, G.Adj v b → b ≠ u → b = bstar ∨ G.Adj bstar b)) ∧
-          ∀ a b z : V, G.Adj u a → a ≠ v → G.Adj v b → b ≠ u →
-            G.Adj a z → z ≠ u → ¬ (G.Adj u z ∧ z ≠ v) →
-            G.Adj b z → z ≠ v → ¬ (G.Adj v z ∧ z ≠ u) → b = bstar) ∨
-      ((∀ p q : V, G.edist p q ≤ 3) ∧
-        ∃ u v : V, G.Adj u v ∧ (∀ t : V, ¬ (G.Adj u t ∧ G.Adj v t)) ∧
-          (∀ x y : V, G.Adj u x → x ≠ v → G.Adj u y → y ≠ v → x ≠ y →
-            ¬ G.Adj x y ∨ 4 ≤ G.degree x) ∧
-          (∀ x y : V, G.Adj v x → x ≠ u → G.Adj v y → y ≠ u → x ≠ y →
-            ¬ G.Adj x y ∨ 4 ≤ G.degree x))) →
+        ∃ u v : V, G.Adj u v ∧ (∀ t : V, ¬ (G.Adj u t ∧ G.Adj v t)))) →
     ∃ (k : ℕ) (v : V) (c : G.Walk v v), 2 ≤ k ∧ c.IsCycle ∧ c.length = 2 ^ k
 
 def H2 : Prop :=
@@ -2100,27 +2636,8 @@ def H2 : Prop :=
     ¬ (∀ u v : V, ∃ p : G.Walk u v, p.length ≤ 2) →
     ¬ ((4 ≤ G.minDegree ∧ ∀ u v : V, G.edist u v ≤ 3) ∨
         (¬ 4 ≤ G.minDegree ∧ ∀ u v : V, G.Adj u v → ∃ t : V, G.Adj u t ∧ G.Adj v t) ∨
-        ((∀ u v : V, G.edist u v ≤ 3) ∧
-          ∃ u v : V, G.Adj u v ∧ (∀ t : V, ¬ (G.Adj u t ∧ G.Adj v t)) ∧
-            ∀ x : V, G.Adj u x ∨ G.Adj v x → 4 ≤ G.degree x) ∨
         ((∀ p q : V, G.edist p q ≤ 3) ∧
-          ∃ u v : V, G.Adj u v ∧ (∀ t : V, ¬ (G.Adj u t ∧ G.Adj v t)) ∧
-            ∀ x : V, (G.Adj u x ∧ x ≠ v) ∨ (G.Adj v x ∧ x ≠ u) → 4 ≤ G.degree x) ∨
-        ((∀ p q : V, G.edist p q ≤ 3) ∧
-          ∃ u v bstar : V, G.Adj u v ∧ G.Adj v bstar ∧ bstar ≠ u ∧
-            (∀ t : V, ¬ (G.Adj u t ∧ G.Adj v t)) ∧
-            ((∀ x y : V, G.Adj u x → x ≠ v → G.Adj u y → y ≠ v → x ≠ y →
-              ¬ G.Adj x y ∨ 4 ≤ G.degree x) ∨
-              (∀ b : V, G.Adj v b → b ≠ u → b = bstar ∨ G.Adj bstar b)) ∧
-            ∀ a b z : V, G.Adj u a → a ≠ v → G.Adj v b → b ≠ u →
-              G.Adj a z → z ≠ u → ¬ (G.Adj u z ∧ z ≠ v) →
-              G.Adj b z → z ≠ v → ¬ (G.Adj v z ∧ z ≠ u) → b = bstar) ∨
-        ((∀ p q : V, G.edist p q ≤ 3) ∧
-          ∃ u v : V, G.Adj u v ∧ (∀ t : V, ¬ (G.Adj u t ∧ G.Adj v t)) ∧
-            (∀ x y : V, G.Adj u x → x ≠ v → G.Adj u y → y ≠ v → x ≠ y →
-              ¬ G.Adj x y ∨ 4 ≤ G.degree x) ∧
-            (∀ x y : V, G.Adj v x → x ≠ u → G.Adj v y → y ≠ u → x ≠ y →
-              ¬ G.Adj x y ∨ 4 ≤ G.degree x))) →
+          ∃ u v : V, G.Adj u v ∧ (∀ t : V, ¬ (G.Adj u t ∧ G.Adj v t)))) →
     ∃ (k : ℕ) (v : V) (c : G.Walk v v), 2 ≤ k ∧ c.IsCycle ∧ c.length = 2 ^ k
 
 theorem degree_four_diameter_three
@@ -2135,10 +2652,7 @@ theorem degree_four_diameter_three
 theorem degree_or_triangles : H1 := by
   intro V G _ _ hmin hsplit
   classical
-  rcases hsplit with ⟨h4, hdist⟩ | ⟨hnot4, htri⟩ | ⟨hdist, u, v, huv, hnotri, hdegN⟩ |
-    ⟨hdist, u, v, huv, hnotri, hside⟩ |
-    ⟨hdist, u, v, bstar, huv, hvb, hbu, hnotri, hside, hpin⟩ |
-    ⟨hdist, u, v, huv, hnotri, hparA, hparB⟩
+  rcases hsplit with ⟨h4, hdist⟩ | ⟨hnot4, htri⟩ | ⟨hdist, u, v, huv, hnotri⟩
   · exact degree_four_diameter_three G h4 hdist
   · have hne : Nonempty V := by
       by_contra hempty
@@ -2152,54 +2666,6 @@ theorem degree_or_triangles : H1 := by
       omega
     obtain ⟨v, c, hc, hlen⟩ := c4_of_degree_three_triangulated h3 htri
     exact ⟨2, v, c, by decide, hc, by rw [hlen]; decide⟩
-  · obtain ⟨w, c, hc, hlen | hlen⟩ :=
-      exists_cycle_four_or_eight_of_shielded_edge G hdist huv hnotri hdegN
-    · exact ⟨2, w, c, by decide, hc, by rw [hlen]; decide⟩
-    · exact ⟨3, w, c, by decide, hc, by rw [hlen]; decide⟩
-  · have hdu : 3 ≤ G.degree u := le_trans hmin (G.minDegree_le_degree u)
-    have hdv : 3 ≤ G.degree v := le_trans hmin (G.minDegree_le_degree v)
-    obtain ⟨w, c, hc, hlen | hlen⟩ :=
-      exists_cycle_four_or_eight_of_loose_edge G hdist huv hdu hdv hside hnotri
-    · exact ⟨2, w, c, by decide, hc, by rw [hlen]; decide⟩
-    · exact ⟨3, w, c, by decide, hc, by rw [hlen]; decide⟩
-  · have hdu : 3 ≤ G.degree u := le_trans hmin (G.minDegree_le_degree u)
-    have hdv : 3 ≤ G.degree v := le_trans hmin (G.minDegree_le_degree v)
-    have hdegA : ∀ x : V, G.Adj u x → x ≠ v → 3 ≤ G.degree x :=
-      fun x _ _ => le_trans hmin (G.minDegree_le_degree x)
-    have hdegB : ∀ x : V, G.Adj v x → x ≠ u → 3 ≤ G.degree x :=
-      fun x _ _ => le_trans hmin (G.minDegree_le_degree x)
-    have hbstar_mem : bstar ∈ G.neighborFinset v \ {u} :=
-      Finset.mem_sdiff.mpr ⟨(mem_neighborFinset G v bstar).mpr hvb, by simpa using hbu⟩
-    have hpinF : ∀ a ∈ G.neighborFinset u \ {v}, ∀ b ∈ G.neighborFinset v \ {u},
-        ∀ z ∈ G.neighborFinset a \ insert u (G.neighborFinset u \ {v}),
-          z ∈ G.neighborFinset b \ insert v (G.neighborFinset v \ {u}) → b = bstar := by
-      intro a ha b hb z hzA hzB
-      have hau : G.Adj u a := (mem_neighborFinset G u a).mp (Finset.mem_sdiff.mp ha).1
-      have hav : a ≠ v := by simpa using (Finset.mem_sdiff.mp ha).2
-      have hvb' : G.Adj v b := (mem_neighborFinset G v b).mp (Finset.mem_sdiff.mp hb).1
-      have hbu' : b ≠ u := by simpa using (Finset.mem_sdiff.mp hb).2
-      have haz : G.Adj a z := (mem_neighborFinset G a z).mp (Finset.mem_sdiff.mp hzA).1
-      have hzAout := (Finset.mem_sdiff.mp hzA).2
-      have hzu : z ≠ u := fun h => hzAout (Finset.mem_insert.mpr (Or.inl h))
-      have hznotA : ¬ (G.Adj u z ∧ z ≠ v) := by
-        intro h
-        have hzA' : z ∈ G.neighborFinset u \ {v} :=
-          Finset.mem_sdiff.mpr ⟨(mem_neighborFinset G u z).mpr h.1, by simpa using h.2⟩
-        exact hzAout (Finset.mem_insert_of_mem hzA')
-      have hbz : G.Adj b z := (mem_neighborFinset G b z).mp (Finset.mem_sdiff.mp hzB).1
-      have hzBout := (Finset.mem_sdiff.mp hzB).2
-      have hzv : z ≠ v := fun h => hzBout (Finset.mem_insert.mpr (Or.inl h))
-      have hznotB : ¬ (G.Adj v z ∧ z ≠ u) := by
-        intro h
-        have hzB' : z ∈ G.neighborFinset v \ {u} :=
-          Finset.mem_sdiff.mpr ⟨(mem_neighborFinset G v z).mpr h.1, by simpa using h.2⟩
-        exact hzBout (Finset.mem_insert_of_mem hzB')
-      exact hpin a b z hau hav hvb' hbu' haz hzu hznotA hbz hzv hznotB
-    obtain ⟨w, c, hc, hlen | hlen⟩ :=
-      exists_cycle_four_or_eight_of_independent_side G hdist huv hdu hdv hdegA hdegB
-        hnotri bstar hbstar_mem hpinF hside
-    · exact ⟨2, w, c, by decide, hc, by rw [hlen]; decide⟩
-    · exact ⟨3, w, c, by decide, hc, by rw [hlen]; decide⟩
   · have hdu : 3 ≤ G.degree u := le_trans hmin (G.minDegree_le_degree u)
     have hdv : 3 ≤ G.degree v := le_trans hmin (G.minDegree_le_degree v)
     have hdegA : ∀ x : V, G.Adj u x → x ≠ v → 3 ≤ G.degree x :=
@@ -2208,7 +2674,7 @@ theorem degree_or_triangles : H1 := by
       fun x _ _ => le_trans hmin (G.minDegree_le_degree x)
     obtain ⟨w, c, hc, hlen | hlen⟩ :=
       exists_cycle_four_or_eight_of_two_partner_sides G hdist huv hdu hdv
-        hdegA hparA hdegB hparB hnotri
+        hdegA hdegB hnotri
     · exact ⟨2, w, c, by decide, hc, by rw [hlen]; decide⟩
     · exact ⟨3, w, c, by decide, hc, by rw [hlen]; decide⟩
 
@@ -2218,27 +2684,8 @@ theorem main : H1 → H2 → OMA.R_Erdos64_erdos_64_R3_H1_R3.H2 := by
   by_cases hstrong :
       (4 ≤ G.minDegree ∧ ∀ u v : V, G.edist u v ≤ 3) ∨
         (¬ 4 ≤ G.minDegree ∧ ∀ u v : V, G.Adj u v → ∃ t : V, G.Adj u t ∧ G.Adj v t) ∨
-        ((∀ u v : V, G.edist u v ≤ 3) ∧
-          ∃ u v : V, G.Adj u v ∧ (∀ t : V, ¬ (G.Adj u t ∧ G.Adj v t)) ∧
-            ∀ x : V, G.Adj u x ∨ G.Adj v x → 4 ≤ G.degree x) ∨
         ((∀ p q : V, G.edist p q ≤ 3) ∧
-          ∃ u v : V, G.Adj u v ∧ (∀ t : V, ¬ (G.Adj u t ∧ G.Adj v t)) ∧
-            ∀ x : V, (G.Adj u x ∧ x ≠ v) ∨ (G.Adj v x ∧ x ≠ u) → 4 ≤ G.degree x) ∨
-        ((∀ p q : V, G.edist p q ≤ 3) ∧
-          ∃ u v bstar : V, G.Adj u v ∧ G.Adj v bstar ∧ bstar ≠ u ∧
-            (∀ t : V, ¬ (G.Adj u t ∧ G.Adj v t)) ∧
-            ((∀ x y : V, G.Adj u x → x ≠ v → G.Adj u y → y ≠ v → x ≠ y →
-              ¬ G.Adj x y ∨ 4 ≤ G.degree x) ∨
-              (∀ b : V, G.Adj v b → b ≠ u → b = bstar ∨ G.Adj bstar b)) ∧
-            ∀ a b z : V, G.Adj u a → a ≠ v → G.Adj v b → b ≠ u →
-              G.Adj a z → z ≠ u → ¬ (G.Adj u z ∧ z ≠ v) →
-              G.Adj b z → z ≠ v → ¬ (G.Adj v z ∧ z ≠ u) → b = bstar) ∨
-        ((∀ p q : V, G.edist p q ≤ 3) ∧
-          ∃ u v : V, G.Adj u v ∧ (∀ t : V, ¬ (G.Adj u t ∧ G.Adj v t)) ∧
-            (∀ x y : V, G.Adj u x → x ≠ v → G.Adj u y → y ≠ v → x ≠ y →
-              ¬ G.Adj x y ∨ 4 ≤ G.degree x) ∧
-            (∀ x y : V, G.Adj v x → x ≠ u → G.Adj v y → y ≠ u → x ≠ y →
-              ¬ G.Adj x y ∨ 4 ≤ G.degree x))
+          ∃ u v : V, G.Adj u v ∧ (∀ t : V, ¬ (G.Adj u t ∧ G.Adj v t)))
   · exact high V G hdeg hstrong
   · exact rest V G hdeg hcut hfar hstrong
 
