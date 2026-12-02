@@ -19,7 +19,9 @@ shortest cycle of length at least 4 has length `s` with `2 ^ k` in the
 interval from `s` to `s + (s + 1) / 2` has a power-of-two cycle. A cycle
 that carries at least `2 ^ k` minus its length private apexes on distinct
 edges likewise expands to a cycle of length `2 ^ k`. A vertex of degree at
-least 3 whose neighbors are pairwise adjacent lies on a 4-cycle. The same
+least 3 whose neighbors are pairwise adjacent lies on a 4-cycle. A vertex
+of degree at least 4 whose neighborhood contains more ordered adjacent
+pairs than that degree lies on a 4-cycle. The same
 4-cycle or 8-cycle conclusion holds for any triangle-free edge when every
 distance is at most 3, with no further
 restriction on the degrees of its neighbours beyond the minimum degree.
@@ -5288,6 +5290,48 @@ theorem c4_of_clique_neighborhood
     (hclique n2 n3 hv2 hv3 ((Finset.mem_erase.mp hn3).1).symm) hv3.symm hv1
     ((Finset.mem_erase.mp hn3e).1).symm hv2.ne.symm
 
+/-- A vertex of degree at least 4 whose neighbors contain more ordered
+adjacent pairs than the degree has two incident edges in the neighborhood
+that share a vertex, and those edges close a 4-cycle through the vertex. -/
+theorem c4_of_neighborhood_wedge
+    {V : Type} {G : SimpleGraph V} [Fintype V] [DecidableRel G.Adj] {v : V}
+    (_hdeg : 4 ≤ G.degree v)
+    (hwedge : G.degree v <
+      ((G.neighborFinset v ×ˢ G.neighborFinset v).filter
+        (fun p => G.Adj p.1 p.2)).card) :
+    ∃ (w : V) (c : G.Walk w w), c.IsCycle ∧ c.length = 4 := by
+  classical
+  let N := G.neighborFinset v
+  let E := (N ×ˢ N).filter (fun p => G.Adj p.1 p.2)
+  have hN : N.card = G.degree v := by
+    simp [N, card_neighborFinset_eq_degree]
+  have hE : E.card =
+      ((G.neighborFinset v ×ˢ G.neighborFinset v).filter
+        (fun p => G.Adj p.1 p.2)).card := rfl
+  have hlt : N.card < E.card := by
+    rw [hN, hE]
+    exact hwedge
+  have hmap : Set.MapsTo Prod.fst (E : Set (V × V)) (N : Set V) := by
+    intro p hp
+    exact (Finset.mem_product.mp (Finset.mem_filter.mp hp).1).1
+  obtain ⟨p, hp, q, hq, hpq, hfst⟩ :=
+    Finset.exists_ne_map_eq_of_card_lt_of_maps_to hlt hmap
+  have hpE := Finset.mem_filter.mp hp
+  have hqE := Finset.mem_filter.mp hq
+  have hbc : p.2 ≠ q.2 := by
+    intro h
+    exact hpq (Prod.ext hfst h)
+  have haN : p.1 ∈ N := (Finset.mem_product.mp hpE.1).1
+  have hbN : p.2 ∈ N := (Finset.mem_product.mp hpE.1).2
+  have hcN : q.2 ∈ N := (Finset.mem_product.mp hqE.1).2
+  have hadj2 : G.Adj p.1 q.2 := by
+    rw [hfst]
+    exact hqE.2
+  have hva : G.Adj v p.1 := (mem_neighborFinset G v p.1).mp haN
+  have hvb : G.Adj v p.2 := (mem_neighborFinset G v p.2).mp hbN
+  have hvc : G.Adj v q.2 := (mem_neighborFinset G v q.2).mp hcN
+  exact exists_cycle_four_of_nodup hpE.2.symm hadj2 hvc.symm hvb hbc hva.ne.symm
+
 def H1 : Prop :=
   ∀ (V : Type) (G : SimpleGraph V) [Fintype V] [DecidableRel G.Adj],
     3 ≤ G.minDegree →
@@ -5297,6 +5341,10 @@ def H1 : Prop :=
         (∃ s : V, s ≠ a ∧ G.Adj x s ∧ G.Adj b s)) ∨
       (∃ v : V, 3 ≤ G.degree v ∧
         ∀ a b : V, G.Adj v a → G.Adj v b → a ≠ b → G.Adj a b) ∨
+      (∃ v : V, 4 ≤ G.degree v ∧
+        G.degree v <
+          ((G.neighborFinset v ×ˢ G.neighborFinset v).filter
+            (fun p => G.Adj p.1 p.2)).card) ∨
       (4 ≤ G.minDegree ∧
         ∀ v a b c : V, G.Adj v a → G.Adj v b → G.Adj v c →
           a ≠ b → a ≠ c → b ≠ c →
@@ -5330,14 +5378,11 @@ def H2 : Prop :=
     ¬ (∀ u v : V, ∃ p : G.Walk u v, p.length ≤ 2) →
     ¬ ((∀ u v : V, G.edist u v ≤ 3) ∨
         (∃ x a b : V, G.degree x = 3 ∧ G.Adj x a ∧ G.Adj x b ∧ a ≠ b ∧
-          (∃ t : V, t ≠ b ∧ G.Adj x t ∧ G.Adj a t) ∧
-          (∃ s : V, s ≠ a ∧ G.Adj x s ∧ G.Adj b s)) ∨
-        (∃ v : V, 3 ≤ G.degree v ∧
-          ∀ a b : V, G.Adj v a → G.Adj v b → a ≠ b → G.Adj a b) ∨
-        (4 ≤ G.minDegree ∧
-          ∀ v a b c : V, G.Adj v a → G.Adj v b → G.Adj v c →
-            a ≠ b → a ≠ c → b ≠ c →
-            G.Adj a b ∨ G.Adj a c ∨ G.Adj b c) ∨
+          (∃ t : V, t ≠ b ∧ G.Adj x t ∧ G.Adj a t) ∧ (∃ s : V, s ≠ a ∧ G.Adj x s ∧ G.Adj b s)) ∨
+        (∃ v : V, 3 ≤ G.degree v ∧ ∀ a b : V, G.Adj v a → G.Adj v b → a ≠ b → G.Adj a b) ∨
+        (∃ v : V, 4≤G.degree v∧G.degree v<((G.neighborFinset v ×ˢ G.neighborFinset v).filter (fun p => G.Adj p.1 p.2)).card) ∨
+        (4 ≤ G.minDegree ∧ ∀ v a b c : V, G.Adj v a → G.Adj v b → G.Adj v c →
+          a ≠ b → a ≠ c → b ≠ c → G.Adj a b ∨ G.Adj a c ∨ G.Adj b c) ∨
           (∃ (v : V) (m : ℕ), 3 ≤ m ∧ 2 * m - 1 ≤ G.degree v ∧
             ∀ f : Fin m → V, (∀ i, G.Adj v (f i)) →
               (∀ i j, f i = f j → i = j) →
@@ -5414,7 +5459,7 @@ theorem degree_or_triangles : H1 := by
   intro V G _ _ hmin hsplit
   classical
   rcases hsplit with hdist | ⟨x, a, b, hx, hxa, hxb, hab, ht, hs⟩ |
-      ⟨v, hv, hclique⟩ | ⟨h4, hclaw⟩ | ⟨v, m, hm, hdegv, hdense⟩ |
+      ⟨v, hv, hclique⟩ | ⟨v, hv4, hwedge⟩ | ⟨h4, hclaw⟩ | ⟨v, m, hm, hdegv, hdense⟩ |
       ⟨hclaw, w, c, k, hc, hs4, hk, hle, hwindow, hshortest⟩ |
       ⟨w, c, k, U, z, hc, hk, hle, hroom, hcard, hU, hzinj, hz⟩
   · exact edist_le_three G hmin hdist
@@ -5422,6 +5467,8 @@ theorem degree_or_triangles : H1 := by
       c4_of_degree_three_two_triangles hx hxa hxb hab ht hs
     exact ⟨2, w, c, by decide, hc, by rw [hlen]; decide⟩
   · obtain ⟨w, c, hc, hlen⟩ := c4_of_clique_neighborhood hv hclique
+    exact ⟨2, w, c, by decide, hc, by rw [hlen]; decide⟩
+  · obtain ⟨w, c, hc, hlen⟩ := c4_of_neighborhood_wedge hv4 hwedge
     exact ⟨2, w, c, by decide, hc, by rw [hlen]; decide⟩
   · exact cycle_of_claw_free_min_degree_four h4 hclaw
   · obtain ⟨w, c, hc, hlen⟩ := c4_of_dense_neighborhood hm hdegv hdense
@@ -5439,6 +5486,10 @@ theorem main : H1 → H2 → OMA.R_Erdos64_erdos_64_R3_H1_R3.H2 := by
           (∃ s : V, s ≠ a ∧ G.Adj x s ∧ G.Adj b s)) ∨
         (∃ v : V, 3 ≤ G.degree v ∧
           ∀ a b : V, G.Adj v a → G.Adj v b → a ≠ b → G.Adj a b) ∨
+        (∃ v : V, 4 ≤ G.degree v ∧
+          G.degree v <
+            ((G.neighborFinset v ×ˢ G.neighborFinset v).filter
+              (fun p => G.Adj p.1 p.2)).card) ∨
         (4 ≤ G.minDegree ∧
           ∀ v a b c : V, G.Adj v a → G.Adj v b → G.Adj v c →
             a ≠ b → a ≠ c → b ≠ c →
