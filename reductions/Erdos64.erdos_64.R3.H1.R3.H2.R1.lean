@@ -11,11 +11,10 @@ David I. Goldstick under the Apache-2.0 license
 incident edges all lie in triangles forces a 4-cycle directly, with no
 distance hypothesis. The same 4-cycle or 8-cycle conclusion holds for a
 triangle-free edge whose endpoints and all of their neighbours have
-degree at least 4, even if some other vertex has degree 3. The
-complementary hypothesis keeps the graphs in this branch that have a
-pair at distance greater than 3, and the graphs of minimum degree 3
-whose every triangle-free edge meets a degree-3 vertex in its closed
-neighbourhood. -/
+degree at least 4, even if some other vertex has degree 3. One end may
+itself have degree 3 when the bridges into the other neighbourhood are
+pinned to a single neighbour of a degree-at-least-4 end. The
+complementary hypothesis keeps every remaining graph in this branch. -/
 
 namespace OMA.R_Erdos64_erdos_64_R3_H1_R3_H2_R1
 
@@ -351,7 +350,8 @@ private lemma case2_oriented
     (hno4 : ¬ ∃ (v : V) (c : G.Walk v v), c.IsCycle ∧ c.length = 4)
     (hno8 : ¬ ∃ (v : V) (c : G.Walk v v), c.IsCycle ∧ c.length = 8)
     {u v : V} (huv : G.Adj u v)
-    (hdegN : ∀ x : V, G.Adj u x ∨ G.Adj v x → 4 ≤ G.degree x)
+    (hdu : 3 ≤ G.degree u) (hdv : 4 ≤ G.degree v)
+    (hdegN : ∀ x : V, (G.Adj u x ∧ x ≠ v) ∨ (G.Adj v x ∧ x ≠ u) → 4 ≤ G.degree x)
     (hnotri : ∀ t : V, ¬ (G.Adj u t ∧ G.Adj v t))
     (bstar : V) (hbstar_B : bstar ∈ G.neighborFinset v \ {u})
     (hbstar_all : ∀ a ∈ G.neighborFinset u \ {v}, ∀ b ∈ G.neighborFinset v \ {u},
@@ -363,18 +363,18 @@ private lemma case2_oriented
   set B : Finset V := G.neighborFinset v \ {u}
   have huv_ne : u ≠ v := huv.ne
   -- Basic facts about A and B
-  have hA_card : 3 ≤ A.card := by
+  have hA_card : 2 ≤ A.card := by
     have h1 : (G.neighborFinset u).card ≤ A.card + ({v} : Finset V).card :=
       le_card_sdiff_add_card (G.neighborFinset u) {v}
-    have h2 : 4 ≤ (G.neighborFinset u).card := by
-      simpa [SimpleGraph.card_neighborFinset_eq_degree] using hdegN u (Or.inr huv.symm)
+    have h2 : 3 ≤ (G.neighborFinset u).card := by
+      simpa [SimpleGraph.card_neighborFinset_eq_degree] using hdu
     simp only [Finset.card_singleton] at h1
     omega
   have hB_card : 3 ≤ B.card := by
     have h1 : (G.neighborFinset v).card ≤ B.card + ({u} : Finset V).card :=
       le_card_sdiff_add_card (G.neighborFinset v) {u}
     have h2 : 4 ≤ (G.neighborFinset v).card := by
-      simpa [SimpleGraph.card_neighborFinset_eq_degree] using hdegN v (Or.inl huv)
+      simpa [SimpleGraph.card_neighborFinset_eq_degree] using hdv
     simp only [Finset.card_singleton] at h1
     omega
   have mem_A : ∀ {a}, a ∈ A ↔ G.Adj u a ∧ a ≠ v := by
@@ -415,7 +415,8 @@ private lemma case2_oriented
         · exact Finset.mem_insert_of_mem (Finset.mem_inter.mpr ⟨hz, hzA'⟩)
       · exact Finset.mem_union_left _ (Finset.mem_sdiff.mpr ⟨hz, hzA⟩)
     have hdeg_a : 4 ≤ (G.neighborFinset a).card := by
-      simpa [SimpleGraph.card_neighborFinset_eq_degree] using hdegN a (Or.inl (mem_A.mp ha).1)
+      simpa [SimpleGraph.card_neighborFinset_eq_degree] using
+        hdegN a (Or.inl ⟨(mem_A.mp ha).1, (mem_A.mp ha).2⟩)
     have hc1 := Finset.card_le_card hsub
     have hc2 := Finset.card_union_le (ChA a) (insert u (G.neighborFinset a ∩ A))
     have hc3 := Finset.card_insert_le u (G.neighborFinset a ∩ A)
@@ -438,7 +439,8 @@ private lemma case2_oriented
         · exact Finset.mem_insert_of_mem (Finset.mem_inter.mpr ⟨hz, hzB'⟩)
       · exact Finset.mem_union_left _ (Finset.mem_sdiff.mpr ⟨hz, hzB⟩)
     have hdeg_b : 4 ≤ (G.neighborFinset b).card := by
-      simpa [SimpleGraph.card_neighborFinset_eq_degree] using hdegN b (Or.inr (mem_B.mp hb).1)
+      simpa [SimpleGraph.card_neighborFinset_eq_degree] using
+        hdegN b (Or.inr ⟨(mem_B.mp hb).1, (mem_B.mp hb).2⟩)
     have hc1 := Finset.card_le_card hsub
     have hc2 := Finset.card_union_le (ChB b) (insert v (G.neighborFinset b ∩ B))
     have hc3 := Finset.card_insert_le v (G.neighborFinset b ∩ B)
@@ -455,7 +457,8 @@ private lemma case2_oriented
         · exact hzv rfl
         · exact hnopar z hzB ((mem_neighborFinset G b z).mp hz)
     have hdeg_b : 4 ≤ (G.neighborFinset b).card := by
-      simpa [SimpleGraph.card_neighborFinset_eq_degree] using hdegN b (Or.inr (mem_B.mp hb).1)
+      simpa [SimpleGraph.card_neighborFinset_eq_degree] using
+        hdegN b (Or.inr ⟨(mem_B.mp hb).1, (mem_B.mp hb).2⟩)
     have hc1 := Finset.card_le_card hsub
     have hc2 := Finset.card_union_le (ChB b) {v}
     simp only [Finset.card_singleton] at hc2
@@ -952,26 +955,36 @@ private lemma case2_edge_not_in_triangle
       simpa [SimpleGraph.card_neighborFinset_eq_degree] using hdegN v (Or.inl huv)
     simp only [Finset.card_singleton] at h1
     omega
-  have hdegSwap : ∀ x : V, G.Adj v x ∨ G.Adj u x → 4 ≤ G.degree x :=
-    fun x hx => hdegN x hx.symm
+  have hdu : 3 ≤ G.degree u := by
+    have h4 : 4 ≤ G.degree u := hdegN u (Or.inr huv.symm)
+    omega
+  have hdv : 4 ≤ G.degree v := hdegN v (Or.inl huv)
+  have hside : ∀ x : V, (G.Adj u x ∧ x ≠ v) ∨ (G.Adj v x ∧ x ≠ u) → 4 ≤ G.degree x :=
+    fun x hx => hdegN x (hx.elim (fun h => Or.inl h.1) (fun h => Or.inr h.1))
+  have hduSwap : 3 ≤ G.degree v := by
+    have h4 : 4 ≤ G.degree v := hdv
+    omega
+  have hdvSwap : 4 ≤ G.degree u := hdegN u (Or.inr huv.symm)
+  have hsideSwap : ∀ x : V, (G.Adj v x ∧ x ≠ u) ∨ (G.Adj u x ∧ x ≠ v) → 4 ≤ G.degree x :=
+    fun x hx => hside x (hx.elim (fun h => Or.inr ⟨h.1, h.2⟩) (fun h => Or.inl ⟨h.1, h.2⟩))
   rcases star_of_pairwise_share_coord BridgeLabel hshare with ⟨a0, ha0⟩ | ⟨b0, hb0⟩
   · -- All bridges share first coordinate a0: swap u and v
     by_cases ha0A : a0 ∈ A
-    · exact case2_oriented hdiam hno4 hno8 huv.symm hdegSwap
+    · exact case2_oriented hdiam hno4 hno8 huv.symm hduSwap hdvSwap hsideSwap
         (fun t ⟨hvt, hut⟩ => hnotri t ⟨hut, hvt⟩) a0 ha0A
         (fun b hb a ha z hzB hzA => ha0 a b ⟨ha, hb, z, hzA, hzB⟩)
     · -- No bridges at all; pick any astar ∈ A and swap u and v
       obtain ⟨astar, hastar⟩ := Finset.card_pos.mp hA_pos
-      exact case2_oriented hdiam hno4 hno8 huv.symm hdegSwap
+      exact case2_oriented hdiam hno4 hno8 huv.symm hduSwap hdvSwap hsideSwap
         (fun t ⟨hvt, hut⟩ => hnotri t ⟨hut, hvt⟩) astar hastar
         (fun b hb a ha z hzB hzA => (ha0A (ha0 a b ⟨ha, hb, z, hzA, hzB⟩ ▸ ha)).elim)
   · -- All bridges share second coordinate b0
     by_cases hb0B : b0 ∈ B
-    · exact case2_oriented hdiam hno4 hno8 huv hdegN hnotri b0 hb0B
+    · exact case2_oriented hdiam hno4 hno8 huv hdu hdv hside hnotri b0 hb0B
         (fun a ha b hb z hzA hzB => hb0 a b ⟨ha, hb, z, hzA, hzB⟩)
     · -- No bridges at all; pick any bstar ∈ B
       obtain ⟨bstar, hbstar⟩ := Finset.card_pos.mp hB_pos
-      exact case2_oriented hdiam hno4 hno8 huv hdegN hnotri bstar hbstar
+      exact case2_oriented hdiam hno4 hno8 huv hdu hdv hside hnotri bstar hbstar
         (fun a ha b hb z hzA hzB => (hb0B (hb0 a b ⟨ha, hb, z, hzA, hzB⟩ ▸ hb)).elim)
 
 end Case2
@@ -1031,6 +1044,32 @@ theorem exists_cycle_four_or_eight_of_shielded_edge
     rintro ⟨w, c, hc, hlen⟩
     exact hno ⟨w, c, hc, Or.inr hlen⟩
   exact case2_edge_not_in_triangle hdiam hno4 hno8 huv hdegN hnotri
+
+/-- One end of a triangle-free edge may have degree 3 when every proper neighbour of
+either end has degree at least 4, the other end has degree at least 4, and every
+bridge between the two neighbourhoods is attached to one fixed neighbour of the
+higher-degree end. -/
+theorem exists_cycle_four_or_eight_of_pinned_bridge
+    (G : SimpleGraph V) [DecidableEq V] [DecidableRel G.Adj]
+    (hdiam : ∀ x y : V, G.edist x y ≤ 3)
+    {u v : V} (huv : G.Adj u v)
+    (hdu : 3 ≤ G.degree u) (hdv : 4 ≤ G.degree v)
+    (hside : ∀ x : V, (G.Adj u x ∧ x ≠ v) ∨ (G.Adj v x ∧ x ≠ u) → 4 ≤ G.degree x)
+    (hnotri : ∀ t : V, ¬ (G.Adj u t ∧ G.Adj v t))
+    (bstar : V) (hbstar : bstar ∈ G.neighborFinset v \ {u})
+    (hpin : ∀ a ∈ G.neighborFinset u \ {v}, ∀ b ∈ G.neighborFinset v \ {u},
+      ∀ z ∈ G.neighborFinset a \ insert u (G.neighborFinset u \ {v}),
+        z ∈ G.neighborFinset b \ insert v (G.neighborFinset v \ {u}) → b = bstar) :
+    ∃ (w : V) (c : G.Walk w w), c.IsCycle ∧ (c.length = 4 ∨ c.length = 8) := by
+  classical
+  by_contra hno
+  have hno4 : ¬ ∃ (w : V) (c : G.Walk w w), c.IsCycle ∧ c.length = 4 := by
+    rintro ⟨w, c, hc, hlen⟩
+    exact hno ⟨w, c, hc, Or.inl hlen⟩
+  have hno8 : ¬ ∃ (w : V) (c : G.Walk w w), c.IsCycle ∧ c.length = 8 := by
+    rintro ⟨w, c, hc, hlen⟩
+    exact hno ⟨w, c, hc, Or.inr hlen⟩
+  exact case2_oriented hdiam hno4 hno8 huv hdu hdv hside hnotri bstar hbstar hpin
 
 /-- **Main Theorem (extended diameter form):** Every finite simple graph with `G.minDegree ≥ 4`
 and `G.ediam ≤ 3` contains a simple cycle of length 4 or 8. -/
@@ -1161,17 +1200,26 @@ theorem c4_of_degree_three_triangulated
       exact exists_cycle_four_of_nodup h13e h2n3.symm hx2.symm hx1 h12 hx3.ne.symm
 
 def H1 : Prop :=
-  ∀ (V : Type) (G : SimpleGraph V) [Fintype V] [DecidableRel G.Adj],
+  ∀ (V : Type) (G : SimpleGraph V) [Fintype V] [DecidableEq V] [DecidableRel G.Adj],
     3 ≤ G.minDegree →
     ((4 ≤ G.minDegree ∧ ∀ u v : V, G.edist u v ≤ 3) ∨
       (¬ 4 ≤ G.minDegree ∧ ∀ u v : V, G.Adj u v → ∃ t : V, G.Adj u t ∧ G.Adj v t) ∨
       ((∀ u v : V, G.edist u v ≤ 3) ∧
         ∃ u v : V, G.Adj u v ∧ (∀ t : V, ¬ (G.Adj u t ∧ G.Adj v t)) ∧
-          ∀ x : V, G.Adj u x ∨ G.Adj v x → 4 ≤ G.degree x)) →
+          ∀ x : V, G.Adj u x ∨ G.Adj v x → 4 ≤ G.degree x) ∨
+      ((∀ p q : V, G.edist p q ≤ 3) ∧
+        ∃ u v : V, G.Adj u v ∧ 3 ≤ G.degree u ∧ 4 ≤ G.degree v ∧
+          (∀ t : V, ¬ (G.Adj u t ∧ G.Adj v t)) ∧
+          (∀ x : V, (G.Adj u x ∧ x ≠ v) ∨ (G.Adj v x ∧ x ≠ u) → 4 ≤ G.degree x) ∧
+          ∃ bstar ∈ G.neighborFinset v \ {u},
+            ∀ a ∈ G.neighborFinset u \ {v}, ∀ b ∈ G.neighborFinset v \ {u},
+              ∀ z ∈ G.neighborFinset a \ insert u (G.neighborFinset u \ {v}),
+                z ∈ G.neighborFinset b \ insert v (G.neighborFinset v \ {u}) →
+                  b = bstar)) →
     ∃ (k : ℕ) (v : V) (c : G.Walk v v), 2 ≤ k ∧ c.IsCycle ∧ c.length = 2 ^ k
 
 def H2 : Prop :=
-  ∀ (V : Type) (G : SimpleGraph V) [Fintype V] [DecidableRel G.Adj],
+  ∀ (V : Type) (G : SimpleGraph V) [Fintype V] [DecidableEq V] [DecidableRel G.Adj],
     3 ≤ G.minDegree →
     (∀ (a : V) (S : Set V), a ∈ S → (∃ x ∈ S, x ≠ a) → (∃ y : V, y ∉ S) →
       ∃ x ∈ S, x ≠ a ∧ ∃ y ∉ S, G.Adj x y) →
@@ -1180,7 +1228,16 @@ def H2 : Prop :=
         (¬ 4 ≤ G.minDegree ∧ ∀ u v : V, G.Adj u v → ∃ t : V, G.Adj u t ∧ G.Adj v t) ∨
         ((∀ u v : V, G.edist u v ≤ 3) ∧
           ∃ u v : V, G.Adj u v ∧ (∀ t : V, ¬ (G.Adj u t ∧ G.Adj v t)) ∧
-            ∀ x : V, G.Adj u x ∨ G.Adj v x → 4 ≤ G.degree x)) →
+            ∀ x : V, G.Adj u x ∨ G.Adj v x → 4 ≤ G.degree x) ∨
+        ((∀ p q : V, G.edist p q ≤ 3) ∧
+          ∃ u v : V, G.Adj u v ∧ 3 ≤ G.degree u ∧ 4 ≤ G.degree v ∧
+            (∀ t : V, ¬ (G.Adj u t ∧ G.Adj v t)) ∧
+            (∀ x : V, (G.Adj u x ∧ x ≠ v) ∨ (G.Adj v x ∧ x ≠ u) → 4 ≤ G.degree x) ∧
+            ∃ bstar ∈ G.neighborFinset v \ {u},
+              ∀ a ∈ G.neighborFinset u \ {v}, ∀ b ∈ G.neighborFinset v \ {u},
+                ∀ z ∈ G.neighborFinset a \ insert u (G.neighborFinset u \ {v}),
+                  z ∈ G.neighborFinset b \ insert v (G.neighborFinset v \ {u}) →
+                    b = bstar)) →
     ∃ (k : ℕ) (v : V) (c : G.Walk v v), 2 ≤ k ∧ c.IsCycle ∧ c.length = 2 ^ k
 
 theorem degree_four_diameter_three
@@ -1193,9 +1250,10 @@ theorem degree_four_diameter_three
   · exact ⟨3, v, c, by decide, hc, by rw [hlen]; decide⟩
 
 theorem degree_or_triangles : H1 := by
-  intro V G _ _ hmin hsplit
+  intro V G _ _ _ hmin hsplit
   classical
-  rcases hsplit with ⟨h4, hdist⟩ | ⟨hnot4, htri⟩ | ⟨hdist, u, v, huv, hnotri, hdegN⟩
+  rcases hsplit with ⟨h4, hdist⟩ | ⟨hnot4, htri⟩ | ⟨hdist, u, v, huv, hnotri, hdegN⟩ |
+    ⟨hdist, u, v, huv, hdu, hdv, hnotri, hside, bstar, hbstar, hpin⟩
   · exact degree_four_diameter_three G h4 hdist
   · have hne : Nonempty V := by
       by_contra hempty
@@ -1213,6 +1271,11 @@ theorem degree_or_triangles : H1 := by
       exists_cycle_four_or_eight_of_shielded_edge G hdist huv hnotri hdegN
     · exact ⟨2, w, c, by decide, hc, by rw [hlen]; decide⟩
     · exact ⟨3, w, c, by decide, hc, by rw [hlen]; decide⟩
+  · obtain ⟨w, c, hc, hlen | hlen⟩ :=
+      exists_cycle_four_or_eight_of_pinned_bridge G hdist huv hdu hdv hside hnotri
+        bstar hbstar hpin
+    · exact ⟨2, w, c, by decide, hc, by rw [hlen]; decide⟩
+    · exact ⟨3, w, c, by decide, hc, by rw [hlen]; decide⟩
 
 theorem main : H1 → H2 → OMA.R_Erdos64_erdos_64_R3_H1_R3.H2 := by
   intro high rest V G _ _ hdeg hcut hfar
@@ -1222,7 +1285,16 @@ theorem main : H1 → H2 → OMA.R_Erdos64_erdos_64_R3_H1_R3.H2 := by
         (¬ 4 ≤ G.minDegree ∧ ∀ u v : V, G.Adj u v → ∃ t : V, G.Adj u t ∧ G.Adj v t) ∨
         ((∀ u v : V, G.edist u v ≤ 3) ∧
           ∃ u v : V, G.Adj u v ∧ (∀ t : V, ¬ (G.Adj u t ∧ G.Adj v t)) ∧
-            ∀ x : V, G.Adj u x ∨ G.Adj v x → 4 ≤ G.degree x)
+            ∀ x : V, G.Adj u x ∨ G.Adj v x → 4 ≤ G.degree x) ∨
+        ((∀ p q : V, G.edist p q ≤ 3) ∧
+          ∃ u v : V, G.Adj u v ∧ 3 ≤ G.degree u ∧ 4 ≤ G.degree v ∧
+            (∀ t : V, ¬ (G.Adj u t ∧ G.Adj v t)) ∧
+            (∀ x : V, (G.Adj u x ∧ x ≠ v) ∨ (G.Adj v x ∧ x ≠ u) → 4 ≤ G.degree x) ∧
+            ∃ bstar ∈ G.neighborFinset v \ {u},
+              ∀ a ∈ G.neighborFinset u \ {v}, ∀ b ∈ G.neighborFinset v \ {u},
+                ∀ z ∈ G.neighborFinset a \ insert u (G.neighborFinset u \ {v}),
+                  z ∈ G.neighborFinset b \ insert v (G.neighborFinset v \ {u}) →
+                    b = bstar)
   · exact high V G hdeg hstrong
   · exact rest V G hdeg hcut hfar hstrong
 
