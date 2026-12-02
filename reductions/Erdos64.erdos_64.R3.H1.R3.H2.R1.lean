@@ -6,8 +6,8 @@ import Mathlib.Order.Lattice.Nat
 import Mathlib.Data.Nat.ModEq
 
 /-! The remaining 2-connected branch, outside walks of length at most 2.
-Minimum degree at least 4 and pairwise distance at most 3 still force a
-4-cycle or an 8-cycle. The argument is Temeller's theorem, formalized by
+Pairwise distance at most 3 forces a 4-cycle or an 8-cycle. The minimum
+degree 4 case is Temeller's theorem, formalized by
 David I. Goldstick under the Apache-2.0 license
 (https://github.com/innov8ion/erdos64-diam3). A degree-3 vertex incident to
 two edges that lie in triangles on distinct third vertices forces a 4-cycle,
@@ -18,7 +18,8 @@ lies on a 4-cycle. A claw-free graph of minimum degree at least 3 whose
 shortest cycle of length at least 4 has length `s` with `2 ^ k` in the
 interval from `s` to `s + (s + 1) / 2` has a power-of-two cycle. A cycle
 that carries at least `2 ^ k` minus its length private apexes on distinct
-edges likewise expands to a cycle of length `2 ^ k`. The same
+edges likewise expands to a cycle of length `2 ^ k`. A vertex of degree at
+least 3 whose neighbors are pairwise adjacent lies on a 4-cycle. The same
 4-cycle or 8-cycle conclusion holds for any triangle-free edge when every
 distance is at most 3, with no further
 restriction on the degrees of its neighbours beyond the minimum degree.
@@ -5261,15 +5262,41 @@ theorem cycle_of_private_apexes
       exact Nat.sub_add_cancel (le_trans (by omega : 1 ≤ 4) (by
         simpa using (Nat.pow_le_pow_right (by decide : 0 < 2) hk)))⟩
 
+theorem c4_of_clique_neighborhood
+    {V : Type} {G : SimpleGraph V} [Fintype V] [DecidableRel G.Adj] {v : V}
+    (hdeg : 3 ≤ G.degree v)
+    (hclique : ∀ a b : V, G.Adj v a → G.Adj v b → a ≠ b → G.Adj a b) :
+    ∃ (w : V) (c : G.Walk w w), c.IsCycle ∧ c.length = 4 := by
+  classical
+  have hcard : 3 ≤ (G.neighborFinset v).card := by
+    simpa [SimpleGraph.card_neighborFinset_eq_degree] using hdeg
+  obtain ⟨n1, hn1⟩ := Finset.card_pos.mp (by omega : 0 < (G.neighborFinset v).card)
+  obtain ⟨n2, hn2, hn21⟩ :=
+    Finset.exists_mem_ne (by omega : 1 < (G.neighborFinset v).card) n1
+  have hn2e : n2 ∈ (G.neighborFinset v).erase n1 := Finset.mem_erase.mpr ⟨hn21, hn2⟩
+  have hrest : 0 < (((G.neighborFinset v).erase n1).erase n2).card := by
+    rw [Finset.card_erase_of_mem hn2e, Finset.card_erase_of_mem hn1,
+      SimpleGraph.card_neighborFinset_eq_degree]
+    omega
+  obtain ⟨n3, hn3⟩ := Finset.card_pos.mp hrest
+  have hn3e := Finset.mem_of_mem_erase hn3
+  have hn3m := Finset.mem_of_mem_erase hn3e
+  have hv1 : G.Adj v n1 := (mem_neighborFinset G v n1).mp hn1
+  have hv2 : G.Adj v n2 := (mem_neighborFinset G v n2).mp hn2
+  have hv3 : G.Adj v n3 := (mem_neighborFinset G v n3).mp hn3m
+  exact exists_cycle_four_of_nodup (hclique n1 n2 hv1 hv2 hn21.symm)
+    (hclique n2 n3 hv2 hv3 ((Finset.mem_erase.mp hn3).1).symm) hv3.symm hv1
+    ((Finset.mem_erase.mp hn3e).1).symm hv2.ne.symm
+
 def H1 : Prop :=
   ∀ (V : Type) (G : SimpleGraph V) [Fintype V] [DecidableRel G.Adj],
     3 ≤ G.minDegree →
-    ((4 ≤ G.minDegree ∧ ∀ u v : V, G.edist u v ≤ 3) ∨
+    ((∀ u v : V, G.edist u v ≤ 3) ∨
       (∃ x a b : V, G.degree x = 3 ∧ G.Adj x a ∧ G.Adj x b ∧ a ≠ b ∧
         (∃ t : V, t ≠ b ∧ G.Adj x t ∧ G.Adj a t) ∧
         (∃ s : V, s ≠ a ∧ G.Adj x s ∧ G.Adj b s)) ∨
-      ((∀ p q : V, G.edist p q ≤ 3) ∧
-        ∃ u v : V, G.Adj u v ∧ (∀ t : V, ¬ (G.Adj u t ∧ G.Adj v t))) ∨
+      (∃ v : V, 3 ≤ G.degree v ∧
+        ∀ a b : V, G.Adj v a → G.Adj v b → a ≠ b → G.Adj a b) ∨
       (4 ≤ G.minDegree ∧
         ∀ v a b c : V, G.Adj v a → G.Adj v b → G.Adj v c →
           a ≠ b → a ≠ c → b ≠ c →
@@ -5301,12 +5328,12 @@ def H2 : Prop :=
     (∀ (a : V) (S : Set V), a ∈ S → (∃ x ∈ S, x ≠ a) → (∃ y : V, y ∉ S) →
       ∃ x ∈ S, x ≠ a ∧ ∃ y ∉ S, G.Adj x y) →
     ¬ (∀ u v : V, ∃ p : G.Walk u v, p.length ≤ 2) →
-    ¬ ((4 ≤ G.minDegree ∧ ∀ u v : V, G.edist u v ≤ 3) ∨
+    ¬ ((∀ u v : V, G.edist u v ≤ 3) ∨
         (∃ x a b : V, G.degree x = 3 ∧ G.Adj x a ∧ G.Adj x b ∧ a ≠ b ∧
           (∃ t : V, t ≠ b ∧ G.Adj x t ∧ G.Adj a t) ∧
           (∃ s : V, s ≠ a ∧ G.Adj x s ∧ G.Adj b s)) ∨
-        ((∀ p q : V, G.edist p q ≤ 3) ∧
-          ∃ u v : V, G.Adj u v ∧ (∀ t : V, ¬ (G.Adj u t ∧ G.Adj v t))) ∨
+        (∃ v : V, 3 ≤ G.degree v ∧
+          ∀ a b : V, G.Adj v a → G.Adj v b → a ≠ b → G.Adj a b) ∨
         (4 ≤ G.minDegree ∧
           ∀ v a b c : V, G.Adj v a → G.Adj v b → G.Adj v c →
             a ≠ b → a ≠ c → b ≠ c →
@@ -5340,34 +5367,6 @@ theorem degree_four_diameter_three
     exists_cycle_four_or_eight_of_edist_le_three G hdeg hdist
   · exact ⟨2, v, c, by decide, hc, by rw [hlen]; decide⟩
   · exact ⟨3, v, c, by decide, hc, by rw [hlen]; decide⟩
-
-theorem degree_or_triangles : H1 := by
-  intro V G _ _ hmin hsplit
-  classical
-  rcases hsplit with ⟨h4, hdist⟩ | ⟨x, a, b, hx, hxa, hxb, hab, ht, hs⟩ |
-      ⟨hdist, u, v, huv, hnotri⟩ | ⟨h4, hclaw⟩ | ⟨v, m, hm, hdegv, hdense⟩ |
-      ⟨hclaw, w, c, k, hc, hs4, hk, hle, hwindow, hshortest⟩ |
-      ⟨w, c, k, U, z, hc, hk, hle, hroom, hcard, hU, hzinj, hz⟩
-  · exact degree_four_diameter_three G h4 hdist
-  · obtain ⟨w, c, hc, hlen⟩ :=
-      c4_of_degree_three_two_triangles hx hxa hxb hab ht hs
-    exact ⟨2, w, c, by decide, hc, by rw [hlen]; decide⟩
-  · have hdu : 3 ≤ G.degree u := le_trans hmin (G.minDegree_le_degree u)
-    have hdv : 3 ≤ G.degree v := le_trans hmin (G.minDegree_le_degree v)
-    have hdegA : ∀ x : V, G.Adj u x → x ≠ v → 3 ≤ G.degree x :=
-      fun x _ _ => le_trans hmin (G.minDegree_le_degree x)
-    have hdegB : ∀ x : V, G.Adj v x → x ≠ u → 3 ≤ G.degree x :=
-      fun x _ _ => le_trans hmin (G.minDegree_le_degree x)
-    obtain ⟨w, c, hc, hlen | hlen⟩ :=
-      exists_cycle_four_or_eight_of_two_partner_sides G hdist huv hdu hdv
-        hdegA hdegB hnotri
-    · exact ⟨2, w, c, by decide, hc, by rw [hlen]; decide⟩
-    · exact ⟨3, w, c, by decide, hc, by rw [hlen]; decide⟩
-  · exact cycle_of_claw_free_min_degree_four h4 hclaw
-  · obtain ⟨w, c, hc, hlen⟩ := c4_of_dense_neighborhood hm hdegv hdense
-    exact ⟨2, w, c, by decide, hc, by rw [hlen]; decide⟩
-  · exact cycle_of_claw_free_short_cycle hmin hclaw c hc k hk hs4 hle hwindow hshortest
-  · exact cycle_of_private_apexes c hc k hk hle hroom U z hcard hU hzinj hz
 
 /-- Minimum degree at least 3 and pairwise distance at most 3 force a
 power-of-two cycle. Every edge lying in a triangle is included on the
@@ -5411,16 +5410,35 @@ theorem edist_le_three
       · exact ⟨2, w, c, by decide, hc, by rw [hlen]; decide⟩
       · exact ⟨3, w, c, by decide, hc, by rw [hlen]; decide⟩
 
+theorem degree_or_triangles : H1 := by
+  intro V G _ _ hmin hsplit
+  classical
+  rcases hsplit with hdist | ⟨x, a, b, hx, hxa, hxb, hab, ht, hs⟩ |
+      ⟨v, hv, hclique⟩ | ⟨h4, hclaw⟩ | ⟨v, m, hm, hdegv, hdense⟩ |
+      ⟨hclaw, w, c, k, hc, hs4, hk, hle, hwindow, hshortest⟩ |
+      ⟨w, c, k, U, z, hc, hk, hle, hroom, hcard, hU, hzinj, hz⟩
+  · exact edist_le_three G hmin hdist
+  · obtain ⟨w, c, hc, hlen⟩ :=
+      c4_of_degree_three_two_triangles hx hxa hxb hab ht hs
+    exact ⟨2, w, c, by decide, hc, by rw [hlen]; decide⟩
+  · obtain ⟨w, c, hc, hlen⟩ := c4_of_clique_neighborhood hv hclique
+    exact ⟨2, w, c, by decide, hc, by rw [hlen]; decide⟩
+  · exact cycle_of_claw_free_min_degree_four h4 hclaw
+  · obtain ⟨w, c, hc, hlen⟩ := c4_of_dense_neighborhood hm hdegv hdense
+    exact ⟨2, w, c, by decide, hc, by rw [hlen]; decide⟩
+  · exact cycle_of_claw_free_short_cycle hmin hclaw c hc k hk hs4 hle hwindow hshortest
+  · exact cycle_of_private_apexes c hc k hk hle hroom U z hcard hU hzinj hz
+
 theorem main : H1 → H2 → OMA.R_Erdos64_erdos_64_R3_H1_R3.H2 := by
   intro high rest V G _ _ hdeg hcut hfar
   classical
   by_cases hstrong :
-      (4 ≤ G.minDegree ∧ ∀ u v : V, G.edist u v ≤ 3) ∨
+      (∀ u v : V, G.edist u v ≤ 3) ∨
         (∃ x a b : V, G.degree x = 3 ∧ G.Adj x a ∧ G.Adj x b ∧ a ≠ b ∧
           (∃ t : V, t ≠ b ∧ G.Adj x t ∧ G.Adj a t) ∧
           (∃ s : V, s ≠ a ∧ G.Adj x s ∧ G.Adj b s)) ∨
-        ((∀ p q : V, G.edist p q ≤ 3) ∧
-          ∃ u v : V, G.Adj u v ∧ (∀ t : V, ¬ (G.Adj u t ∧ G.Adj v t))) ∨
+        (∃ v : V, 3 ≤ G.degree v ∧
+          ∀ a b : V, G.Adj v a → G.Adj v b → a ≠ b → G.Adj a b) ∨
         (4 ≤ G.minDegree ∧
           ∀ v a b c : V, G.Adj v a → G.Adj v b → G.Adj v c →
             a ≠ b → a ≠ c → b ≠ c →
