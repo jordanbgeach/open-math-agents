@@ -14,8 +14,9 @@ two edges that lie in triangles on distinct third vertices forces a 4-cycle,
 with no distance hypothesis. A claw-free graph of minimum degree at least 4
 has a power-of-two cycle. A vertex of degree at least `2m - 1` whose
 neighborhood has no independent set of size `m`, for some `m` at least 3,
-lies on a 4-cycle. A claw-free graph of minimum degree at least 3 with a
-cycle of length 4, 5, 6, 7, or 8 has a power-of-two cycle. The same
+lies on a 4-cycle. A claw-free graph of minimum degree at least 3 whose
+shortest cycle of length at least 4 has length `s` with `2 ^ k` in the
+interval from `s` to `s + (s + 1) / 2` has a power-of-two cycle. The same
 4-cycle or 8-cycle conclusion holds for any triangle-free edge when every
 distance is at most 3, with no further
 restriction on the degrees of its neighbours beyond the minimum degree.
@@ -4410,565 +4411,647 @@ theorem cycle_of_claw_free_short_cycle
     (hmin : 3 ≤ G.minDegree)
     (hclaw : ∀ v a b c : V, G.Adj v a → G.Adj v b → G.Adj v c →
       a ≠ b → a ≠ c → b ≠ c → G.Adj a b ∨ G.Adj a c ∨ G.Adj b c)
-    {w0 : V} (c0 : G.Walk w0 w0) (hc0 : c0.IsCycle)
-    (hlen0 : c0.length = 4 ∨ c0.length = 5 ∨ c0.length = 6 ∨
-      c0.length = 7 ∨ c0.length = 8) :
+    {w0 : V} (c : G.Walk w0 w0) (hc : c.IsCycle) (k : ℕ)
+    (hk : 2 ≤ k) (hs4 : 4 ≤ c.length) (hle : c.length ≤ 2 ^ k)
+    (hwindow : 2 ^ k ≤ c.length + (c.length + 1) / 2)
+    (hshortest : ∀ (w' : V) (c' : G.Walk w' w'), c'.IsCycle → 4 ≤ c'.length →
+      c.length ≤ c'.length) :
     ∃ (k : ℕ) (v : V) (c : G.Walk v v), 2 ≤ k ∧ c.IsCycle ∧ c.length = 2 ^ k := by
   classical
-  by_cases h4 : ∃ (v : V) (p : G.Walk v v), p.IsCycle ∧ p.length = 4
-  · obtain ⟨v, p, hp, hlen⟩ := h4
-    exact ⟨2, v, p, by decide, hp, by rw [hlen]; decide⟩
-  · by_cases h8 : ∃ (v : V) (p : G.Walk v v), p.IsCycle ∧ p.length = 8
-    · obtain ⟨v, p, hp, hlen⟩ := h8
-      exact ⟨3, v, p, by decide, hp, by rw [hlen]; decide⟩
-    · have h567 : c0.length = 5 ∨ c0.length = 6 ∨ c0.length = 7 := by
-        rcases hlen0 with h | h | h | h | h
-        · exact (h4 ⟨w0, c0, hc0, h⟩).elim
-        · exact Or.inl h
-        · exact Or.inr (Or.inl h)
-        · exact Or.inr (Or.inr h)
-        · exact (h8 ⟨w0, c0, hc0, h⟩).elim
-      let lengths : Set ℕ :=
-        {n | ∃ (v : V) (p : G.Walk v v), p.IsCycle ∧ p.length = n ∧ 5 ≤ n}
-      have hlengths : lengths.Nonempty := by
-        refine ⟨c0.length, w0, c0, hc0, rfl, ?_⟩
-        rcases h567 with h | h | h <;> omega
-      have hs_mem : ∃ (v : V) (p : G.Walk v v),
-          p.IsCycle ∧ p.length = sInf lengths ∧ 5 ≤ sInf lengths := by
-        simpa [lengths, Set.mem_ofPred_eq] using Nat.sInf_mem hlengths
-      obtain ⟨_, c, hc, hlen_c, hs5⟩ := hs_mem
-      let s := c.length
-      have hs_inf : sInf lengths = s := hlen_c.symm
-      have hshort : ∀ {v : V} {p : G.Walk v v}, p.IsCycle → 5 ≤ p.length → s ≤ p.length := by
-        intro v p hp h5
-        have hmem : p.length ∈ lengths := by
-          simpa [lengths, Set.mem_ofPred_eq] using ⟨v, p, hp, rfl, h5⟩
-        have := Nat.sInf_le hmem
-        rwa [hs_inf] at this
-      have hs5s : 5 ≤ s := by
-        rw [← hs_inf]
-        exact hs5
-      have hs7 : s ≤ 7 := by
-        have hmem : c0.length ∈ lengths := by
-          simpa [lengths, Set.mem_ofPred_eq] using
-            ⟨w0, c0, hc0, rfl, by rcases h567 with h | h | h <;> omega⟩
-        have := Nat.sInf_le hmem
-        rw [hs_inf] at this
-        rcases h567 with h | h | h <;> omega
-      have hforbid {v : V} (p : G.Walk v v) (hp : p.IsCycle)
-          (hlen : p.length = 4 ∨ 5 ≤ p.length ∧ p.length < s) : False := by
-        rcases hlen with hlen | ⟨hge, hlt⟩
-        · exact h4 ⟨v, p, hp, hlen⟩
-        · have := hshort hp hge
-          omega
-      let vert : ℕ → V := fun i => c.getVert (i % s)
-      have hvert_lt : ∀ i, i < s → vert i = c.getVert i := by
-        intro i hi
-        simp [vert, Nat.mod_eq_of_lt hi]
-      have hvert_inj : ∀ i j, i < s → j < s → vert i = vert j → i = j := by
-        intro i j hi hj heq
-        have heq' : c.getVert i = c.getVert j := by
-          rw [← hvert_lt i hi, ← hvert_lt j hj, heq]
-        have := hc.getVert_injOn'
-          (by rw [Set.mem_ofPred]; omega)
-          (by rw [Set.mem_ofPred]; omega) heq'
+  let s := c.length
+  have hlen_c : c.length = s := rfl
+  by_cases hpow : s = 2 ^ k
+  · exact ⟨k, w0, c, hk, hc, hpow⟩
+  · have hs4eq_of_small : ¬ 5 ≤ s → c.length = 4 := by
+      intro hlt
+      have : s = 4 := by omega
+      rw [hlen_c]
+      exact this
+    have hs5s : 5 ≤ s := by
+      by_contra hlt
+      have hs4eq : c.length = 4 := hs4eq_of_small hlt
+      have hw : 2 ^ k ≤ 6 := by
+        have hwin := hwindow
+        rw [hs4eq] at hwin
         omega
-      have hnext : ∀ i, i < s → G.Adj (vert i) (vert ((i + 1) % s)) := by
-        intro i hi
-        have hadj := c.adj_getVert_succ (by rw [hlen_c]; omega : i < c.length)
-        by_cases hlast : i + 1 < s
-        · have hmod : (i + 1) % s = i + 1 := Nat.mod_eq_of_lt hlast
-          rw [hmod, hvert_lt i hi, hvert_lt (i + 1) hlast]
-          exact hadj
-        · have his : i + 1 = s := by omega
-          have hmod : (i + 1) % s = 0 := by rw [his, Nat.mod_self]
-          have hs_len : s = c.length := rfl
-          have hget : c.getVert (i + 1) = c.getVert 0 := by
-            rw [his, hs_len, Walk.getVert_length, Walk.getVert_zero]
-          rw [hvert_lt i hi, hmod, hvert_lt 0 (by omega), ← hget]
-          exact hadj
-      have hchord_free : ∀ i j, i < s → j < s → j ≠ (i + 1) % s → i ≠ (j + 1) % s →
-          i ≠ j → ¬ G.Adj (vert i) (vert j) := by
-        intro i j hi hj hnotF hnotB hne hadj
-        have haux : ∀ i j, i < s → j < s → i < j → j ≠ (i + 1) % s → i ≠ (j + 1) % s →
-            ¬ G.Adj (vert i) (vert j) := by
-          intro i j hi hj hij hnotF hnotB hadj
-          have hi1 : i + 1 < s := by omega
-          have hstep : (i + 1) % s = i + 1 := Nat.mod_eq_of_lt hi1
-          have hd_ge : 2 ≤ j - i := by
-            have : j ≠ i + 1 := by simpa [hstep] using hnotF
-            omega
-          have hd_le : j - i ≤ s - 2 := by
-            by_contra hgt
-            have : j - i = s - 1 := by omega
-            have hiz : i = 0 ∧ j = s - 1 := by omega
-            rcases hiz with ⟨hi0, hj0⟩
-            have hback : i = (j + 1) % s := by
-              rw [hi0, hj0]
-              have : s - 1 + 1 = s := by omega
-              rw [this, Nat.mod_self]
-            exact hnotB hback
-          have hadj' : G.Adj (c.getVert i) (c.getVert j) := by
-            rw [← hvert_lt i hi, ← hvert_lt j hj]
-            exact hadj
-          by_cases hd2 : j - i = 2
-          · have hj2 : j = i + 2 := by omega
-            have hi2 : i + 2 ≤ c.length - 1 := by
-              rw [hlen_c, hs_inf]
-              omega
-            obtain ⟨q, hq, hqlen⟩ := longPath_on_cycle c hc hi2
-            have hback : G.Adj (c.getVert i) (c.getVert (i + 2)) := by
-              simpa [hj2] using hadj'
-            have hlong : 1 < q.length := by rw [hqlen, hlen_c]; omega
-            have hcyc := isCycle_of_path_edge q hq hback hlong
-            have hlenp : (q.append (Walk.cons hback Walk.nil)).length = s - 1 := by
-              rw [Walk.length_append, Walk.length_cons, Walk.length_nil, hqlen, hlen_c]
-              omega
-            by_cases hs5eq : s = 5
-            · exact hforbid _ hcyc (Or.inl (by rw [hlenp, hs5eq]))
-            · exact hforbid _ hcyc (Or.inr ⟨by rw [hlenp]; omega, by rw [hlenp]; omega⟩)
-          · have hd3 : 3 ≤ j - i := by omega
-            have hjle : j ≤ c.length - 1 := by rw [hlen_c]; omega
-            obtain ⟨q, hq, hqlen, _⟩ := isPath_on_cycle c hc (by omega : i ≤ j) hjle
-            have hback : G.Adj (c.getVert j) (c.getVert i) := hadj'.symm
-            have hlong : 1 < q.length := by rw [hqlen]; omega
-            have hcyc := isCycle_of_path_edge q hq hback hlong
-            have hlenp : (q.append (Walk.cons hback Walk.nil)).length = j - i + 1 := by
-              rw [Walk.length_append, Walk.length_cons, Walk.length_nil, hqlen]
-            by_cases hlen4 : j - i + 1 = 4
-            · exact hforbid _ hcyc (Or.inl (by rw [hlenp]; exact hlen4))
-            · exact hforbid _ hcyc
-                (Or.inr ⟨by rw [hlenp]; omega, by rw [hlenp]; omega⟩)
-        rcases lt_trichotomy i j with hij | hij | hij
-        · exact haux i j hi hj hij hnotF hnotB hadj
-        · exact hne hij
-        · exact haux j i hj hi hij hnotB hnotF hadj.symm
-      let P : ℕ → Prop := fun i =>
-        ∃ z : V, (∀ t, t < s → z ≠ vert t) ∧ G.Adj (vert i) z ∧
-          G.Adj z (vert ((i + 1) % s))
-      haveI : DecidablePred P := fun _ => Classical.propDecidable _
-      have hdegv : ∀ v : V, 3 ≤ G.degree v := fun v => le_trans hmin (G.minDegree_le_degree v)
-      have hprev_next : ∀ i, i < s → ((i + s - 1) % s + 1) % s = i := by
-        intro i hi
-        interval_cases s <;> interval_cases i <;> decide
-      have hprev_ne : ∀ i, i < s → (i + s - 1) % s ≠ (i + 1) % s := by
-        intro i hi
-        interval_cases s <;> interval_cases i <;> decide
-      have hnext_ne_i : ∀ i, i < s → (i + 1) % s ≠ i := by
-        intro i hi
-        interval_cases s <;> interval_cases i <;> decide
-      have htri_vertex : ∀ i, i < s → P i ∨ P ((i + s - 1) % s) := by
-        intro i hi
-        set prev : ℕ := (i + s - 1) % s
-        set nxtv : ℕ := (i + 1) % s
-        have hprev_lt : prev < s := Nat.mod_lt _ (by omega)
-        have hnxt_lt : nxtv < s := Nat.mod_lt _ (by omega)
-        have hprev_adj : G.Adj (vert i) (vert prev) := by
-          have hback : (prev + 1) % s = i := by simpa [prev] using hprev_next i hi
-          have hadj := (hnext prev hprev_lt).symm
-          simpa [hback] using hadj
-        have hnxt_adj : G.Adj (vert i) (vert nxtv) := by simpa [nxtv] using hnext i hi
-        have hcard : 3 ≤ (G.neighborFinset (vert i)).card := by
-          simpa [SimpleGraph.card_neighborFinset_eq_degree] using hdegv (vert i)
-        have hpair : ({vert prev, vert nxtv} : Finset V).card ≤ 2 := by
-          have hle := Finset.card_insert_le (vert prev) ({vert nxtv} : Finset V)
-          simp at hle
+      have hk2 : k = 2 := by
+        have hlt3 : k < 3 := by
+          by_contra hk3
+          have h3 : 3 ≤ k := by omega
+          have h8 : 2 ^ 3 ≤ 2 ^ k := Nat.pow_le_pow_right (by decide : 0 < 2) h3
+          have : (8 : ℕ) ≤ 2 ^ k := by simpa using h8
           omega
-        have hle := le_card_sdiff_add_card (G.neighborFinset (vert i))
-          ({vert prev, vert nxtv} : Finset V)
-        have hpos : 0 < ((G.neighborFinset (vert i)) \
-            ({vert prev, vert nxtv} : Finset V)).card := by
-          omega
-        obtain ⟨x, hx⟩ := Finset.card_pos.mp hpos
-        have hxadj : G.Adj (vert i) x :=
-          (mem_neighborFinset G (vert i) x).mp (Finset.mem_sdiff.mp hx).1
-        have hxout : x ∉ ({vert prev, vert nxtv} : Finset V) := (Finset.mem_sdiff.mp hx).2
-        have hx_prev : x ≠ vert prev := by
-          intro h
-          exact hxout (by simp [h])
-        have hx_next : x ≠ vert nxtv := by
-          intro h
-          exact hxout (by simp [h])
-        have hx_off : ∀ t, t < s → x ≠ vert t := by
-          intro t ht heq
-          have ht_ne : t ≠ i := by
-            intro h
-            exact G.irrefl (h ▸ heq ▸ hxadj)
-          have ht_prev : t ≠ prev := by
-            intro h
-            exact hx_prev (h ▸ heq)
-          have ht_next : t ≠ nxtv := by
-            intro h
-            exact hx_next (h ▸ heq)
-          have hnotF : t ≠ (i + 1) % s := by simpa [nxtv] using ht_next
-          have hnotB : i ≠ (t + 1) % s := by
-            intro h
-            have hstep : (t + 1) % s = (prev + 1) % s := by
-              rw [← h]
-              simpa [prev] using (hprev_next i hi).symm
-            have hinv : t = prev := by
-              interval_cases s <;> interval_cases t <;> interval_cases i <;>
-                (try simp [prev] at hstep; try omega)
-            exact ht_prev hinv
-          exact hchord_free i t hi ht hnotF hnotB ht_ne.symm (heq ▸ hxadj)
-        have hdist : vert prev ≠ vert nxtv := by
-          intro h
-          exact hprev_ne i hi (by simpa [prev, nxtv] using hvert_inj _ _ hprev_lt hnxt_lt h)
-        have hclaw_i := hclaw (vert i) (vert prev) (vert nxtv) x hprev_adj hnxt_adj hxadj
-          hdist hx_prev.symm hx_next.symm
-        rcases hclaw_i with hpn | hxp | hxn
-        · have hnotF : nxtv ≠ (prev + 1) % s := by
-            rw [hprev_next i hi]
-            simpa [prev, nxtv] using hnext_ne_i i hi
-          have hnotB : prev ≠ (nxtv + 1) % s := by
-            dsimp [prev, nxtv]
-            interval_cases s <;> interval_cases i <;> decide
-          exact (hchord_free prev nxtv hprev_lt hnxt_lt hnotF hnotB
-            (hprev_ne i hi) hpn).elim
-        · refine Or.inr ?_
-          have hP : P prev := ⟨x, hx_off, hxp, by
-            simpa [hprev_next i hi, prev] using hxadj.symm⟩
-          simpa [prev] using hP
-        · exact Or.inl ⟨x, hx_off, hxadj, by simpa [nxtv] using hxn.symm⟩
-      let tri : Finset ℕ := (Finset.range s).filter (fun i => P i)
-      let rest : Finset ℕ := Finset.range s \ tri
-      have hrest_sep : ∀ i ∈ rest, (i + 1) % s ∉ rest := by
-        intro i hi hmem
-        have hi_lt : i < s := Finset.mem_range.mp (Finset.mem_sdiff.mp hi).1
-        have hiP : ¬ P i := by
-          intro hP
-          exact (Finset.mem_sdiff.mp hi).2
-            (Finset.mem_filter.mpr ⟨Finset.mem_range.mpr hi_lt, hP⟩)
-        have hnxt_lt : (i + 1) % s < s := Nat.mod_lt _ (by omega)
-        have hnxtP : ¬ P ((i + 1) % s) := by
-          intro hP
-          exact (Finset.mem_sdiff.mp hmem).2
-            (Finset.mem_filter.mpr ⟨Finset.mem_range.mpr hnxt_lt, hP⟩)
-        rcases htri_vertex ((i + 1) % s) hnxt_lt with hP | hP
-        · exact hnxtP hP
-        · have hprev : (((i + 1) % s) + s - 1) % s = i := by
-            interval_cases s <;> interval_cases i <;> decide
-          rw [hprev] at hP
-          exact hiP hP
-      have htri_ge : 8 - s ≤ tri.card := by
-        have hsub : tri ⊆ Finset.range s := Finset.filter_subset _ _
-        have hsum : rest.card + tri.card = s := by
-          simpa [rest, Finset.card_range] using Finset.card_sdiff_add_card_eq_card hsub
-        let dom := rest.product (Finset.range 2)
-        let f : ℕ × ℕ → ℕ := fun p => if p.2 = 0 then p.1 else (p.1 + 1) % s
-        have hmap : Set.MapsTo f (dom : Set (ℕ × ℕ)) (Finset.range s) := by
-          intro p hp
-          obtain ⟨hp1, hp2⟩ := Finset.mem_product.mp hp
-          have hip : p.1 < s := Finset.mem_range.mp (Finset.mem_sdiff.mp hp1).1
-          by_cases h0 : p.2 = 0
-          · exact Finset.mem_range.mpr (by simpa [f, h0] using hip)
-          · exact Finset.mem_range.mpr (by
-              simp [f, h0]
-              exact Nat.mod_lt _ (by omega))
-        have hinj : Set.InjOn f (dom : Set (ℕ × ℕ)) := by
-          intro p hp q hq heq
-          obtain ⟨hp1, hp2⟩ := Finset.mem_product.mp hp
-          obtain ⟨hq1, hq2⟩ := Finset.mem_product.mp hq
-          have hp2v : p.2 = 0 ∨ p.2 = 1 := by
-            have := Finset.mem_range.mp hp2
-            omega
-          have hq2v : q.2 = 0 ∨ q.2 = 1 := by
-            have := Finset.mem_range.mp hq2
-            omega
-          rcases hp2v with hp0 | hp1v <;> rcases hq2v with hq0 | hq1v
-          · exact Prod.ext (by simpa [f, hp0, hq0] using heq) (by rw [hp0, hq0])
-          · have heqi : p.1 = (q.1 + 1) % s := by simpa [f, hp0, hq1v] using heq
-            exact (hrest_sep q.1 hq1 (by simpa [heqi] using hp1)).elim
-          · have heqi : (p.1 + 1) % s = q.1 := by simpa [f, hp1v, hq0] using heq
-            exact (hrest_sep p.1 hp1 (heqi ▸ hq1)).elim
-          · have heqi : (p.1 + 1) % s = (q.1 + 1) % s := by simpa [f, hp1v, hq1v] using heq
-            have hip : p.1 < s := Finset.mem_range.mp (Finset.mem_sdiff.mp hp1).1
-            have hiq : q.1 < s := Finset.mem_range.mp (Finset.mem_sdiff.mp hq1).1
-            have hpeq : p.1 = q.1 := by
-              interval_cases s <;> interval_cases p.1 <;> interval_cases q.1 <;>
-                (try simp at heqi; try omega)
-            exact Prod.ext hpeq (by rw [hp1v, hq1v])
-        have hle := Finset.card_le_card_of_injOn f hmap hinj
-        have hdom : dom.card = rest.card * 2 := by
-          simp [dom, Finset.card_product, Finset.card_range]
-        rw [hdom, Finset.card_range] at hle
-        interval_cases s <;> omega
-      obtain ⟨U, hUsub, hUcard⟩ :=
-        Finset.exists_subset_card_eq (s := tri) (n := 8 - s) htri_ge
-      have hUlt : U.card < (Finset.range s).card := by
-        rw [hUcard, Finset.card_range]
+        have hge : 2 ≤ k := hk
         omega
-      obtain ⟨r, hr, hrU⟩ := Finset.exists_mem_notMem_of_card_lt_card hUlt
-      have hrlt : r < s := Finset.mem_range.mp hr
-      have hex : ∀ i, i ∈ U → P i := fun i hi => (Finset.mem_filter.mp (hUsub hi)).2
-      let apex : ℕ → V := fun i => if h : i ∈ U then Classical.choose (hex i h) else vert 0
-      have hapex_spec (i : ℕ) (hi : i ∈ U) :
-          (∀ t, t < s → apex i ≠ vert t) ∧ G.Adj (vert i) (apex i) ∧
-            G.Adj (apex i) (vert ((i + 1) % s)) := by
-        simpa [apex, hi] using Classical.choose_spec (hex i hi)
-      have hmem_lt : ∀ i ∈ U, i < s := fun i hi =>
-        Finset.mem_range.mp (Finset.mem_filter.mp (hUsub hi)).1
-      have hconflict : ∀ i j, i ∈ U → j ∈ U → i < j → apex i = apex j → False := by
-        intro i j hi hj hij heq
-        have hi_lt := hmem_lt i hi
-        have hj_lt := hmem_lt j hj
-        have hsi := hapex_spec i hi
-        have hsj := hapex_spec j hj
-        have hsj1 : G.Adj (vert j) (apex i) := by simpa [← heq] using hsj.2.1
-        have hsj2 : G.Adj (apex i) (vert ((j + 1) % s)) := by simpa [← heq] using hsj.2.2
-        by_cases h1 : j = i + 1
-        · have h02 : vert i ≠ vert ((i + 2) % s) := by
-            intro h
-            have hidx : (i + 2) % s ≠ i := by
-              interval_cases s <;> interval_cases i <;> decide
-            exact hidx (hvert_inj i _ hi_lt (Nat.mod_lt _ (by omega)) h).symm
-          have h01 : G.Adj (vert i) (vert (i + 1)) := by
-            have : (i + 1) % s = i + 1 := Nat.mod_eq_of_lt (by omega)
-            simpa [this] using hnext i hi_lt
-          have h12 : G.Adj (vert (i + 1)) (vert ((i + 2) % s)) :=
-            hnext (i + 1) (by omega)
-          have h23 : G.Adj (vert ((i + 2) % s)) (apex i) := by
-            have : (j + 1) % s = (i + 2) % s := by rw [h1]
-            simpa [this] using hsj2.symm
-          exact h4 (exists_cycle_four_of_nodup h01 h12 h23 hsi.2.1.symm h02
-            ((hsi.1 (i + 1) (by omega)).symm))
-        · by_cases h2 : j = i + 2
-          · have h02 : vert i ≠ vert j := fun h =>
-              (by omega : i ≠ j) (hvert_inj i j hi_lt hj_lt h)
-            have h23 : G.Adj (vert j) (vert (i + 1)) := by
-              have hmod : (i + 2) % s = j := by
-                rw [Nat.mod_eq_of_lt (by omega : i + 2 < s), h2]
-              have hadj : G.Adj (vert (i + 1)) (vert j) := by
-                simpa [hmod] using hnext (i + 1) (by omega)
-              exact hadj.symm
-            have h30 : G.Adj (vert (i + 1)) (vert i) := by
-              have : (i + 1) % s = i + 1 := Nat.mod_eq_of_lt (by omega)
-              simpa [this] using (hnext i hi_lt).symm
-            exact h4 (exists_cycle_four_of_nodup hsi.2.1 hsj1.symm h23 h30
-              h02 (hsi.1 (i + 1) (by omega)))
-          · by_cases hs1 : j - i = s - 1
-            · have hiz : i = 0 ∧ j = s - 1 := by omega
-              rcases hiz with ⟨hi0, hj0⟩
-              have h02 : vert (s - 1) ≠ vert 1 := fun h =>
-                (by omega : s - 1 ≠ 1) (hvert_inj (s - 1) 1 (by omega) (by omega) h)
-              have h01 : G.Adj (vert (s - 1)) (vert 0) := by
-                have hmod : (s - 1 + 1) % s = 0 := by
-                  have : s - 1 + 1 = s := by omega
-                  rw [this, Nat.mod_self]
-                simpa [hmod] using hnext (s - 1) (by omega)
-              have h12 : G.Adj (vert 0) (vert 1) := by
-                have : (0 + 1) % s = 1 := Nat.mod_eq_of_lt (by omega : 1 < s)
-                simpa [this] using hnext 0 (by omega)
-              have h23 : G.Adj (vert 1) (apex i) := by
-                have : (i + 1) % s = 1 := by
-                  rw [hi0, Nat.mod_eq_of_lt (by omega : 1 < s)]
-                simpa [this] using hsi.2.2.symm
-              have h30 : G.Adj (apex i) (vert (s - 1)) := by
-                simpa [hj0] using hsj1.symm
-              have h13 : vert 0 ≠ apex i := by
-                simpa [hi0] using (hsi.1 0 (by omega)).symm
-              exact h4 (exists_cycle_four_of_nodup h01 h12 h23 h30 h02 h13)
-            · by_cases hs2 : j - i = s - 2
-              · have hj2mod : (j + 2) % s = i := by
-                  have : j + 2 = i + s := by omega
-                  rw [this, Nat.add_mod, Nat.mod_self, Nat.add_zero, Nat.mod_mod,
-                    Nat.mod_eq_of_lt hi_lt]
-                have hmid : ((j + 1) % s + 1) % s = i := by
-                  have hshift : (j + 2) % s = ((j + 1) % s + 1) % s := by
-                    calc
-                      (j + 2) % s = (j + 1 + 1) % s := rfl
-                      _ = ((j + 1) % s + 1 % s) % s := Nat.add_mod (j + 1) 1 s
-                      _ = ((j + 1) % s + 1) % s := by
-                        rw [Nat.mod_eq_of_lt (by omega : 1 < s)]
-                  rw [← hshift, hj2mod]
-                let mid := (j + 1) % s
-                have h02 : vert j ≠ vert i := fun h =>
-                  (by omega : j ≠ i) (hvert_inj j i hj_lt hi_lt h)
-                have h23 : G.Adj (vert i) (vert mid) := by
-                  have hadj := hnext mid (Nat.mod_lt _ (by omega))
-                  simpa [mid, hmid] using hadj.symm
-                exact h4 (exists_cycle_four_of_nodup hsj1 hsi.2.1.symm h23
-                  (hnext j hj_lt).symm h02 (hsi.1 mid (Nat.mod_lt _ (by omega))))
-              · have hbounds : 3 ≤ j - i ∧ j - i ≤ s - 3 := by
-                  interval_cases s <;> omega
-                obtain ⟨q, hq, hqlen, hqget⟩ := isPath_on_cycle c hc
-                  (by omega : i + 1 ≤ j) (by rw [hlen_c, hs_inf]; omega)
-                have hfresh : apex i ∉ q.support := by
-                  intro hmem
-                  obtain ⟨n, hn, hle⟩ := (Walk.mem_support_iff_exists_getVert).mp hmem
-                  have hidx : i + 1 + n < s := by
-                    rw [hqlen] at hle
-                    omega
-                  have hget := hqget hle
-                  exact hsi.1 (i + 1 + n) hidx (by
-                    calc
-                      apex i = q.getVert n := hn.symm
-                      _ = c.getVert (i + 1 + n) := hget
-                      _ = vert (i + 1 + n) := (hvert_lt _ hidx).symm)
-                have hvz : G.Adj (c.getVert j) (apex i) := by
-                  rw [← hvert_lt j hj_lt]
-                  exact hsj1
-                have hzu : G.Adj (apex i) (c.getVert (i + 1)) := by
-                  have heqi : (i + 1) % s = i + 1 := Nat.mod_eq_of_lt (by omega)
-                  simpa [heqi, hvert_lt (i + 1) (by omega)] using hsi.2.2
-                have hcyc := isCycle_of_path_apex q hq (by rw [hqlen]; omega) hvz hzu hfresh
-                have hlenp :
-                    (q.append (Walk.cons hvz (Walk.cons hzu Walk.nil))).length = j - i + 1 := by
-                  rw [Walk.length_append, Walk.length_cons, Walk.length_cons,
-                    Walk.length_nil, hqlen]
-                  omega
-                by_cases hlen4 : j - i + 1 = 4
-                · exact hforbid _ hcyc (Or.inl (by rw [hlenp]; exact hlen4))
-                · exact hforbid _ hcyc (Or.inr ⟨by rw [hlenp]; omega, by rw [hlenp]; omega⟩)
-      have hapex_inj : ∀ i j, i ∈ U → j ∈ U → apex i = apex j → i = j := by
-        intro i j hi hj heq
-        by_contra hne
-        rcases Nat.lt_or_gt_of_ne hne with hlt | hgt
-        · exact hconflict i j hi hj hlt heq
-        · exact hconflict j i hj hi hgt heq.symm
-      let start := (r + 1) % s
-      have hstart_lt : start < s := Nat.mod_lt _ (by omega)
-      have hmod_inj : ∀ a b, a ≤ s - 1 → b ≤ s - 1 →
-          (start + a) % s = (start + b) % s → a = b := by
-        intro a b ha hb heq
-        have hcong : start + a ≡ start + b [MOD s] := heq
-        have hab : a ≡ b [MOD s] := Nat.ModEq.add_left_cancel' start hcong
-        change a % s = b % s at hab
-        rw [Nat.mod_eq_of_lt (by omega : a < s), Nat.mod_eq_of_lt (by omega : b < s)] at hab
-        exact hab
-      have hmiss : (start + (s - 1)) % s = r := by
-        by_cases hr1 : r + 1 < s
-        · have hstart : start = r + 1 := by
-            show (r + 1) % s = r + 1
-            exact Nat.mod_eq_of_lt hr1
-          have hsum : r + 1 + (s - 1) = r + s := by omega
+      exact hpow (by rw [← hlen_c, hs4eq, hk2]; decide)
+    have h4 : ¬ ∃ (v : V) (p : G.Walk v v), p.IsCycle ∧ p.length = 4 := by
+      intro ⟨v, p, hp, hlen4⟩
+      have hsle : s ≤ p.length := hshortest _ p hp (by omega)
+      omega
+    have hshort : ∀ {v : V} {p : G.Walk v v}, p.IsCycle → 5 ≤ p.length → s ≤ p.length := by
+      intro v p hp h5
+      exact hshortest _ p hp (by omega)
+    have hforbid {v : V} (p : G.Walk v v) (hp : p.IsCycle)
+        (hlen : p.length = 4 ∨ 5 ≤ p.length ∧ p.length < s) : False := by
+      rcases hlen with hlen | ⟨hge, hlt⟩
+      · exact h4 ⟨v, p, hp, hlen⟩
+      · have := hshort hp hge
+        omega
+    let vert : ℕ → V := fun i => c.getVert (i % s)
+    have hvert_lt : ∀ i, i < s → vert i = c.getVert i := by
+      intro i hi
+      simp [vert, Nat.mod_eq_of_lt hi]
+    have hvert_inj : ∀ i j, i < s → j < s → vert i = vert j → i = j := by
+      intro i j hi hj heq
+      have heq' : c.getVert i = c.getVert j := by
+        rw [← hvert_lt i hi, ← hvert_lt j hj, heq]
+      have := hc.getVert_injOn'
+        (by rw [Set.mem_ofPred]; omega)
+        (by rw [Set.mem_ofPred]; omega) heq'
+      omega
+    have hnext : ∀ i, i < s → G.Adj (vert i) (vert ((i + 1) % s)) := by
+      intro i hi
+      have hadj := c.adj_getVert_succ (by rw [hlen_c]; omega : i < c.length)
+      by_cases hlast : i + 1 < s
+      · have hmod : (i + 1) % s = i + 1 := Nat.mod_eq_of_lt hlast
+        rw [hmod, hvert_lt i hi, hvert_lt (i + 1) hlast]
+        exact hadj
+      · have his : i + 1 = s := by omega
+        have hmod : (i + 1) % s = 0 := by rw [his, Nat.mod_self]
+        have hs_len : s = c.length := rfl
+        have hget : c.getVert (i + 1) = c.getVert 0 := by
+          rw [his, hs_len, Walk.getVert_length, Walk.getVert_zero]
+        rw [hvert_lt i hi, hmod, hvert_lt 0 (by omega), ← hget]
+        exact hadj
+    have hchord_free : ∀ i j, i < s → j < s → j ≠ (i + 1) % s → i ≠ (j + 1) % s →
+        i ≠ j → ¬ G.Adj (vert i) (vert j) := by
+      intro i j hi hj hnotF hnotB hne hadj
+      have haux : ∀ i j, i < s → j < s → i < j → j ≠ (i + 1) % s → i ≠ (j + 1) % s →
+          ¬ G.Adj (vert i) (vert j) := by
+        intro i j hi hj hij hnotF hnotB hadj
+        have hi1 : i + 1 < s := by omega
+        have hstep : (i + 1) % s = i + 1 := Nat.mod_eq_of_lt hi1
+        have hd_ge : 2 ≤ j - i := by
+          have : j ≠ i + 1 := by simpa [hstep] using hnotF
+          omega
+        have hd_le : j - i ≤ s - 2 := by
+          by_contra hgt
+          have : j - i = s - 1 := by omega
+          have hiz : i = 0 ∧ j = s - 1 := by omega
+          rcases hiz with ⟨hi0, hj0⟩
+          have hback : i = (j + 1) % s := by
+            rw [hi0, hj0]
+            have : s - 1 + 1 = s := by omega
+            rw [this, Nat.mod_self]
+          exact hnotB hback
+        have hadj' : G.Adj (c.getVert i) (c.getVert j) := by
+          rw [← hvert_lt i hi, ← hvert_lt j hj]
+          exact hadj
+        by_cases hd2 : j - i = 2
+        · have hj2 : j = i + 2 := by omega
+          have hi2 : i + 2 ≤ c.length - 1 := by
+            rw [hlen_c]
+            omega
+          obtain ⟨q, hq, hqlen⟩ := longPath_on_cycle c hc hi2
+          have hback : G.Adj (c.getVert i) (c.getVert (i + 2)) := by
+            simpa [hj2] using hadj'
+          have hlong : 1 < q.length := by rw [hqlen, hlen_c]; omega
+          have hcyc := isCycle_of_path_edge q hq hback hlong
+          have hlenp : (q.append (Walk.cons hback Walk.nil)).length = s - 1 := by
+            rw [Walk.length_append, Walk.length_cons, Walk.length_nil, hqlen, hlen_c]
+            omega
+          by_cases hs5eq : s = 5
+          · exact hforbid _ hcyc (Or.inl (by rw [hlenp, hs5eq]))
+          · exact hforbid _ hcyc (Or.inr ⟨by rw [hlenp]; omega, by rw [hlenp]; omega⟩)
+        · have hd3 : 3 ≤ j - i := by omega
+          have hjle : j ≤ c.length - 1 := by rw [hlen_c]; omega
+          obtain ⟨q, hq, hqlen, _⟩ := isPath_on_cycle c hc (by omega : i ≤ j) hjle
+          have hback : G.Adj (c.getVert j) (c.getVert i) := hadj'.symm
+          have hlong : 1 < q.length := by rw [hqlen]; omega
+          have hcyc := isCycle_of_path_edge q hq hback hlong
+          have hlenp : (q.append (Walk.cons hback Walk.nil)).length = j - i + 1 := by
+            rw [Walk.length_append, Walk.length_cons, Walk.length_nil, hqlen]
+          by_cases hlen4 : j - i + 1 = 4
+          · exact hforbid _ hcyc (Or.inl (by rw [hlenp]; exact hlen4))
+          · exact hforbid _ hcyc
+              (Or.inr ⟨by rw [hlenp]; omega, by rw [hlenp]; omega⟩)
+      rcases lt_trichotomy i j with hij | hij | hij
+      · exact haux i j hi hj hij hnotF hnotB hadj
+      · exact hne hij
+      · exact haux j i hj hi hij hnotB hnotF hadj.symm
+    let P : ℕ → Prop := fun i =>
+      ∃ z : V, (∀ t, t < s → z ≠ vert t) ∧ G.Adj (vert i) z ∧
+        G.Adj z (vert ((i + 1) % s))
+    haveI : DecidablePred P := fun _ => Classical.propDecidable _
+    have hdegv : ∀ v : V, 3 ≤ G.degree v := fun v => le_trans hmin (G.minDegree_le_degree v)
+    have hprev_next : ∀ i, i < s → ((i + s - 1) % s + 1) % s = i := by
+      intro i hi
+      have hshift : i + s - 1 + 1 = i + s := by omega
+      calc
+        ((i + s - 1) % s + 1) % s
+          = ((i + s - 1) % s + 1 % s) % s := by rw [Nat.mod_eq_of_lt (by omega : 1 < s)]
+        _ = (i + s - 1 + 1) % s := by rw [← Nat.add_mod]
+        _ = (i + s) % s := by rw [hshift]
+        _ = i := by
+          rw [Nat.add_mod, Nat.mod_self, Nat.add_zero, Nat.mod_mod, Nat.mod_eq_of_lt hi]
+    have hprev_ne : ∀ i, i < s → (i + s - 1) % s ≠ (i + 1) % s := by
+      intro i hi h
+      have hsum : i + s - 1 = i + (s - 1) := by omega
+      have hcong : i + (s - 1) ≡ i + 1 [MOD s] := by
+        rw [← hsum]
+        exact h
+      have hab : s - 1 ≡ 1 [MOD s] := Nat.ModEq.add_left_cancel' i hcong
+      change (s - 1) % s = 1 % s at hab
+      rw [Nat.mod_eq_of_lt (by omega : s - 1 < s), Nat.mod_eq_of_lt (by omega : 1 < s)] at hab
+      omega
+    have hnext_ne_i : ∀ i, i < s → (i + 1) % s ≠ i := by
+      intro i hi h
+      by_cases hlast : i + 1 < s
+      · rw [Nat.mod_eq_of_lt hlast] at h
+        omega
+      · have his : i + 1 = s := by omega
+        rw [his, Nat.mod_self] at h
+        omega
+    have htri_vertex : ∀ i, i < s → P i ∨ P ((i + s - 1) % s) := by
+      intro i hi
+      set prev : ℕ := (i + s - 1) % s
+      set nxtv : ℕ := (i + 1) % s
+      have hprev_lt : prev < s := Nat.mod_lt _ (by omega)
+      have hnxt_lt : nxtv < s := Nat.mod_lt _ (by omega)
+      have hprev_adj : G.Adj (vert i) (vert prev) := by
+        have hback : (prev + 1) % s = i := by simpa [prev] using hprev_next i hi
+        have hadj := (hnext prev hprev_lt).symm
+        simpa [hback] using hadj
+      have hnxt_adj : G.Adj (vert i) (vert nxtv) := by simpa [nxtv] using hnext i hi
+      have hcard : 3 ≤ (G.neighborFinset (vert i)).card := by
+        simpa [SimpleGraph.card_neighborFinset_eq_degree] using hdegv (vert i)
+      have hpair : ({vert prev, vert nxtv} : Finset V).card ≤ 2 := by
+        have hle := Finset.card_insert_le (vert prev) ({vert nxtv} : Finset V)
+        simp at hle
+        omega
+      have hle := le_card_sdiff_add_card (G.neighborFinset (vert i))
+        ({vert prev, vert nxtv} : Finset V)
+      have hpos : 0 < ((G.neighborFinset (vert i)) \
+          ({vert prev, vert nxtv} : Finset V)).card := by
+        omega
+      obtain ⟨x, hx⟩ := Finset.card_pos.mp hpos
+      have hxadj : G.Adj (vert i) x :=
+        (mem_neighborFinset G (vert i) x).mp (Finset.mem_sdiff.mp hx).1
+      have hxout : x ∉ ({vert prev, vert nxtv} : Finset V) := (Finset.mem_sdiff.mp hx).2
+      have hx_prev : x ≠ vert prev := by
+        intro h
+        exact hxout (by simp [h])
+      have hx_next : x ≠ vert nxtv := by
+        intro h
+        exact hxout (by simp [h])
+      have hx_off : ∀ t, t < s → x ≠ vert t := by
+        intro t ht heq
+        have ht_ne : t ≠ i := by
+          intro h
+          exact G.irrefl (h ▸ heq ▸ hxadj)
+        have ht_prev : t ≠ prev := by
+          intro h
+          exact hx_prev (h ▸ heq)
+        have ht_next : t ≠ nxtv := by
+          intro h
+          exact hx_next (h ▸ heq)
+        have hnotF : t ≠ (i + 1) % s := by simpa [nxtv] using ht_next
+        have hnotB : i ≠ (t + 1) % s := by
+          intro h
+          have hstep : (t + 1) % s = (prev + 1) % s := by
+            rw [← h]
+            simpa [prev] using (hprev_next i hi).symm
+          have hinv : t = prev := by
+            have hcong : t + 1 ≡ prev + 1 [MOD s] := hstep
+            have hab : t ≡ prev [MOD s] := Nat.ModEq.add_right_cancel' 1 hcong
+            change t % s = prev % s at hab
+            rw [Nat.mod_eq_of_lt ht, Nat.mod_eq_of_lt hprev_lt] at hab
+            exact hab
+          exact ht_prev hinv
+        exact hchord_free i t hi ht hnotF hnotB ht_ne.symm (heq ▸ hxadj)
+      have hdist : vert prev ≠ vert nxtv := by
+        intro h
+        exact hprev_ne i hi (by simpa [prev, nxtv] using hvert_inj _ _ hprev_lt hnxt_lt h)
+      have hclaw_i := hclaw (vert i) (vert prev) (vert nxtv) x hprev_adj hnxt_adj hxadj
+        hdist hx_prev.symm hx_next.symm
+      rcases hclaw_i with hpn | hxp | hxn
+      · have hnotF : nxtv ≠ (prev + 1) % s := by
+          rw [hprev_next i hi]
+          simpa [prev, nxtv] using hnext_ne_i i hi
+        have hnotB : prev ≠ (nxtv + 1) % s := by
+          intro h
+          have hleft : prev = (i + 2) % s := by
+            have hstepn : ((i + 1) % s + 1) % s = (i + 2) % s := by
+              calc
+                ((i + 1) % s + 1) % s
+                  = ((i + 1) % s + 1 % s) % s := by
+                    rw [Nat.mod_eq_of_lt (by omega : 1 < s)]
+                _ = (i + 1 + 1) % s := by rw [← Nat.add_mod]
+                _ = (i + 2) % s := rfl
+            simpa [prev, nxtv, hstepn] using h
+          have hsum : i + s - 1 = i + (s - 1) := by omega
+          have hcong : i + (s - 1) ≡ i + 2 [MOD s] := by
+            rw [← hsum]
+            show (i + s - 1) % s = (i + 2) % s
+            simpa [prev] using hleft
+          have hab : s - 1 ≡ 2 [MOD s] := Nat.ModEq.add_left_cancel' i hcong
+          change (s - 1) % s = 2 % s at hab
+          rw [Nat.mod_eq_of_lt (by omega : s - 1 < s),
+            Nat.mod_eq_of_lt (by omega : 2 < s)] at hab
+          omega
+        exact (hchord_free prev nxtv hprev_lt hnxt_lt hnotF hnotB
+          (hprev_ne i hi) hpn).elim
+      · refine Or.inr ?_
+        have hP : P prev := ⟨x, hx_off, hxp, by
+          simpa [hprev_next i hi, prev] using hxadj.symm⟩
+        simpa [prev] using hP
+      · exact Or.inl ⟨x, hx_off, hxadj, by simpa [nxtv] using hxn.symm⟩
+    let tri : Finset ℕ := (Finset.range s).filter (fun i => P i)
+    let rest : Finset ℕ := Finset.range s \ tri
+    have hrest_sep : ∀ i ∈ rest, (i + 1) % s ∉ rest := by
+      intro i hi hmem
+      have hi_lt : i < s := Finset.mem_range.mp (Finset.mem_sdiff.mp hi).1
+      have hiP : ¬ P i := by
+        intro hP
+        exact (Finset.mem_sdiff.mp hi).2
+          (Finset.mem_filter.mpr ⟨Finset.mem_range.mpr hi_lt, hP⟩)
+      have hnxt_lt : (i + 1) % s < s := Nat.mod_lt _ (by omega)
+      have hnxtP : ¬ P ((i + 1) % s) := by
+        intro hP
+        exact (Finset.mem_sdiff.mp hmem).2
+          (Finset.mem_filter.mpr ⟨Finset.mem_range.mpr hnxt_lt, hP⟩)
+      rcases htri_vertex ((i + 1) % s) hnxt_lt with hP | hP
+      · exact hnxtP hP
+      · have hprev : (((i + 1) % s) + s - 1) % s = i := by
+          have hsum : (i + 1) % s + s - 1 = (i + 1) % s + (s - 1) := by omega
           calc
-            (start + (s - 1)) % s = (r + 1 + (s - 1)) % s := by rw [hstart]
-            _ = (r + s) % s := by rw [hsum]
-            _ = r % s := by rw [Nat.add_mod, Nat.mod_self, Nat.add_zero, Nat.mod_mod]
-            _ = r := Nat.mod_eq_of_lt hrlt
-        · have hrs : r + 1 = s := by omega
-          have hstart : start = 0 := by
-            show (r + 1) % s = 0
-            rw [hrs, Nat.mod_self]
-          rw [hstart, Nat.zero_add, Nat.mod_eq_of_lt (by omega : s - 1 < s)]
+            (((i + 1) % s) + s - 1) % s
+              = ((i + 1) % s + (s - 1)) % s := by rw [hsum]
+            _ = ((i + 1) % s + (s - 1) % s) % s := by
+              rw [Nat.mod_eq_of_lt (by omega : s - 1 < s)]
+            _ = (i + 1 + (s - 1)) % s := by rw [← Nat.add_mod]
+            _ = (i + s) % s := by
+              have : i + 1 + (s - 1) = i + s := by omega
+              rw [this]
+            _ = i := by
+              rw [Nat.add_mod, Nat.mod_self, Nat.add_zero, Nat.mod_mod,
+                Nat.mod_eq_of_lt hi_lt]
+        rw [hprev] at hP
+        exact hiP hP
+    have htri_ge : 2 ^ k - s ≤ tri.card := by
+      have hsub : tri ⊆ Finset.range s := Finset.filter_subset _ _
+      have hsum : rest.card + tri.card = s := by
+        simpa [rest, Finset.card_range] using Finset.card_sdiff_add_card_eq_card hsub
+      let dom := rest.product (Finset.range 2)
+      let f : ℕ × ℕ → ℕ := fun p => if p.2 = 0 then p.1 else (p.1 + 1) % s
+      have hmap : Set.MapsTo f (dom : Set (ℕ × ℕ)) (Finset.range s) := by
+        intro p hp
+        obtain ⟨hp1, hp2⟩ := Finset.mem_product.mp hp
+        have hip : p.1 < s := Finset.mem_range.mp (Finset.mem_sdiff.mp hp1).1
+        by_cases h0 : p.2 = 0
+        · exact Finset.mem_range.mpr (by simpa [f, h0] using hip)
+        · exact Finset.mem_range.mpr (by
+            simp [f, h0]
+            exact Nat.mod_lt _ (by omega))
+      have hinj : Set.InjOn f (dom : Set (ℕ × ℕ)) := by
+        intro p hp q hq heq
+        obtain ⟨hp1, hp2⟩ := Finset.mem_product.mp hp
+        obtain ⟨hq1, hq2⟩ := Finset.mem_product.mp hq
+        have hp2v : p.2 = 0 ∨ p.2 = 1 := by
+          have := Finset.mem_range.mp hp2
           omega
-      have hstep_mod : ∀ i, ((start + i) % s + 1) % s = (start + (i + 1)) % s := by
-        intro i
-        calc
-          ((start + i) % s + 1) % s
-            = ((start + i) % s + 1 % s) % s := by rw [Nat.mod_eq_of_lt (by omega : 1 < s)]
-          _ = (start + i + 1) % s := by rw [← Nat.add_mod]
-          _ = (start + (i + 1)) % s := rfl
-      let vertP : ℕ → V := fun i => vert ((start + i) % s)
-      let expand : ℕ → Bool := fun i => decide ((start + i) % s ∈ U)
-      let apexP : ℕ → V := fun i => apex ((start + i) % s)
-      have hval : ∀ e, e < s → (start + (e + s - start) % s) % s = e := by
-        intro e he
-        have hsum : start + (e + s - start) = e + s := by omega
-        have hleft : (start + (e + s - start) % s) % s =
-            (start % s + (e + s - start) % s) % s := by
-          simp only [Nat.add_mod, Nat.mod_mod]
-        have hright : (start + (e + s - start)) % s =
-            (start % s + (e + s - start) % s) % s := Nat.add_mod _ _ _
-        calc
-          (start + (e + s - start) % s) % s = (start + (e + s - start)) % s := by
-            rw [hleft, ← hright]
-          _ = (e + s) % s := by rw [hsum]
-          _ = e := by
-            simp only [Nat.add_mod, Nat.mod_self, Nat.add_zero, Nat.mod_mod]
-            exact Nat.mod_eq_of_lt he
-      let sel : Finset ℕ :=
-        (Finset.range (s - 1)).filter (fun i => (start + i) % s ∈ U)
-      have hsel_card : sel.card = U.card := by
-        refine Finset.card_bij (fun i _ => (start + i) % s) ?_ ?_ ?_
-        · intro i hi
-          exact (Finset.mem_filter.mp hi).2
-        · intro i hi j hj heq
-          exact hmod_inj i j
-            (by have := Finset.mem_range.mp (Finset.mem_filter.mp hi).1; omega)
-            (by have := Finset.mem_range.mp (Finset.mem_filter.mp hj).1; omega) heq
-        · intro e he
-          have he_lt : e < s := Finset.mem_range.mp (Finset.mem_filter.mp (hUsub he)).1
-          have he_ne : e ≠ r := fun h => hrU (h ▸ he)
-          have hi0 : (e + s - start) % s < s - 1 := by
-            have hlt : (e + s - start) % s < s := Nat.mod_lt _ (by omega)
-            have hne : (e + s - start) % s ≠ s - 1 := by
-              intro h
-              have : (start + (e + s - start) % s) % s = (start + (s - 1)) % s := by rw [h]
-              rw [hval e he_lt, hmiss] at this
-              exact he_ne this
+        have hq2v : q.2 = 0 ∨ q.2 = 1 := by
+          have := Finset.mem_range.mp hq2
+          omega
+        rcases hp2v with hp0 | hp1v <;> rcases hq2v with hq0 | hq1v
+        · exact Prod.ext (by simpa [f, hp0, hq0] using heq) (by rw [hp0, hq0])
+        · have heqi : p.1 = (q.1 + 1) % s := by simpa [f, hp0, hq1v] using heq
+          exact (hrest_sep q.1 hq1 (by simpa [heqi] using hp1)).elim
+        · have heqi : (p.1 + 1) % s = q.1 := by simpa [f, hp1v, hq0] using heq
+          exact (hrest_sep p.1 hp1 (heqi ▸ hq1)).elim
+        · have heqi : (p.1 + 1) % s = (q.1 + 1) % s := by simpa [f, hp1v, hq1v] using heq
+          have hip : p.1 < s := Finset.mem_range.mp (Finset.mem_sdiff.mp hp1).1
+          have hiq : q.1 < s := Finset.mem_range.mp (Finset.mem_sdiff.mp hq1).1
+          have hpeq : p.1 = q.1 := by
+            have hcong : p.1 + 1 ≡ q.1 + 1 [MOD s] := heqi
+            have hab : p.1 ≡ q.1 [MOD s] := Nat.ModEq.add_right_cancel' 1 hcong
+            change p.1 % s = q.1 % s at hab
+            rw [Nat.mod_eq_of_lt hip, Nat.mod_eq_of_lt hiq] at hab
+            exact hab
+          exact Prod.ext hpeq (by rw [hp1v, hq1v])
+      have hle := Finset.card_le_card_of_injOn f hmap hinj
+      have hdom : dom.card = rest.card * 2 := by
+        simp [dom, Finset.card_product, Finset.card_range]
+      rw [hdom, Finset.card_range] at hle
+      have hrest_le : rest.card ≤ s / 2 :=
+        (Nat.le_div_iff_mul_le (by omega : 0 < 2)).mpr hle
+      have hhalf : (s + 1) / 2 ≤ tri.card := by
+        have hsum' : tri.card = s - rest.card := by
+          have hsum := hsum
+          omega
+        rcases Nat.mod_two_eq_zero_or_one s with h0 | h1
+        · have hceil : (s + 1) / 2 = s / 2 := by omega
+          have hsub : s - s / 2 = s / 2 := by omega
+          omega
+        · have hceil : (s + 1) / 2 = s / 2 + 1 := by omega
+          have hsub : s - s / 2 = s / 2 + 1 := by omega
+          omega
+      have hneed : 2 ^ k - s ≤ (s + 1) / 2 :=
+        (Nat.sub_le_iff_le_add).mpr (by simpa [hlen_c, Nat.add_comm] using hwindow)
+      omega
+    obtain ⟨U, hUsub, hUcard⟩ :=
+      Finset.exists_subset_card_eq (s := tri) (n := 2 ^ k - s) htri_ge
+    have hUlt : U.card < (Finset.range s).card := by
+      rw [hUcard, Finset.card_range]
+      have hwin : 2 ^ k ≤ s + (s + 1) / 2 := by simpa [hlen_c] using hwindow
+      have hlt : s + (s + 1) / 2 < s + s := by omega
+      omega
+    obtain ⟨r, hr, hrU⟩ := Finset.exists_mem_notMem_of_card_lt_card hUlt
+    have hrlt : r < s := Finset.mem_range.mp hr
+    have hex : ∀ i, i ∈ U → P i := fun i hi => (Finset.mem_filter.mp (hUsub hi)).2
+    let apex : ℕ → V := fun i => if h : i ∈ U then Classical.choose (hex i h) else vert 0
+    have hapex_spec (i : ℕ) (hi : i ∈ U) :
+        (∀ t, t < s → apex i ≠ vert t) ∧ G.Adj (vert i) (apex i) ∧
+          G.Adj (apex i) (vert ((i + 1) % s)) := by
+      simpa [apex, hi] using Classical.choose_spec (hex i hi)
+    have hmem_lt : ∀ i ∈ U, i < s := fun i hi =>
+      Finset.mem_range.mp (Finset.mem_filter.mp (hUsub hi)).1
+    have hconflict : ∀ i j, i ∈ U → j ∈ U → i < j → apex i = apex j → False := by
+      intro i j hi hj hij heq
+      have hi_lt := hmem_lt i hi
+      have hj_lt := hmem_lt j hj
+      have hsi := hapex_spec i hi
+      have hsj := hapex_spec j hj
+      have hsj1 : G.Adj (vert j) (apex i) := by simpa [← heq] using hsj.2.1
+      have hsj2 : G.Adj (apex i) (vert ((j + 1) % s)) := by simpa [← heq] using hsj.2.2
+      by_cases h1 : j = i + 1
+      · have h02 : vert i ≠ vert ((i + 2) % s) := by
+          intro h
+          have hidx : (i + 2) % s ≠ i := by
+            intro hidx
+            have hcong : i + 2 ≡ i [MOD s] := by
+              have : (i + 2) % s = i % s := by rw [hidx, Nat.mod_eq_of_lt hi_lt]
+              exact this
+            have hab : 2 ≡ 0 [MOD s] := Nat.ModEq.add_left_cancel' i hcong
+            change 2 % s = 0 % s at hab
+            rw [Nat.mod_eq_of_lt (by omega : 2 < s), Nat.zero_mod] at hab
             omega
-          refine ⟨(e + s - start) % s, ?_, hval e he_lt⟩
-          exact Finset.mem_filter.mpr ⟨Finset.mem_range.mpr hi0, by rw [hval e he_lt]; exact he⟩
-      have hfilter : ((List.range (s - 1)).filter expand).length = U.card := by
-        have hlist : (List.range (s - 1)).filter expand =
-            (List.range (s - 1)).filter (fun i => decide (i ∈ sel)) := by
-          refine List.filter_congr ?_
-          intro i hi
-          have hi' : i < s - 1 := by simpa using hi
-          simp only [expand]
-          apply decide_eq_decide.mpr
-          constructor
-          · intro h
-            exact Finset.mem_filter.mpr ⟨Finset.mem_range.mpr hi', h⟩
-          · intro h
-            exact (Finset.mem_filter.mp h).2
-        rw [hlist]
-        have hbound : ∀ i ∈ sel, i < s - 1 := fun i hi =>
-          Finset.mem_range.mp (Finset.mem_filter.mp hi).1
-        rw [range_filter_mem_card sel (s - 1) hbound, hsel_card]
-      have hedge : ∀ i, i < s - 1 → G.Adj (vertP i) (vertP (i + 1)) := by
-        intro i hi
-        have hadj := hnext ((start + i) % s) (Nat.mod_lt _ (by omega))
-        simpa [vertP, hstep_mod i] using hadj
-      have hapex1 : ∀ i, i < s - 1 → expand i = true → G.Adj (vertP i) (apexP i) := by
-        intro i hi hexp
-        have he : (start + i) % s ∈ U := by simpa [expand] using hexp
-        simpa [vertP, apexP] using (hapex_spec _ he).2.1
-      have hapex2 : ∀ i, i < s - 1 → expand i = true → G.Adj (apexP i) (vertP (i + 1)) := by
-        intro i hi hexp
-        have he : (start + i) % s ∈ U := by simpa [expand] using hexp
-        simpa [apexP, vertP, hstep_mod i] using (hapex_spec _ he).2.2
-      have hvertP : ∀ i j, i ≤ s - 1 → j ≤ s - 1 → vertP i = vertP j → i = j := by
-        intro i j hi hj heq
-        apply hmod_inj i j hi hj
-        exact hvert_inj _ _ (Nat.mod_lt _ (by omega)) (Nat.mod_lt _ (by omega))
-          (by simpa [vertP] using heq)
-      have hfresh : ∀ i j, i < s - 1 → expand i = true → j ≤ s - 1 → apexP i ≠ vertP j := by
-        intro i j hi hexp hj
-        have he : (start + i) % s ∈ U := by simpa [expand] using hexp
-        simpa [apexP, vertP] using
-          (hapex_spec _ he).1 ((start + j) % s) (Nat.mod_lt _ (by omega))
-      have hinjP : ∀ i j, i < s - 1 → j < s - 1 → expand i = true → expand j = true →
-          apexP i = apexP j → i = j := by
-        intro i j hi hj hexi hexj heq
-        have he1 : (start + i) % s ∈ U := by simpa [expand] using hexi
-        have he2 : (start + j) % s ∈ U := by simpa [expand] using hexj
-        exact hmod_inj i j (by omega) (by omega)
-          (hapex_inj _ _ he1 he2 (by simpa [apexP] using heq))
-      obtain ⟨lst, hne, hhead, hlast, hchain, hnodup, hlen, _⟩ :=
-        exists_selective_prefix vertP apexP expand (s - 1) hedge hapex1 hapex2 hvertP hfresh hinjP
-      let w0 := Walk.ofSupport lst hne hchain
-      have hwpath : w0.IsPath := by
-        rw [Walk.isPath_def, Walk.support_ofSupport]
-        exact hnodup
-      have hlenw : w0.length = 7 := by
-        have hlen8 : lst.length = 8 := by
-          rw [hlen, hfilter, hUcard]
+          exact hidx (hvert_inj i _ hi_lt (Nat.mod_lt _ (by omega)) h).symm
+        have h01 : G.Adj (vert i) (vert (i + 1)) := by
+          have : (i + 1) % s = i + 1 := Nat.mod_eq_of_lt (by omega)
+          simpa [this] using hnext i hi_lt
+        have h12 : G.Adj (vert (i + 1)) (vert ((i + 2) % s)) :=
+          hnext (i + 1) (by omega)
+        have h23 : G.Adj (vert ((i + 2) % s)) (apex i) := by
+          have : (j + 1) % s = (i + 2) % s := by rw [h1]
+          simpa [this] using hsj2.symm
+        exact h4 (exists_cycle_four_of_nodup h01 h12 h23 hsi.2.1.symm h02
+          ((hsi.1 (i + 1) (by omega)).symm))
+      · by_cases h2 : j = i + 2
+        · have h02 : vert i ≠ vert j := fun h =>
+            (by omega : i ≠ j) (hvert_inj i j hi_lt hj_lt h)
+          have h23 : G.Adj (vert j) (vert (i + 1)) := by
+            have hmod : (i + 2) % s = j := by
+              rw [Nat.mod_eq_of_lt (by omega : i + 2 < s), h2]
+            have hadj : G.Adj (vert (i + 1)) (vert j) := by
+              simpa [hmod] using hnext (i + 1) (by omega)
+            exact hadj.symm
+          have h30 : G.Adj (vert (i + 1)) (vert i) := by
+            have : (i + 1) % s = i + 1 := Nat.mod_eq_of_lt (by omega)
+            simpa [this] using (hnext i hi_lt).symm
+          exact h4 (exists_cycle_four_of_nodup hsi.2.1 hsj1.symm h23 h30
+            h02 (hsi.1 (i + 1) (by omega)))
+        · by_cases hs1 : j - i = s - 1
+          · have hiz : i = 0 ∧ j = s - 1 := by omega
+            rcases hiz with ⟨hi0, hj0⟩
+            have h02 : vert (s - 1) ≠ vert 1 := fun h =>
+              (by omega : s - 1 ≠ 1) (hvert_inj (s - 1) 1 (by omega) (by omega) h)
+            have h01 : G.Adj (vert (s - 1)) (vert 0) := by
+              have hmod : (s - 1 + 1) % s = 0 := by
+                have : s - 1 + 1 = s := by omega
+                rw [this, Nat.mod_self]
+              simpa [hmod] using hnext (s - 1) (by omega)
+            have h12 : G.Adj (vert 0) (vert 1) := by
+              have : (0 + 1) % s = 1 := Nat.mod_eq_of_lt (by omega : 1 < s)
+              simpa [this] using hnext 0 (by omega)
+            have h23 : G.Adj (vert 1) (apex i) := by
+              have : (i + 1) % s = 1 := by
+                rw [hi0, Nat.mod_eq_of_lt (by omega : 1 < s)]
+              simpa [this] using hsi.2.2.symm
+            have h30 : G.Adj (apex i) (vert (s - 1)) := by
+              simpa [hj0] using hsj1.symm
+            have h13 : vert 0 ≠ apex i := by
+              simpa [hi0] using (hsi.1 0 (by omega)).symm
+            exact h4 (exists_cycle_four_of_nodup h01 h12 h23 h30 h02 h13)
+          · by_cases hs2 : j - i = s - 2
+            · have hj2mod : (j + 2) % s = i := by
+                have : j + 2 = i + s := by omega
+                rw [this, Nat.add_mod, Nat.mod_self, Nat.add_zero, Nat.mod_mod,
+                  Nat.mod_eq_of_lt hi_lt]
+              have hmid : ((j + 1) % s + 1) % s = i := by
+                have hshift : (j + 2) % s = ((j + 1) % s + 1) % s := by
+                  calc
+                    (j + 2) % s = (j + 1 + 1) % s := rfl
+                    _ = ((j + 1) % s + 1 % s) % s := Nat.add_mod (j + 1) 1 s
+                    _ = ((j + 1) % s + 1) % s := by
+                      rw [Nat.mod_eq_of_lt (by omega : 1 < s)]
+                rw [← hshift, hj2mod]
+              let mid := (j + 1) % s
+              have h02 : vert j ≠ vert i := fun h =>
+                (by omega : j ≠ i) (hvert_inj j i hj_lt hi_lt h)
+              have h23 : G.Adj (vert i) (vert mid) := by
+                have hadj := hnext mid (Nat.mod_lt _ (by omega))
+                simpa [mid, hmid] using hadj.symm
+              exact h4 (exists_cycle_four_of_nodup hsj1 hsi.2.1.symm h23
+                (hnext j hj_lt).symm h02 (hsi.1 mid (Nat.mod_lt _ (by omega))))
+            · have hbounds : 3 ≤ j - i ∧ j - i ≤ s - 3 := by
+                omega
+              obtain ⟨q, hq, hqlen, hqget⟩ := isPath_on_cycle c hc
+                (by omega : i + 1 ≤ j) (by rw [hlen_c]; omega)
+              have hfresh : apex i ∉ q.support := by
+                intro hmem
+                obtain ⟨n, hn, hle⟩ := (Walk.mem_support_iff_exists_getVert).mp hmem
+                have hidx : i + 1 + n < s := by
+                  rw [hqlen] at hle
+                  omega
+                have hget := hqget hle
+                exact hsi.1 (i + 1 + n) hidx (by
+                  calc
+                    apex i = q.getVert n := hn.symm
+                    _ = c.getVert (i + 1 + n) := hget
+                    _ = vert (i + 1 + n) := (hvert_lt _ hidx).symm)
+              have hvz : G.Adj (c.getVert j) (apex i) := by
+                rw [← hvert_lt j hj_lt]
+                exact hsj1
+              have hzu : G.Adj (apex i) (c.getVert (i + 1)) := by
+                have heqi : (i + 1) % s = i + 1 := Nat.mod_eq_of_lt (by omega)
+                simpa [heqi, hvert_lt (i + 1) (by omega)] using hsi.2.2
+              have hcyc := isCycle_of_path_apex q hq (by rw [hqlen]; omega) hvz hzu hfresh
+              have hlenp :
+                  (q.append (Walk.cons hvz (Walk.cons hzu Walk.nil))).length = j - i + 1 := by
+                rw [Walk.length_append, Walk.length_cons, Walk.length_cons,
+                  Walk.length_nil, hqlen]
+                omega
+              by_cases hlen4 : j - i + 1 = 4
+              · exact hforbid _ hcyc (Or.inl (by rw [hlenp]; exact hlen4))
+              · exact hforbid _ hcyc (Or.inr ⟨by rw [hlenp]; omega, by rw [hlenp]; omega⟩)
+    have hapex_inj : ∀ i j, i ∈ U → j ∈ U → apex i = apex j → i = j := by
+      intro i j hi hj heq
+      by_contra hne
+      rcases Nat.lt_or_gt_of_ne hne with hlt | hgt
+      · exact hconflict i j hi hj hlt heq
+      · exact hconflict j i hj hi hgt heq.symm
+    let start := (r + 1) % s
+    have hstart_lt : start < s := Nat.mod_lt _ (by omega)
+    have hmod_inj : ∀ a b, a ≤ s - 1 → b ≤ s - 1 →
+        (start + a) % s = (start + b) % s → a = b := by
+      intro a b ha hb heq
+      have hcong : start + a ≡ start + b [MOD s] := heq
+      have hab : a ≡ b [MOD s] := Nat.ModEq.add_left_cancel' start hcong
+      change a % s = b % s at hab
+      rw [Nat.mod_eq_of_lt (by omega : a < s), Nat.mod_eq_of_lt (by omega : b < s)] at hab
+      exact hab
+    have hmiss : (start + (s - 1)) % s = r := by
+      by_cases hr1 : r + 1 < s
+      · have hstart : start = r + 1 := by
+          show (r + 1) % s = r + 1
+          exact Nat.mod_eq_of_lt hr1
+        have hsum : r + 1 + (s - 1) = r + s := by omega
+        calc
+          (start + (s - 1)) % s = (r + 1 + (s - 1)) % s := by rw [hstart]
+          _ = (r + s) % s := by rw [hsum]
+          _ = r % s := by rw [Nat.add_mod, Nat.mod_self, Nat.add_zero, Nat.mod_mod]
+          _ = r := Nat.mod_eq_of_lt hrlt
+      · have hrs : r + 1 = s := by omega
+        have hstart : start = 0 := by
+          show (r + 1) % s = 0
+          rw [hrs, Nat.mod_self]
+        rw [hstart, Nat.zero_add, Nat.mod_eq_of_lt (by omega : s - 1 < s)]
+        omega
+    have hstep_mod : ∀ i, ((start + i) % s + 1) % s = (start + (i + 1)) % s := by
+      intro i
+      calc
+        ((start + i) % s + 1) % s
+          = ((start + i) % s + 1 % s) % s := by rw [Nat.mod_eq_of_lt (by omega : 1 < s)]
+        _ = (start + i + 1) % s := by rw [← Nat.add_mod]
+        _ = (start + (i + 1)) % s := rfl
+    let vertP : ℕ → V := fun i => vert ((start + i) % s)
+    let expand : ℕ → Bool := fun i => decide ((start + i) % s ∈ U)
+    let apexP : ℕ → V := fun i => apex ((start + i) % s)
+    have hval : ∀ e, e < s → (start + (e + s - start) % s) % s = e := by
+      intro e he
+      have hsum : start + (e + s - start) = e + s := by omega
+      have hleft : (start + (e + s - start) % s) % s =
+          (start % s + (e + s - start) % s) % s := by
+        simp only [Nat.add_mod, Nat.mod_mod]
+      have hright : (start + (e + s - start)) % s =
+          (start % s + (e + s - start) % s) % s := Nat.add_mod _ _ _
+      calc
+        (start + (e + s - start) % s) % s = (start + (e + s - start)) % s := by
+          rw [hleft, ← hright]
+        _ = (e + s) % s := by rw [hsum]
+        _ = e := by
+          simp only [Nat.add_mod, Nat.mod_self, Nat.add_zero, Nat.mod_mod]
+          exact Nat.mod_eq_of_lt he
+    let sel : Finset ℕ :=
+      (Finset.range (s - 1)).filter (fun i => (start + i) % s ∈ U)
+    have hsel_card : sel.card = U.card := by
+      refine Finset.card_bij (fun i _ => (start + i) % s) ?_ ?_ ?_
+      · intro i hi
+        exact (Finset.mem_filter.mp hi).2
+      · intro i hi j hj heq
+        exact hmod_inj i j
+          (by have := Finset.mem_range.mp (Finset.mem_filter.mp hi).1; omega)
+          (by have := Finset.mem_range.mp (Finset.mem_filter.mp hj).1; omega) heq
+      · intro e he
+        have he_lt : e < s := Finset.mem_range.mp (Finset.mem_filter.mp (hUsub he)).1
+        have he_ne : e ≠ r := fun h => hrU (h ▸ he)
+        have hi0 : (e + s - start) % s < s - 1 := by
+          have hlt : (e + s - start) % s < s := Nat.mod_lt _ (by omega)
+          have hne : (e + s - start) % s ≠ s - 1 := by
+            intro h
+            have : (start + (e + s - start) % s) % s = (start + (s - 1)) % s := by rw [h]
+            rw [hval e he_lt, hmiss] at this
+            exact he_ne this
           omega
-        rw [Walk.length_ofSupport, hlen8]
-      have hclose : G.Adj (lst.getLast hne) (lst.head hne) := by
-        rw [hlast, hhead]
-        have hlastv : vertP (s - 1) = vert r := by simp [vertP, hmiss]
-        have hheadv : vertP 0 = vert start := by
-          simp [vertP, Nat.zero_add, Nat.mod_eq_of_lt hstart_lt]
-        rw [hlastv, hheadv]
-        simpa [show start = (r + 1) % s from rfl] using hnext r hrlt
-      have hcyc := isCycle_of_path_edge w0 hwpath hclose (by rw [hlenw]; omega)
-      exact ⟨3, lst.head hne, w0.append (Walk.cons hclose Walk.nil), by decide, hcyc, by
-        rw [Walk.length_append, Walk.length_cons, Walk.length_nil, hlenw]
-        decide⟩
+        refine ⟨(e + s - start) % s, ?_, hval e he_lt⟩
+        exact Finset.mem_filter.mpr ⟨Finset.mem_range.mpr hi0, by rw [hval e he_lt]; exact he⟩
+    have hfilter : ((List.range (s - 1)).filter expand).length = U.card := by
+      have hlist : (List.range (s - 1)).filter expand =
+          (List.range (s - 1)).filter (fun i => decide (i ∈ sel)) := by
+        refine List.filter_congr ?_
+        intro i hi
+        have hi' : i < s - 1 := by simpa using hi
+        simp only [expand]
+        apply decide_eq_decide.mpr
+        constructor
+        · intro h
+          exact Finset.mem_filter.mpr ⟨Finset.mem_range.mpr hi', h⟩
+        · intro h
+          exact (Finset.mem_filter.mp h).2
+      rw [hlist]
+      have hbound : ∀ i ∈ sel, i < s - 1 := fun i hi =>
+        Finset.mem_range.mp (Finset.mem_filter.mp hi).1
+      rw [range_filter_mem_card sel (s - 1) hbound, hsel_card]
+    have hedge : ∀ i, i < s - 1 → G.Adj (vertP i) (vertP (i + 1)) := by
+      intro i hi
+      have hadj := hnext ((start + i) % s) (Nat.mod_lt _ (by omega))
+      simpa [vertP, hstep_mod i] using hadj
+    have hapex1 : ∀ i, i < s - 1 → expand i = true → G.Adj (vertP i) (apexP i) := by
+      intro i hi hexp
+      have he : (start + i) % s ∈ U := by simpa [expand] using hexp
+      simpa [vertP, apexP] using (hapex_spec _ he).2.1
+    have hapex2 : ∀ i, i < s - 1 → expand i = true → G.Adj (apexP i) (vertP (i + 1)) := by
+      intro i hi hexp
+      have he : (start + i) % s ∈ U := by simpa [expand] using hexp
+      simpa [apexP, vertP, hstep_mod i] using (hapex_spec _ he).2.2
+    have hvertP : ∀ i j, i ≤ s - 1 → j ≤ s - 1 → vertP i = vertP j → i = j := by
+      intro i j hi hj heq
+      apply hmod_inj i j hi hj
+      exact hvert_inj _ _ (Nat.mod_lt _ (by omega)) (Nat.mod_lt _ (by omega))
+        (by simpa [vertP] using heq)
+    have hfresh : ∀ i j, i < s - 1 → expand i = true → j ≤ s - 1 → apexP i ≠ vertP j := by
+      intro i j hi hexp hj
+      have he : (start + i) % s ∈ U := by simpa [expand] using hexp
+      simpa [apexP, vertP] using
+        (hapex_spec _ he).1 ((start + j) % s) (Nat.mod_lt _ (by omega))
+    have hinjP : ∀ i j, i < s - 1 → j < s - 1 → expand i = true → expand j = true →
+        apexP i = apexP j → i = j := by
+      intro i j hi hj hexi hexj heq
+      have he1 : (start + i) % s ∈ U := by simpa [expand] using hexi
+      have he2 : (start + j) % s ∈ U := by simpa [expand] using hexj
+      exact hmod_inj i j (by omega) (by omega)
+        (hapex_inj _ _ he1 he2 (by simpa [apexP] using heq))
+    obtain ⟨lst, hne, hhead, hlast, hchain, hnodup, hlen, _⟩ :=
+      exists_selective_prefix vertP apexP expand (s - 1) hedge hapex1 hapex2 hvertP hfresh hinjP
+    let w0 := Walk.ofSupport lst hne hchain
+    have hwpath : w0.IsPath := by
+      rw [Walk.isPath_def, Walk.support_ofSupport]
+      exact hnodup
+    have hlenw : w0.length = 2 ^ k - 1 := by
+      have hlenp : lst.length = 2 ^ k := by
+        rw [hlen, hfilter, hUcard]
+        have hsle : s ≤ 2 ^ k := by simpa [hlen_c] using hle
+        omega
+      rw [Walk.length_ofSupport, hlenp]
+    have hclose : G.Adj (lst.getLast hne) (lst.head hne) := by
+      rw [hlast, hhead]
+      have hlastv : vertP (s - 1) = vert r := by simp [vertP, hmiss]
+      have hheadv : vertP 0 = vert start := by
+        simp [vertP, Nat.zero_add, Nat.mod_eq_of_lt hstart_lt]
+      rw [hlastv, hheadv]
+      simpa [show start = (r + 1) % s from rfl] using hnext r hrlt
+    have hlong : 1 < w0.length := by
+      rw [hlenw]
+      have h4k : 4 ≤ 2 ^ k := by
+        simpa using (Nat.pow_le_pow_right (by decide : 0 < 2) hk)
+      omega
+    have hcyc := isCycle_of_path_edge w0 hwpath hclose hlong
+    exact ⟨k, lst.head hne, w0.append (Walk.cons hclose Walk.nil), hk, hcyc, by
+      rw [Walk.length_append, Walk.length_cons, Walk.length_nil, hlenw]
+      have hpos : 1 ≤ 2 ^ k := by omega
+      exact Nat.sub_add_cancel (le_trans (by omega : 1 ≤ 4) (by
+        simpa using (Nat.pow_le_pow_right (by decide : 0 < 2) hk)))⟩
 
 def H1 : Prop :=
   ∀ (V : Type) (G : SimpleGraph V) [Fintype V] [DecidableRel G.Adj],
@@ -4990,9 +5073,11 @@ def H1 : Prop :=
         ((∀ v a b c : V, G.Adj v a → G.Adj v b → G.Adj v c →
             a ≠ b → a ≠ c → b ≠ c →
             G.Adj a b ∨ G.Adj a c ∨ G.Adj b c) ∧
-          (∃ (w : V) (c : G.Walk w w), c.IsCycle ∧
-            (c.length = 4 ∨ c.length = 5 ∨ c.length = 6 ∨ c.length = 7 ∨
-              c.length = 8)))) →
+          (∃ (w : V) (c : G.Walk w w) (k : ℕ), c.IsCycle ∧ 4 ≤ c.length ∧
+            2 ≤ k ∧ c.length ≤ 2 ^ k ∧
+            2 ^ k ≤ c.length + (c.length + 1) / 2 ∧
+            ∀ (w' : V) (c' : G.Walk w' w'), c'.IsCycle → 4 ≤ c'.length →
+              c.length ≤ c'.length))) →
     ∃ (k : ℕ) (v : V) (c : G.Walk v v), 2 ≤ k ∧ c.IsCycle ∧ c.length = 2 ^ k
 
 def H2 : Prop :=
@@ -5018,9 +5103,11 @@ def H2 : Prop :=
           ((∀ v a b c : V, G.Adj v a → G.Adj v b → G.Adj v c →
               a ≠ b → a ≠ c → b ≠ c →
               G.Adj a b ∨ G.Adj a c ∨ G.Adj b c) ∧
-            (∃ (w : V) (c : G.Walk w w), c.IsCycle ∧
-              (c.length = 4 ∨ c.length = 5 ∨ c.length = 6 ∨ c.length = 7 ∨
-                c.length = 8)))) →
+            (∃ (w : V) (c : G.Walk w w) (k : ℕ), c.IsCycle ∧ 4 ≤ c.length ∧
+              2 ≤ k ∧ c.length ≤ 2 ^ k ∧
+              2 ^ k ≤ c.length + (c.length + 1) / 2 ∧
+              ∀ (w' : V) (c' : G.Walk w' w'), c'.IsCycle → 4 ≤ c'.length →
+                c.length ≤ c'.length))) →
     ∃ (k : ℕ) (v : V) (c : G.Walk v v), 2 ≤ k ∧ c.IsCycle ∧ c.length = 2 ^ k
 
 theorem degree_four_diameter_three
@@ -5037,7 +5124,7 @@ theorem degree_or_triangles : H1 := by
   classical
   rcases hsplit with ⟨h4, hdist⟩ | ⟨x, a, b, hx, hxa, hxb, hab, ht, hs⟩ |
       ⟨hdist, u, v, huv, hnotri⟩ | ⟨h4, hclaw⟩ | ⟨v, m, hm, hdegv, hdense⟩ |
-      ⟨hclaw, w, c, hc, hor⟩
+      ⟨hclaw, w, c, k, hc, hs4, hk, hle, hwindow, hshortest⟩
   · exact degree_four_diameter_three G h4 hdist
   · obtain ⟨w, c, hc, hlen⟩ :=
       c4_of_degree_three_two_triangles hx hxa hxb hab ht hs
@@ -5056,7 +5143,7 @@ theorem degree_or_triangles : H1 := by
   · exact cycle_of_claw_free_min_degree_four h4 hclaw
   · obtain ⟨w, c, hc, hlen⟩ := c4_of_dense_neighborhood hm hdegv hdense
     exact ⟨2, w, c, by decide, hc, by rw [hlen]; decide⟩
-  · exact cycle_of_claw_free_short_cycle hmin hclaw c hc hor
+  · exact cycle_of_claw_free_short_cycle hmin hclaw c hc k hk hs4 hle hwindow hshortest
 
 /-- Minimum degree at least 3 and pairwise distance at most 3 force a
 power-of-two cycle. Every edge lying in a triangle is included on the
@@ -5121,9 +5208,11 @@ theorem main : H1 → H2 → OMA.R_Erdos64_erdos_64_R3_H1_R3.H2 := by
         ((∀ v a b c : V, G.Adj v a → G.Adj v b → G.Adj v c →
             a ≠ b → a ≠ c → b ≠ c →
             G.Adj a b ∨ G.Adj a c ∨ G.Adj b c) ∧
-          (∃ (w : V) (c : G.Walk w w), c.IsCycle ∧
-            (c.length = 4 ∨ c.length = 5 ∨ c.length = 6 ∨ c.length = 7 ∨
-              c.length = 8)))
+          (∃ (w : V) (c : G.Walk w w) (k : ℕ), c.IsCycle ∧ 4 ≤ c.length ∧
+            2 ≤ k ∧ c.length ≤ 2 ^ k ∧
+            2 ^ k ≤ c.length + (c.length + 1) / 2 ∧
+            ∀ (w' : V) (c' : G.Walk w' w'), c'.IsCycle → 4 ≤ c'.length →
+              c.length ≤ c'.length))
   · exact high V G hdeg hstrong
   · exact rest V G hdeg hcut hfar hstrong
 
