@@ -2,6 +2,7 @@ import OMAReductions.R_Erdos64_erdos_64_R3_H1_R3
 import Mathlib.Combinatorics.SimpleGraph.Diam
 import Mathlib.Combinatorics.SimpleGraph.Finite
 import Mathlib.Combinatorics.SimpleGraph.Paths
+import Mathlib.Order.Lattice.Nat
 
 /-! The remaining 2-connected branch, outside walks of length at most 2.
 Minimum degree at least 4 and pairwise distance at most 3 still force a
@@ -9,7 +10,8 @@ Minimum degree at least 4 and pairwise distance at most 3 still force a
 David I. Goldstick under the Apache-2.0 license
 (https://github.com/innov8ion/erdos64-diam3). A degree-3 vertex incident to
 two edges that lie in triangles on distinct third vertices forces a 4-cycle,
-with no distance hypothesis. The same 4-cycle or 8-cycle conclusion holds for any
+with no distance hypothesis. A claw-free graph of minimum degree at least 4
+has a power-of-two cycle. The same 4-cycle or 8-cycle conclusion holds for any
 triangle-free edge when every distance is at most 3, with no further
 restriction on the degrees of its neighbours beyond the minimum degree.
 The complementary hypothesis keeps every remaining graph in this branch. -/
@@ -2660,6 +2662,1260 @@ theorem c4_of_degree_three_two_triangles
   · exact (hsb hs_eq).elim
   · exact exists_cycle_four_of_nodup hxa.symm hxb (hs_eq ▸ hbs) hat.symm hab hxt.ne
 
+/-- Every integer interval from `s` through `2s` contains a power of two. -/
+private lemma exists_pow_two_between (s : ℕ) (hs : 1 ≤ s) :
+    ∃ k : ℕ, s ≤ 2 ^ k ∧ 2 ^ k ≤ 2 * s := by
+  let k := (2 * s).log2
+  have hpos : 2 * s ≠ 0 := by omega
+  obtain ⟨hle, hlt⟩ := (Nat.log2_eq_iff (n := 2 * s) (k := k) hpos).mp rfl
+  refine ⟨k, ?_, hle⟩
+  by_contra hlt_k
+  have hlt_s : 2 ^ k < s := Nat.lt_of_not_ge hlt_k
+  have hleft : 2 * 2 ^ k < 2 * s := Nat.mul_lt_mul_of_pos_left hlt_s (by decide : 0 < 2)
+  have hright : 2 * s < 2 * 2 ^ k := by
+    simpa [Nat.pow_succ, Nat.mul_comm] using hlt
+  omega
+
+private lemma claw_false {V : Type} {G : SimpleGraph V}
+    (hclaw : ∀ v a b c : V, G.Adj v a → G.Adj v b → G.Adj v c →
+      a ≠ b → a ≠ c → b ≠ c → G.Adj a b ∨ G.Adj a c ∨ G.Adj b c)
+    {v a b c : V} (hva : G.Adj v a) (hvb : G.Adj v b) (hvc : G.Adj v c)
+    (hab : a ≠ b) (hac : a ≠ c) (hbc : b ≠ c)
+    (hnab : ¬ G.Adj a b) (hnac : ¬ G.Adj a c) (hnbc : ¬ G.Adj b c) : False := by
+  rcases hclaw v a b c hva hvb hvc hab hac hbc with h | h | h
+  · exact hnab h
+  · exact hnac h
+  · exact hnbc h
+
+/-- A claw-free vertex of degree at least 5 lies on a 4-cycle. -/
+private lemma c4_of_claw_free_degree_ge_five {V : Type} {G : SimpleGraph V}
+    [Fintype V] [DecidableEq V] [DecidableRel G.Adj]
+    (hclaw : ∀ v a b c : V, G.Adj v a → G.Adj v b → G.Adj v c →
+      a ≠ b → a ≠ c → b ≠ c → G.Adj a b ∨ G.Adj a c ∨ G.Adj b c)
+    {v : V} (hdeg : 5 ≤ G.degree v) :
+    ∃ (w : V) (c : G.Walk w w), c.IsCycle ∧ c.length = 4 := by
+  let S := G.neighborFinset v
+  have hcard : S.card = G.degree v := by
+    simp [S, SimpleGraph.card_neighborFinset_eq_degree]
+  have h5 : 5 ≤ S.card := by omega
+  have hvS : ∀ {x}, x ∈ S → G.Adj v x := fun {x} hx => (mem_neighborFinset G v x).mp hx
+  by_cases htwo : ∃ x ∈ S, ∃ y ∈ S, ∃ z ∈ S, y ≠ z ∧ G.Adj x y ∧ G.Adj x z
+  · obtain ⟨x, hx, y, hy, z, hz, hyz, hxy, hxz⟩ := htwo
+    exact exists_cycle_four_of_nodup (hvS hy) hxy.symm hxz (hvS hz).symm
+      (hvS hx).ne hyz
+  · have hle1 : ∀ x ∈ S, (S.filter (G.Adj x)).card ≤ 1 := by
+      intro x hx
+      by_contra hge
+      have hpos : 0 < (S.filter (G.Adj x)).card := by omega
+      obtain ⟨y, hy⟩ := Finset.card_pos.mp hpos
+      have hyS : y ∈ S := (Finset.mem_filter.mp hy).1
+      have hxy : G.Adj x y := (Finset.mem_filter.mp hy).2
+      have hlt : 1 < (S.filter (G.Adj x)).card := by omega
+      obtain ⟨z, hz, hzy⟩ := Finset.exists_mem_ne hlt y
+      have hzS : z ∈ S := (Finset.mem_filter.mp hz).1
+      have hxz : G.Adj x z := (Finset.mem_filter.mp hz).2
+      exact htwo ⟨x, hx, y, hyS, z, hzS, hzy.symm, hxy, hxz⟩
+    obtain ⟨x, hx⟩ := Finset.card_pos.mp (by omega : 0 < S.card)
+    have hx_out : x ∉ S.filter (G.Adj x) := by
+      intro hxF
+      exact G.irrefl (v := x) (Finset.mem_filter.mp hxF).2
+    let T1 := insert x (S.filter (G.Adj x))
+    have hT1sub : T1 ⊆ S := by
+      intro t ht
+      dsimp [T1] at ht
+      simp only [Finset.mem_insert, Finset.mem_filter] at ht
+      rcases ht with rfl | ⟨htS, _⟩
+      · exact hx
+      · exact htS
+    have hT1card : T1.card ≤ 2 := by
+      rw [Finset.card_insert_of_notMem hx_out]
+      have := hle1 x hx
+      omega
+    have hsplit1 : (S \ T1).card + T1.card = S.card :=
+      Finset.card_sdiff_add_card_eq_card hT1sub
+    have hS1 : 3 ≤ (S \ T1).card := by omega
+    obtain ⟨y, hy⟩ := Finset.card_pos.mp (by omega : 0 < (S \ T1).card)
+    have hyS : y ∈ S := (Finset.mem_sdiff.mp hy).1
+    have hyx : y ≠ x := by
+      intro h
+      exact (Finset.mem_sdiff.mp hy).2 (h ▸ Finset.mem_insert_self x _)
+    have hnxy : ¬ G.Adj x y := by
+      intro h
+      exact (Finset.mem_sdiff.mp hy).2
+        (Finset.mem_insert_of_mem (Finset.mem_filter.mpr ⟨hyS, h⟩))
+    have hy_out : y ∉ S.filter (G.Adj y) := by
+      intro hyF
+      exact G.irrefl (v := y) (Finset.mem_filter.mp hyF).2
+    let Ny := S.filter (G.Adj y)
+    let T2 := insert y Ny ∪ T1
+    have hT2card : T2.card ≤ 4 := by
+      dsimp [T2, Ny]
+      have hunion := Finset.card_union_le (insert y (S.filter (G.Adj y))) T1
+      have hIy : (insert y (S.filter (G.Adj y))).card ≤ 2 := by
+        rw [Finset.card_insert_of_notMem hy_out]
+        have := hle1 y hyS
+        omega
+      omega
+    have hT2sub : T2 ⊆ S := by
+      intro t ht
+      dsimp [T2, Ny] at ht
+      simp only [Finset.mem_union, Finset.mem_insert, Finset.mem_filter] at ht
+      rcases ht with (rfl | ⟨htS, _⟩) | ht1
+      · exact hyS
+      · exact htS
+      · exact hT1sub ht1
+    have hsplit2 : (S \ T2).card + T2.card = S.card :=
+      Finset.card_sdiff_add_card_eq_card hT2sub
+    have hS2 : 1 ≤ (S \ T2).card := by omega
+    obtain ⟨z, hz⟩ := Finset.card_pos.mp (by omega : 0 < (S \ T2).card)
+    have hzS : z ∈ S := (Finset.mem_sdiff.mp hz).1
+    have hzx : z ≠ x := by
+      intro h
+      exact (Finset.mem_sdiff.mp hz).2 (h ▸ Finset.mem_union_right _ (Finset.mem_insert_self x _))
+    have hzy : z ≠ y := by
+      intro h
+      exact (Finset.mem_sdiff.mp hz).2
+        (h ▸ Finset.mem_union_left _ (Finset.mem_insert_self y _))
+    have hnxz : ¬ G.Adj x z := by
+      intro h
+      exact (Finset.mem_sdiff.mp hz).2
+        (Finset.mem_union_right _ (Finset.mem_insert_of_mem (Finset.mem_filter.mpr ⟨hzS, h⟩)))
+    have hnyz : ¬ G.Adj y z := by
+      intro h
+      exact (Finset.mem_sdiff.mp hz).2
+        (Finset.mem_union_left _ (Finset.mem_insert_of_mem (Finset.mem_filter.mpr ⟨hzS, h⟩)))
+    exact False.elim (claw_false hclaw (hvS hx) (hvS hyS) (hvS hzS) hyx.symm hzx.symm hzy.symm
+      hnxy hnxz hnyz)
+
+/-- In a claw-free graph with no 4-cycle, the neighbourhood of a degree-4 vertex
+is a pair of disjoint edges. -/
+private lemma nbhd_matching {V : Type} {G : SimpleGraph V}
+    [Fintype V] [DecidableEq V] [DecidableRel G.Adj]
+    (hclaw : ∀ v a b c : V, G.Adj v a → G.Adj v b → G.Adj v c →
+      a ≠ b → a ≠ c → b ≠ c → G.Adj a b ∨ G.Adj a c ∨ G.Adj b c)
+    (hno4 : ¬ ∃ (w : V) (c : G.Walk w w), c.IsCycle ∧ c.length = 4)
+    {v : V} (hdeg : G.degree v = 4) :
+    ∃ w u x y : V, G.Adj v w ∧ G.Adj v u ∧ G.Adj v x ∧ G.Adj v y ∧
+      G.Adj w u ∧ G.Adj x y ∧ w ≠ u ∧ x ≠ y ∧ w ≠ x ∧ w ≠ y ∧ u ≠ x ∧ u ≠ y ∧
+      ¬ G.Adj w x ∧ ¬ G.Adj w y ∧ ¬ G.Adj u x ∧ ¬ G.Adj u y := by
+  let S := G.neighborFinset v
+  have hcard : S.card = 4 := by
+    simp [S, SimpleGraph.card_neighborFinset_eq_degree, hdeg]
+  have hvS : ∀ {t}, t ∈ S → G.Adj v t := fun {t} ht => (mem_neighborFinset G v t).mp ht
+  have hatMost : ∀ a ∈ S, ∀ b ∈ S, ∀ c ∈ S, G.Adj a b → G.Adj a c → b = c := by
+    intro a ha b hb c hc hab hac
+    by_contra hbc
+    exact hno4 (exists_cycle_four_of_nodup (hvS hb) hab.symm hac (hvS hc).symm
+      (hvS ha).ne hbc)
+  have hone : ∀ a ∈ S, ∃ b ∈ S, G.Adj a b := by
+    intro a ha
+    by_contra hnone
+    have h3 : (S.erase a).card = 3 := by
+      have := Finset.card_erase_add_one ha
+      omega
+    obtain ⟨b, hb⟩ := Finset.card_pos.mp (by omega : 0 < (S.erase a).card)
+    have hlt : 1 < (S.erase a).card := by omega
+    obtain ⟨c, hc, hcb⟩ := Finset.exists_mem_ne hlt b
+    have hc_eb : c ∈ (S.erase a).erase b := Finset.mem_erase.mpr ⟨hcb, hc⟩
+    have h2 : ((S.erase a).erase b).card = 2 := by
+      rw [Finset.card_erase_of_mem hb]
+      omega
+    have h1 : (((S.erase a).erase b).erase c).card = 1 := by
+      rw [Finset.card_erase_of_mem hc_eb]
+      omega
+    obtain ⟨d, hd⟩ := Finset.card_pos.mp (by omega : 0 < (((S.erase a).erase b).erase c).card)
+    have hdc : d ≠ c := (Finset.mem_erase.mp hd).1
+    have hd1 : d ∈ (S.erase a).erase b := (Finset.mem_erase.mp hd).2
+    have hdb : d ≠ b := (Finset.mem_erase.mp hd1).1
+    have hd2 : d ∈ S.erase a := (Finset.mem_erase.mp hd1).2
+    have hda : d ≠ a := (Finset.mem_erase.mp hd2).1
+    have hdS : d ∈ S := (Finset.mem_erase.mp hd2).2
+    have hbS : b ∈ S := (Finset.mem_erase.mp hb).2
+    have hcS : c ∈ S := (Finset.mem_erase.mp hc).2
+    have hba : b ≠ a := (Finset.mem_erase.mp hb).1
+    have hca : c ≠ a := (Finset.mem_erase.mp hc).1
+    have hnab : ¬ G.Adj a b := by
+      intro h
+      exact hnone ⟨b, hbS, h⟩
+    have hnac : ¬ G.Adj a c := by
+      intro h
+      exact hnone ⟨c, hcS, h⟩
+    have hnad : ¬ G.Adj a d := by
+      intro h
+      exact hnone ⟨d, hdS, h⟩
+    by_cases hbc : G.Adj b c
+    · by_cases hbd : G.Adj b d
+      · exact hdc (hatMost b hbS d hdS c hcS hbd hbc)
+      · by_cases hcd : G.Adj c d
+        · exact hdb (hatMost c hcS d hdS b hbS hcd hbc.symm)
+        · exact claw_false hclaw (hvS ha) (hvS hbS) (hvS hdS) hba.symm hda.symm hdb.symm
+            hnab hnad hbd
+    · exact claw_false hclaw (hvS ha) (hvS hbS) (hvS hcS) hba.symm hca.symm hcb.symm
+        hnab hnac hbc
+  obtain ⟨w, hw⟩ := Finset.card_pos.mp (by omega : 0 < S.card)
+  obtain ⟨u, hu, hwu⟩ := hone w hw
+  have hpair_sub : ({w, u} : Finset V) ⊆ S := by
+    intro t ht
+    simp only [Finset.mem_insert, Finset.mem_singleton] at ht
+    rcases ht with rfl | rfl
+    · exact hw
+    · exact hu
+  have hpair_card : ({w, u} : Finset V).card = 2 := Finset.card_pair hwu.ne
+  have hsplit : (S \ {w, u}).card + ({w, u} : Finset V).card = S.card :=
+    Finset.card_sdiff_add_card_eq_card hpair_sub
+  have hrest : (S \ {w, u}).card = 2 := by simp [hpair_card, hcard] at hsplit; omega
+  obtain ⟨x, hx⟩ := Finset.card_pos.mp (by omega : 0 < (S \ {w, u}).card)
+  have hxS : x ∈ S := (Finset.mem_sdiff.mp hx).1
+  obtain ⟨y, hyS, hxy⟩ := hone x hxS
+  have hx_ne_w : x ≠ w := by
+    intro h
+    exact (Finset.mem_sdiff.mp hx).2 (by simp [h])
+  have hx_ne_u : x ≠ u := by
+    intro h
+    exact (Finset.mem_sdiff.mp hx).2 (by simp [h])
+  have hy_ne_w : y ≠ w := by
+    intro h
+    exact hx_ne_u (hatMost w hw x hxS u hu (h ▸ hxy).symm hwu)
+  have hy_ne_u : y ≠ u := by
+    intro h
+    exact hx_ne_w (hatMost u hu x hxS w hw (h ▸ hxy).symm hwu.symm)
+  have hwx : ¬ G.Adj w x := by
+    intro h
+    exact hx_ne_u (hatMost w hw x hxS u hu h hwu)
+  have hwy : ¬ G.Adj w y := by
+    intro h
+    exact hy_ne_u (hatMost w hw y hyS u hu h hwu)
+  have hux : ¬ G.Adj u x := by
+    intro h
+    exact hx_ne_w (hatMost u hu x hxS w hw h hwu.symm)
+  have huy : ¬ G.Adj u y := by
+    intro h
+    exact hy_ne_w (hatMost u hu y hyS w hw h hwu.symm)
+  exact ⟨w, u, x, y, hvS hw, hvS hu, hvS hxS, hvS hyS, hwu, hxy, hwu.ne, hxy.ne,
+    hx_ne_w.symm, hy_ne_w.symm, hx_ne_u.symm, hy_ne_u.symm, hwx, hwy, hux, huy⟩
+
+private lemma exists_common_neighbor
+    {V : Type} {G : SimpleGraph V} [Fintype V] [DecidableEq V] [DecidableRel G.Adj]
+    (hclaw : ∀ v a b c : V, G.Adj v a → G.Adj v b → G.Adj v c →
+      a ≠ b → a ≠ c → b ≠ c → G.Adj a b ∨ G.Adj a c ∨ G.Adj b c)
+    (hno4 : ¬ ∃ (w : V) (c : G.Walk w w), c.IsCycle ∧ c.length = 4)
+    {u v : V} (huv : G.Adj u v) (hdeg : G.degree u = 4) :
+    ∃ z : V, G.Adj u z ∧ G.Adj v z := by
+  obtain ⟨w, uu, x, y, huw, huu, hux, huy, hwu, hxy, hwuu, hxyne, hwx, hwy, huux, huuy,
+      _, _, _, _⟩ := nbhd_matching hclaw hno4 hdeg
+  let N4 : Finset V := insert w (insert uu (insert x {y}))
+  have hcard4 : N4.card = 4 := by
+    have hw_out : w ∉ insert uu (insert x ({y} : Finset V)) := by
+      simp only [Finset.mem_insert, Finset.mem_singleton, not_or]
+      exact ⟨hwuu, hwx, hwy⟩
+    have huu_out : uu ∉ insert x ({y} : Finset V) := by
+      simp only [Finset.mem_insert, Finset.mem_singleton, not_or]
+      exact ⟨huux, huuy⟩
+    have hx_out : x ∉ ({y} : Finset V) := by
+      simp only [Finset.mem_singleton]
+      exact hxyne
+    rw [Finset.card_insert_of_notMem hw_out, Finset.card_insert_of_notMem huu_out,
+      Finset.card_insert_of_notMem hx_out, Finset.card_singleton]
+  have hsub : N4 ⊆ G.neighborFinset u := by
+    intro z hz
+    dsimp [N4] at hz
+    simp only [Finset.mem_insert, Finset.mem_singleton] at hz
+    rcases hz with hz | hz | hz | hz
+    · rw [hz]; exact (mem_neighborFinset G u w).mpr huw
+    · rw [hz]; exact (mem_neighborFinset G u uu).mpr huu
+    · rw [hz]; exact (mem_neighborFinset G u x).mpr hux
+    · rw [hz]; exact (mem_neighborFinset G u y).mpr huy
+  have hNcard : (G.neighborFinset u).card = 4 := by
+    simp [SimpleGraph.card_neighborFinset_eq_degree, hdeg]
+  have hN : N4 = G.neighborFinset u :=
+    Finset.eq_of_subset_of_card_le hsub (by simp [hcard4, hNcard])
+  have hvN : v ∈ N4 := by
+    rw [hN]
+    exact (mem_neighborFinset G u v).mpr huv
+  dsimp [N4] at hvN
+  simp only [Finset.mem_insert, Finset.mem_singleton] at hvN
+  rcases hvN with hv | hv | hv | hv
+  · subst hv
+    exact ⟨uu, huu, hwu⟩
+  · subst hv
+    exact ⟨w, huw, hwu.symm⟩
+  · subst hv
+    exact ⟨y, huy, hxy⟩
+  · subst hv
+    exact ⟨x, hux, hxy.symm⟩
+
+private lemma common_neighbor_eq
+    {V : Type} {G : SimpleGraph V} [DecidableEq V] [DecidableRel G.Adj]
+    (hno4 : ¬ ∃ (w : V) (c : G.Walk w w), c.IsCycle ∧ c.length = 4)
+    {u v z1 z2 : V} (huv : G.Adj u v)
+    (h1u : G.Adj u z1) (h1v : G.Adj v z1) (h2u : G.Adj u z2) (h2v : G.Adj v z2) :
+    z1 = z2 := by
+  by_contra hne
+  exact hno4 (exists_cycle_four_of_nodup h1u.symm h2u h2v.symm h1v hne huv.ne)
+
+private lemma exists_detour_list {V : Type} {G : SimpleGraph V}
+    (vert apex : ℕ → V) (m E : ℕ) (hm : m ≤ E)
+    (hedge : ∀ e, e < E → G.Adj (vert e) (vert (e + 1)))
+    (hapex1 : ∀ e, e < m → G.Adj (vert e) (apex e))
+    (hapex2 : ∀ e, e < m → G.Adj (apex e) (vert (e + 1)))
+    (hvert_inj : ∀ i j, i ≤ E → j ≤ E → vert i = vert j → i = j)
+    (hapex_inj : ∀ i j, i < m → j < m → apex i = apex j → i = j)
+    (hapex_fresh : ∀ i j, i < m → j ≤ E → apex i ≠ vert j) :
+    ∃ lst : List V, ∃ (hne : lst ≠ []),
+      lst.head hne = vert 0 ∧ lst.getLast hne = vert E ∧ lst.IsChain G.Adj ∧ lst.Nodup ∧
+        lst.length = E + m + 1 ∧
+        ∀ z ∈ lst, (∃ i, i ≤ E ∧ z = vert i) ∨ (∃ i, i < m ∧ z = apex i) := by
+  suffices ∀ n m', n ≤ E → m' ≤ m → m' ≤ n →
+      ∃ lst : List V, ∃ (hne : lst ≠ []),
+        lst.head hne = vert 0 ∧ lst.getLast hne = vert n ∧ lst.IsChain G.Adj ∧ lst.Nodup ∧
+          lst.length = n + m' + 1 ∧
+          ∀ z ∈ lst, (∃ i, i ≤ n ∧ z = vert i) ∨ (∃ i, i < m' ∧ z = apex i) by
+    exact this E m le_rfl le_rfl hm
+  intro n m' hn hm' hmn
+  induction n generalizing m' with
+  | zero =>
+    have hm0 : m' = 0 := by omega
+    subst hm0
+    refine ⟨[vert 0], by simp, by simp, by simp, List.isChain_singleton _, ?_, by simp, ?_⟩
+    · simp
+    · intro z hz
+      simp only [List.mem_singleton] at hz
+      exact Or.inl ⟨0, le_rfl, hz⟩
+  | succ n ih =>
+    have hmin : min m' n ≤ n := Nat.min_le_right _ _
+    obtain ⟨lst, hne, hhead, hlast, hchain, hnodup, hlen, hmem⟩ :=
+      ih (min m' n) (by omega) (le_trans (Nat.min_le_left m' n) hm') (Nat.min_le_right m' n)
+    by_cases hdet : n < m'
+    · have hnm : n < m := lt_of_lt_of_le hdet hm'
+      have hnap : apex n ≠ vert (n + 1) := hapex_fresh n (n + 1) hnm (by omega)
+      have hadd : ([apex n, vert (n + 1)] : List V).Nodup := by
+        simp [hnap]
+      let lst' := lst ++ [apex n, vert (n + 1)]
+      have hne' : lst' ≠ [] := by simp [lst']
+      have hfreshA : apex n ∉ lst := by
+        intro hz
+        rcases hmem _ hz with ⟨i, hi, hzi⟩ | ⟨i, hi, hzi⟩
+        · exact hapex_fresh n i hnm (le_trans hi (by omega)) hzi
+        · have hi_lt : i < n := lt_of_lt_of_le hi (Nat.min_le_right m' n)
+          have hi_m : i < m :=
+            lt_of_lt_of_le hi (le_trans (Nat.min_le_left m' n) hm')
+          exact (ne_of_lt hi_lt) (hapex_inj i n hi_m hnm hzi.symm)
+      have hfreshV : vert (n + 1) ∉ lst ++ [apex n] := by
+        intro hz
+        simp only [List.mem_append, List.mem_singleton] at hz
+        rcases hz with hz | hz
+        · rcases hmem _ hz with ⟨i, hi, hzi⟩ | ⟨i, hi, hzi⟩
+          · have heqi := hvert_inj i (n + 1) (le_trans hi (by omega)) (by omega) hzi.symm
+            omega
+          · exact hapex_fresh i (n + 1)
+              (lt_of_lt_of_le hi (le_trans (Nat.min_le_left m' n) hm')) (by omega) hzi.symm
+        · exact hnap hz.symm
+      refine ⟨lst', hne', ?_, ?_, ?_, ?_, ?_, ?_⟩
+      · simpa [lst', List.head_append_of_ne_nil hne] using hhead
+      · simp [lst', hlast]
+      · refine hchain.append ?_ ?_
+        · rw [List.isChain_cons_cons]
+          exact ⟨hapex2 n hnm, List.isChain_singleton _⟩
+        · intro a ha b hb
+          have ha' : vert n = a := by
+            simpa [List.getLast?_eq_some_getLast hne, hlast] using ha
+          have hb' : apex n = b := by
+            simpa [List.head?_cons] using hb
+          rw [← ha', ← hb']
+          exact hapex1 n hnm
+      · refine hnodup.append hadd ?_
+        intro z hz1 hz2
+        simp only [List.mem_cons, List.mem_singleton, List.not_mem_nil, or_false] at hz2
+        rcases hz2 with hz2 | hz2
+        · exact hfreshA (hz2 ▸ hz1)
+        · exact hfreshV (List.mem_append_left _ (hz2 ▸ hz1))
+      · dsimp [lst']
+        rw [List.length_append, hlen]
+        have hminn : min m' n = n := by omega
+        have hm' : m' = n + 1 := by omega
+        simp [hminn, hm', List.length_cons, List.length_nil]
+        omega
+      · intro z hz
+        dsimp [lst'] at hz
+        simp only [List.mem_append, List.mem_cons, List.mem_singleton, List.not_mem_nil,
+          or_false] at hz
+        rcases hz with hz | hz | hz
+        · rcases hmem z hz with ⟨i, hi, hzi⟩ | ⟨i, hi, hzi⟩
+          · exact Or.inl ⟨i, le_trans hi (by omega), hzi⟩
+          · exact Or.inr ⟨i, lt_of_lt_of_le hi (Nat.min_le_left _ _), hzi⟩
+        · exact Or.inr ⟨n, hdet, hz⟩
+        · exact Or.inl ⟨n + 1, le_rfl, hz⟩
+    · have hndet : min m' n = m' := by omega
+      have hfreshV : vert (n + 1) ∉ lst := by
+        intro hz
+        rcases hmem _ hz with ⟨i, hi, hzi⟩ | ⟨i, hi, hzi⟩
+        · have heqi := hvert_inj i (n + 1) (le_trans hi (by omega)) (by omega) hzi.symm
+          omega
+        · exact hapex_fresh i (n + 1)
+            (lt_of_lt_of_le hi (le_trans (Nat.min_le_left m' n) hm')) (by omega) hzi.symm
+      let lst' := lst ++ [vert (n + 1)]
+      have hne' : lst' ≠ [] := by simp [lst']
+      refine ⟨lst', hne', ?_, ?_, ?_, ?_, ?_, ?_⟩
+      · simpa [lst', List.head_append_of_ne_nil hne] using hhead
+      · simp [lst']
+      · refine hchain.append (List.isChain_singleton _) ?_
+        intro a ha b hb
+        have ha' : vert n = a := by
+          simpa [List.getLast?_eq_some_getLast hne, hlast] using ha
+        have hb' : vert (n + 1) = b := by
+          simpa [List.head?_singleton] using hb
+        rw [← ha', ← hb']
+        exact hedge n (by omega)
+      · refine hnodup.append (by simp) ?_
+        intro z hz1 hz2
+        simp only [List.mem_singleton] at hz2
+        exact hfreshV (hz2 ▸ hz1)
+      · dsimp [lst']
+        rw [List.length_append, hlen, hndet]
+        simp [List.length_singleton]
+        omega
+      · intro z hz
+        dsimp [lst'] at hz
+        simp only [List.mem_append, List.mem_singleton] at hz
+        rcases hz with hz | rfl
+        · rcases hmem z hz with ⟨i, hi, hzi⟩ | ⟨i, hi, hzi⟩
+          · exact Or.inl ⟨i, le_trans hi (by omega), hzi⟩
+          · exact Or.inr ⟨i, lt_of_lt_of_le hi (by rw [hndet]), hzi⟩
+        · exact Or.inl ⟨n + 1, le_rfl, rfl⟩
+
+/-- The subwalk of `p` from index `i` through index `j`. -/
+private lemma walk_between_indices {V : Type} {G : SimpleGraph V} {s t : V}
+    (p : G.Walk s t) {i j : ℕ} (hij : i ≤ j) (hj : j ≤ p.length) :
+    ∃ q : G.Walk (p.getVert i) (p.getVert j), q.length = j - i ∧
+      ∀ {n : ℕ}, n ≤ q.length → q.getVert n = p.getVert (i + n) := by
+  let raw := (p.drop i).take (j - i)
+  have hend : (p.drop i).getVert (j - i) = p.getVert j := by
+    rw [Walk.drop_getVert]
+    congr 1
+    omega
+  let q := raw.copy rfl hend
+  refine ⟨q, ?_, ?_⟩
+  · rw [Walk.length_copy, Walk.take_length, Walk.drop_length]
+    have hmin : j - i ≤ p.length - i := Nat.sub_le_sub_right hj i
+    rw [Nat.min_eq_left hmin]
+  · intro n hn
+    rw [Walk.getVert_copy, Walk.take_getVert, Walk.drop_getVert]
+    have hn' : n ≤ j - i := by
+      rw [Walk.length_copy, Walk.take_length, Walk.drop_length] at hn
+      omega
+    rw [Nat.min_eq_right hn']
+
+/-- A claw-free graph of minimum degree at least 4 has a cycle of length `2^k`. -/
+theorem cycle_of_claw_free_min_degree_four
+    {V : Type} {G : SimpleGraph V} [Fintype V] [DecidableEq V] [DecidableRel G.Adj]
+    (hmin : 4 ≤ G.minDegree)
+    (hclaw : ∀ v a b c : V, G.Adj v a → G.Adj v b → G.Adj v c →
+      a ≠ b → a ≠ c → b ≠ c → G.Adj a b ∨ G.Adj a c ∨ G.Adj b c) :
+    ∃ (k : ℕ) (v : V) (c : G.Walk v v), 2 ≤ k ∧ c.IsCycle ∧ c.length = 2 ^ k := by
+  classical
+  have hne : Nonempty V := by
+    by_contra hempty
+    have : IsEmpty V := not_nonempty_iff.mp hempty
+    have : Subsingleton V := ⟨fun u => isEmptyElim u⟩
+    have : G.minDegree = 0 := G.minDegree_of_subsingleton
+    omega
+  have hdeg : ∀ v : V, 4 ≤ G.degree v := fun v => le_trans hmin (G.minDegree_le_degree v)
+  by_cases hbig : ∃ v : V, 5 ≤ G.degree v
+  · obtain ⟨v, hv⟩ := hbig
+    obtain ⟨w, c, hc, hlen⟩ := c4_of_claw_free_degree_ge_five hclaw hv
+    exact ⟨2, w, c, by decide, hc, by rw [hlen]; decide⟩
+  · have h4 : ∀ v : V, G.degree v = 4 := by
+      intro v
+      have hge : 4 ≤ G.degree v := hdeg v
+      have hlt : G.degree v ≤ 4 := by
+        by_contra hgt
+        exact hbig ⟨v, by omega⟩
+      omega
+    by_cases hc4 : ∃ (w : V) (c : G.Walk w w), c.IsCycle ∧ c.length = 4
+    · obtain ⟨w, c, hc, hlen⟩ := hc4
+      exact ⟨2, w, c, by decide, hc, by rw [hlen]; decide⟩
+    · have hno4 : ¬ ∃ (w : V) (c : G.Walk w w), c.IsCycle ∧ c.length = 4 := hc4
+      obtain ⟨s, t, p, hp, hmax⟩ :=
+        Walk.exists_isPath_forall_isPath_length_le_length G
+      have hmem : ∀ {z : V}, G.Adj t z → z ∈ p.support := by
+        intro z hz
+        by_contra hnot
+        have hsup : (p.concat hz).support.Nodup := by
+          rw [Walk.support_concat]
+          exact hp.support_nodup.append (List.nodup_singleton z) (by
+            intro w hw hzw
+            simp only [List.mem_singleton] at hzw
+            exact hnot (hzw ▸ hw))
+        have hpath : (p.concat hz).IsPath := Walk.IsPath.mk' hsup
+        have hle := hmax s z (p.concat hz) hpath
+        have hlt : p.length < (p.concat hz).length := by
+          rw [Walk.length_concat]
+          omega
+        omega
+      obtain ⟨a, ap, b, bp, hta, htap, htb, htbp, haap, hbbp, ha_ap, hb_bp, ha_b, ha_bp,
+          hap_b, hap_bp, hnab, hnabp, hnapb, hnapbp⟩ :=
+        nbhd_matching hclaw hno4 (h4 t)
+      have ha_mem : a ∈ p.support := hmem hta
+      have hap_mem : ap ∈ p.support := hmem htap
+      have hb_mem : b ∈ p.support := hmem htb
+      have hbp_mem : bp ∈ p.support := hmem htbp
+      let N4 : Finset V := insert a (insert ap (insert b {bp}))
+      have hcard4 : N4.card = 4 := by
+        have ha_out : a ∉ insert ap (insert b ({bp} : Finset V)) := by
+          simp only [Finset.mem_insert, Finset.mem_singleton, not_or]
+          exact ⟨ha_ap, ha_b, ha_bp⟩
+        have hap_out : ap ∉ insert b ({bp} : Finset V) := by
+          simp only [Finset.mem_insert, Finset.mem_singleton, not_or]
+          exact ⟨hap_b, hap_bp⟩
+        have hb_out : b ∉ ({bp} : Finset V) := by
+          simp only [Finset.mem_singleton]
+          exact hb_bp
+        rw [Finset.card_insert_of_notMem ha_out, Finset.card_insert_of_notMem hap_out,
+          Finset.card_insert_of_notMem hb_out, Finset.card_singleton]
+      have hNsub : N4 ⊆ G.neighborFinset t := by
+        intro z hz
+        dsimp [N4] at hz
+        simp only [Finset.mem_insert, Finset.mem_singleton] at hz
+        rcases hz with hza | hzap | hzb | hzbp
+        · rw [hza]
+          exact (mem_neighborFinset G t a).mpr hta
+        · rw [hzap]
+          exact (mem_neighborFinset G t ap).mpr htap
+        · rw [hzb]
+          exact (mem_neighborFinset G t b).mpr htb
+        · rw [hzbp]
+          exact (mem_neighborFinset G t bp).mpr htbp
+      have hNcard : (G.neighborFinset t).card = 4 := by
+        simp [SimpleGraph.card_neighborFinset_eq_degree, h4 t]
+      have hN : N4 = G.neighborFinset t :=
+        Finset.eq_of_subset_of_card_le hNsub (by simp [hcard4, hNcard])
+      have honly : ∀ {z : V}, G.Adj t z → z = a ∨ z = ap ∨ z = b ∨ z = bp := by
+        intro z hz
+        have hzN : z ∈ N4 := by
+          rw [hN]
+          exact (mem_neighborFinset G t z).mpr hz
+        dsimp [N4] at hzN
+        simpa only [Finset.mem_insert, Finset.mem_singleton] using hzN
+      let lengths : Set ℕ :=
+        {n | ∃ x y : V,
+          (((x = a ∨ x = ap) ∧ (y = b ∨ y = bp)) ∨
+            ((x = b ∨ x = bp) ∧ (y = a ∨ y = ap))) ∧
+          ∃ q : G.Walk x y, q.length = n ∧ t ∉ q.support}
+      have hlengths : lengths.Nonempty := by
+        have hia_get := p.getVert_support_idxOf ha_mem
+        have hib_get := p.getVert_support_idxOf hb_mem
+        have hia_lt : p.support.idxOf a < p.length := by
+          have hlt := List.idxOf_lt_length_of_mem ha_mem
+          rw [p.length_support] at hlt
+          by_contra hge
+          have hia_eq : p.support.idxOf a = p.length := by omega
+          have : a = t := by rw [← hia_get, hia_eq, p.getVert_length]
+          exact hta.ne this.symm
+        have hib_lt : p.support.idxOf b < p.length := by
+          have hlt := List.idxOf_lt_length_of_mem hb_mem
+          rw [p.length_support] at hlt
+          by_contra hge
+          have hib_eq : p.support.idxOf b = p.length := by omega
+          have : b = t := by rw [← hib_get, hib_eq, p.getVert_length]
+          exact htb.ne this.symm
+        have hia_le : p.support.idxOf a ≤ p.length := le_of_lt hia_lt
+        have hib_le : p.support.idxOf b ≤ p.length := le_of_lt hib_lt
+        by_cases hord : p.support.idxOf a ≤ p.support.idxOf b
+        · obtain ⟨q, hqlen, hqget⟩ := walk_between_indices p hord hib_le
+          have htq : t ∉ q.support := by
+            intro ht
+            obtain ⟨n, hn, hnle⟩ := (Walk.mem_support_iff_exists_getVert).mp ht
+            have hpn : p.getVert (p.support.idxOf a + n) = t := by
+              rw [← hqget hnle, hn]
+            have hbound : p.support.idxOf a + n ≤ p.support.idxOf b := by
+              have : n ≤ p.support.idxOf b - p.support.idxOf a := by rwa [hqlen] at hnle
+              omega
+            have hple : p.support.idxOf a + n ≤ p.length := le_trans hbound hib_le
+            have hend := (hp.getVert_eq_end_iff hple).mp hpn
+            omega
+          let q' := q.copy hia_get hib_get
+          refine ⟨q'.length, a, b, Or.inl ⟨Or.inl rfl, Or.inl rfl⟩, q', rfl, ?_⟩
+          rw [Walk.support_copy]
+          exact htq
+        · have hord' : p.support.idxOf b ≤ p.support.idxOf a := by omega
+          obtain ⟨q, hqlen, hqget⟩ := walk_between_indices p hord' hia_le
+          have htq : t ∉ q.support := by
+            intro ht
+            obtain ⟨n, hn, hnle⟩ := (Walk.mem_support_iff_exists_getVert).mp ht
+            have hpn : p.getVert (p.support.idxOf b + n) = t := by
+              rw [← hqget hnle, hn]
+            have hbound : p.support.idxOf b + n ≤ p.support.idxOf a := by
+              have : n ≤ p.support.idxOf a - p.support.idxOf b := by rwa [hqlen] at hnle
+              omega
+            have hple : p.support.idxOf b + n ≤ p.length := le_trans hbound hia_le
+            have hend := (hp.getVert_eq_end_iff hple).mp hpn
+            omega
+          let q' := q.copy hib_get hia_get
+          refine ⟨q'.length, b, a, Or.inr ⟨Or.inl rfl, Or.inl rfl⟩, q', rfl, ?_⟩
+          rw [Walk.support_copy]
+          exact htq
+      have hmin := Nat.sInf_mem hlengths
+      obtain ⟨x, y, hcross, q, hqlen, hqavoid⟩ := hmin
+      have hxt : G.Adj t x := by
+        rcases hcross with ⟨hx, _⟩ | ⟨hx, _⟩
+        · rcases hx with rfl | rfl
+          · exact hta
+          · exact htap
+        · rcases hx with rfl | rfl
+          · exact htb
+          · exact htbp
+      have hyt : G.Adj t y := by
+        rcases hcross with ⟨_, hy⟩ | ⟨_, hy⟩
+        · rcases hy with rfl | rfl
+          · exact htb
+          · exact htbp
+        · rcases hy with rfl | rfl
+          · exact hta
+          · exact htap
+      have hnadj : ¬ G.Adj x y := by
+        rcases hcross with ⟨hx, hy⟩ | ⟨hx, hy⟩
+        · rcases hx with rfl | rfl <;> rcases hy with rfl | rfl
+          · exact hnab
+          · exact hnabp
+          · exact hnapb
+          · exact hnapbp
+        · rcases hx with rfl | rfl <;> rcases hy with rfl | rfl
+          · exact fun h => hnab h.symm
+          · exact fun h => hnapb h.symm
+          · exact fun h => hnabp h.symm
+          · exact fun h => hnapbp h.symm
+      have hxy_ne : x ≠ y := by
+        intro h
+        rcases hcross with ⟨hx, hy⟩ | ⟨hx, hy⟩ <;>
+          rcases hx with rfl | rfl <;> rcases hy with rfl | rfl
+        · exact ha_b h
+        · exact ha_bp h
+        · exact hap_b h
+        · exact hap_bp h
+        · exact ha_b h.symm
+        · exact hap_b h.symm
+        · exact ha_bp h.symm
+        · exact hap_bp h.symm
+      have hpath : q.IsPath := by
+        rw [Walk.isPath_def]
+        by_contra hnd
+        rw [List.nodup_iff_injective_get] at hnd
+        obtain ⟨i, j, heq, hine⟩ := Function.not_injective_iff.mp hnd
+        have hij : i.1 ≠ j.1 := by
+          intro h
+          exact hine (Fin.ext h)
+        have hvi : q.getVert i.1 = q.support.get i := by
+          rw [← Walk.support_getElem_eq_getVert]
+          rfl
+        have hvj : q.getVert j.1 = q.support.get j := by
+          rw [← Walk.support_getElem_eq_getVert]
+          rfl
+        have heqv : q.getVert i.1 = q.getVert j.1 := by rw [hvi, hvj, heq]
+        have hi_le : i.1 ≤ q.length := by
+          have hlt : i.1 < q.support.length := i.isLt
+          have hlen : q.support.length = q.length + 1 := q.length_support
+          omega
+        have hj_le : j.1 ≤ q.length := by
+          have hlt : j.1 < q.support.length := j.isLt
+          have hlen : q.support.length = q.length + 1 := q.length_support
+          omega
+        rcases Nat.lt_or_gt_of_ne hij with hlt | hlt
+        · let left := q.take i.1
+          let right := (q.drop j.1).copy heqv.symm rfl
+          let q' := left.append right
+          have hlen' : q'.length = i.1 + (q.length - j.1) := by
+            rw [Walk.length_append, Walk.length_copy, Walk.take_length, Walk.drop_length]
+            omega
+          have hlt' : q'.length < q.length := by omega
+          have hav : t ∉ q'.support := by
+            intro ht
+            rw [Walk.support_append, Walk.support_copy, Walk.support_take,
+              Walk.drop_support_eq_support_drop_min] at ht
+            simp only [List.mem_append] at ht
+            rcases ht with ht | ht
+            · exact hqavoid (List.mem_of_mem_take ht)
+            · exact hqavoid (List.mem_of_mem_drop (List.mem_of_mem_tail ht))
+          have hmem' : q'.length ∈ lengths := ⟨x, y, hcross, q', rfl, hav⟩
+          have hle := Nat.sInf_le hmem'
+          rw [← hqlen] at hle
+          omega
+        · let left := q.take j.1
+          let right := (q.drop i.1).copy heqv rfl
+          let q' := left.append right
+          have hlen' : q'.length = j.1 + (q.length - i.1) := by
+            rw [Walk.length_append, Walk.length_copy, Walk.take_length, Walk.drop_length]
+            omega
+          have hlt' : q'.length < q.length := by omega
+          have hav : t ∉ q'.support := by
+            intro ht
+            rw [Walk.support_append, Walk.support_copy, Walk.support_take,
+              Walk.drop_support_eq_support_drop_min] at ht
+            simp only [List.mem_append] at ht
+            rcases ht with ht | ht
+            · exact hqavoid (List.mem_of_mem_take ht)
+            · exact hqavoid (List.mem_of_mem_drop (List.mem_of_mem_tail ht))
+          have hmem' : q'.length ∈ lengths := ⟨x, y, hcross, q', rfl, hav⟩
+          have hle := Nat.sInf_le hmem'
+          rw [← hqlen] at hle
+          omega
+      have hL3 : 3 ≤ q.length := by
+        have h0 : q.length ≠ 0 := by
+          intro h0
+          cases q with
+          | nil => exact hxy_ne rfl
+          | cons => simp [Walk.length_cons] at h0
+        have h1 : q.length ≠ 1 := by
+          intro h1
+          have hadj := q.adj_getVert_succ (by omega : 0 < q.length)
+          have h0v : q.getVert 0 = x := q.getVert_zero
+          have h1v : q.getVert 1 = y := by simpa [h1] using q.getVert_length
+          exact hnadj (by simpa [h0v, h1v] using hadj)
+        have h2 : q.length ≠ 2 := by
+          intro h2
+          have hadj0 := q.adj_getVert_succ (by omega : 0 < q.length)
+          have hadj1 := q.adj_getVert_succ (by omega : 1 < q.length)
+          have h0v : q.getVert 0 = x := q.getVert_zero
+          have h2v : q.getVert 2 = y := by simpa [h2] using q.getVert_length
+          have h12 : G.Adj (q.getVert 1) y := by simpa [h2v] using hadj1
+          have h01 : G.Adj x (q.getVert 1) := by simpa [h0v] using hadj0
+          have htm : t ≠ q.getVert 1 := by
+            intro htm
+            exact hqavoid (htm ▸ q.getVert_mem_support 1)
+          exact hno4 (exists_cycle_four_of_nodup hxt h01 h12 hyt.symm htm hxy_ne)
+        omega
+      have hmate_start : ∃ m : V, G.Adj x m ∧ G.Adj t m ∧ m ≠ y ∧ m ≠ x ∧
+          (((m = a ∨ m = ap) ∧ (y = b ∨ y = bp)) ∨
+            ((m = b ∨ m = bp) ∧ (y = a ∨ y = ap))) := by
+        rcases hcross with ⟨hx, hy⟩ | ⟨hx, hy⟩
+        · rcases hx with rfl | rfl <;> rcases hy with rfl | rfl
+          · exact ⟨ap, haap, htap, hap_b, ha_ap.symm, Or.inl ⟨Or.inr rfl, Or.inl rfl⟩⟩
+          · exact ⟨ap, haap, htap, hap_bp, ha_ap.symm, Or.inl ⟨Or.inr rfl, Or.inr rfl⟩⟩
+          · exact ⟨a, haap.symm, hta, ha_b, ha_ap, Or.inl ⟨Or.inl rfl, Or.inl rfl⟩⟩
+          · exact ⟨a, haap.symm, hta, ha_bp, ha_ap, Or.inl ⟨Or.inl rfl, Or.inr rfl⟩⟩
+        · rcases hx with rfl | rfl <;> rcases hy with rfl | rfl
+          · exact ⟨bp, hbbp, htbp, ha_bp.symm, hb_bp.symm, Or.inr ⟨Or.inr rfl, Or.inl rfl⟩⟩
+          · exact ⟨bp, hbbp, htbp, hap_bp.symm, hb_bp.symm, Or.inr ⟨Or.inr rfl, Or.inr rfl⟩⟩
+          · exact ⟨b, hbbp.symm, htb, ha_b.symm, hb_bp, Or.inr ⟨Or.inl rfl, Or.inl rfl⟩⟩
+          · exact ⟨b, hbbp.symm, htb, hap_b.symm, hb_bp, Or.inr ⟨Or.inl rfl, Or.inr rfl⟩⟩
+      have hmate_end : ∃ m : V, G.Adj y m ∧ G.Adj t m ∧ m ≠ x ∧ m ≠ y ∧
+          (((x = a ∨ x = ap) ∧ (m = b ∨ m = bp)) ∨
+            ((x = b ∨ x = bp) ∧ (m = a ∨ m = ap))) := by
+        rcases hcross with ⟨hx, hy⟩ | ⟨hx, hy⟩
+        · rcases hx with rfl | rfl <;> rcases hy with rfl | rfl
+          · exact ⟨bp, hbbp, htbp, ha_bp.symm, hb_bp.symm, Or.inl ⟨Or.inl rfl, Or.inr rfl⟩⟩
+          · exact ⟨b, hbbp.symm, htb, ha_b.symm, hb_bp, Or.inl ⟨Or.inl rfl, Or.inl rfl⟩⟩
+          · exact ⟨bp, hbbp, htbp, hap_bp.symm, hb_bp.symm, Or.inl ⟨Or.inr rfl, Or.inr rfl⟩⟩
+          · exact ⟨b, hbbp.symm, htb, hap_b.symm, hb_bp, Or.inl ⟨Or.inr rfl, Or.inl rfl⟩⟩
+        · rcases hx with rfl | rfl <;> rcases hy with rfl | rfl
+          · exact ⟨ap, haap, htap, hap_b, ha_ap.symm, Or.inr ⟨Or.inl rfl, Or.inr rfl⟩⟩
+          · exact ⟨a, haap.symm, hta, ha_b, ha_ap, Or.inr ⟨Or.inl rfl, Or.inl rfl⟩⟩
+          · exact ⟨ap, haap, htap, hap_bp, ha_ap.symm, Or.inr ⟨Or.inr rfl, Or.inr rfl⟩⟩
+          · exact ⟨a, haap.symm, hta, ha_bp, ha_ap, Or.inr ⟨Or.inr rfl, Or.inl rfl⟩⟩
+      obtain ⟨mx, hxmx, htmx, hmxy, hmmx, hcrossx⟩ := hmate_start
+      obtain ⟨my, hymy, htmy, hmyx, hmmy, hcrossy⟩ := hmate_end
+      have hmx_out : mx ∉ q.support := by
+        intro hmx
+        obtain ⟨n, hn, hnle⟩ := (Walk.mem_support_iff_exists_getVert).mp hmx
+        have hn0 : n ≠ 0 := by
+          intro h
+          exact hmmx (by rw [← hn, h, q.getVert_zero])
+        have hnL : n ≠ q.length := by
+          intro h
+          exact hmxy (by rw [← hn, h, q.getVert_length])
+        have hnpos : 0 < n := by omega
+        have hnlt : n < q.length := by omega
+        let q2 := (q.drop n).copy hn rfl
+        have hlen2 : q2.length = q.length - n := by
+          rw [Walk.length_copy, Walk.drop_length]
+        have hlt2 : q2.length < q.length := by omega
+        have hav : t ∉ q2.support := by
+          intro ht
+          rw [Walk.support_copy, Walk.drop_support_eq_support_drop_min] at ht
+          exact hqavoid (List.mem_of_mem_drop ht)
+        have hmem2 : q2.length ∈ lengths := ⟨mx, y, hcrossx, q2, rfl, hav⟩
+        have hle := Nat.sInf_le hmem2
+        rw [← hqlen] at hle
+        omega
+      have hmy_out : my ∉ q.support := by
+        intro hmy
+        obtain ⟨n, hn, hnle⟩ := (Walk.mem_support_iff_exists_getVert).mp hmy
+        have hn0 : n ≠ 0 := by
+          intro h
+          exact hmyx (by rw [← hn, h, q.getVert_zero])
+        have hnL : n ≠ q.length := by
+          intro h
+          exact hmmy (by rw [← hn, h, q.getVert_length])
+        have hnpos : 0 < n := by omega
+        have hnlt : n < q.length := by omega
+        let q2 := (q.take n).copy rfl hn
+        have hlen2 : q2.length = n := by
+          rw [Walk.length_copy, Walk.take_length]
+          omega
+        have hlt2 : q2.length < q.length := by omega
+        have hav : t ∉ q2.support := by
+          intro ht
+          rw [Walk.support_copy, Walk.support_take] at ht
+          exact hqavoid (List.mem_of_mem_take ht)
+        have hmem2 : q2.length ∈ lengths := ⟨x, my, hcrossy, q2, rfl, hav⟩
+        have hle := Nat.sInf_le hmem2
+        rw [← hqlen] at hle
+        omega
+      have hmxmy : mx ≠ my := by
+        intro hmxmy
+        rcases hcross with ⟨hx, hy⟩ | ⟨hx, hy⟩
+        · have hmxL : mx = a ∨ mx = ap := by
+            rcases hcrossx with ⟨hm, _⟩ | ⟨_, hy'⟩
+            · exact hm
+            · exact False.elim (by
+                rcases hy with h1 | h1 <;> rcases hy' with h2 | h2
+                · exact ha_b (h2.symm.trans h1)
+                · exact hap_b (h2.symm.trans h1)
+                · exact ha_bp (h2.symm.trans h1)
+                · exact hap_bp (h2.symm.trans h1))
+          have hmyR : my = b ∨ my = bp := by
+            rcases hcrossy with ⟨_, hm⟩ | ⟨hx', _⟩
+            · exact hm
+            · exact False.elim (by
+                rcases hx with h1 | h1 <;> rcases hx' with h2 | h2
+                · exact ha_b (h1.symm.trans h2)
+                · exact ha_bp (h1.symm.trans h2)
+                · exact hap_b (h1.symm.trans h2)
+                · exact hap_bp (h1.symm.trans h2))
+          rcases hmxL with rfl | rfl <;> rcases hmyR with rfl | rfl
+          · exact ha_b hmxmy
+          · exact ha_bp hmxmy
+          · exact hap_b hmxmy
+          · exact hap_bp hmxmy
+        · have hmxR : mx = b ∨ mx = bp := by
+            rcases hcrossx with ⟨_, hy'⟩ | ⟨hm, _⟩
+            · exact False.elim (by
+                rcases hy with h1 | h1 <;> rcases hy' with h2 | h2
+                · exact ha_b (h1.symm.trans h2)
+                · exact ha_bp (h1.symm.trans h2)
+                · exact hap_b (h1.symm.trans h2)
+                · exact hap_bp (h1.symm.trans h2))
+            · exact hm
+          have hmyL : my = a ∨ my = ap := by
+            rcases hcrossy with ⟨hx', _⟩ | ⟨_, hm⟩
+            · exact False.elim (by
+                rcases hx with h1 | h1 <;> rcases hx' with h2 | h2
+                · exact ha_b (h2.symm.trans h1)
+                · exact hap_b (h2.symm.trans h1)
+                · exact ha_bp (h2.symm.trans h1)
+                · exact hap_bp (h2.symm.trans h1))
+            · exact hm
+          rcases hmxR with rfl | rfl <;> rcases hmyL with rfl | rfl
+          · exact ha_b hmxmy.symm
+          · exact hap_b hmxmy.symm
+          · exact ha_bp hmxmy.symm
+          · exact hap_bp hmxmy.symm
+      let M4 : Finset V := insert x (insert mx (insert y {my}))
+      have hMcard : M4.card = 4 := by
+        have hx_out : x ∉ insert mx (insert y ({my} : Finset V)) := by
+          simp only [Finset.mem_insert, Finset.mem_singleton, not_or]
+          exact ⟨hmmx.symm, hxy_ne, hmyx.symm⟩
+        have hmx_out : mx ∉ insert y ({my} : Finset V) := by
+          simp only [Finset.mem_insert, Finset.mem_singleton, not_or]
+          exact ⟨hmxy, hmxmy⟩
+        have hy_out : y ∉ ({my} : Finset V) := by
+          simp only [Finset.mem_singleton]
+          exact hmmy.symm
+        rw [Finset.card_insert_of_notMem hx_out, Finset.card_insert_of_notMem hmx_out,
+          Finset.card_insert_of_notMem hy_out, Finset.card_singleton]
+      have hxN : x ∈ N4 := by
+        rw [hN]
+        exact (mem_neighborFinset G t x).mpr hxt
+      have hmxN : mx ∈ N4 := by
+        rw [hN]
+        exact (mem_neighborFinset G t mx).mpr htmx
+      have hyN : y ∈ N4 := by
+        rw [hN]
+        exact (mem_neighborFinset G t y).mpr hyt
+      have hmyN : my ∈ N4 := by
+        rw [hN]
+        exact (mem_neighborFinset G t my).mpr htmy
+      have hMsub : M4 ⊆ N4 := by
+        intro z hz
+        dsimp [M4] at hz
+        simp only [Finset.mem_insert, Finset.mem_singleton] at hz
+        rcases hz with hz | hz | hz | hz
+        · rw [hz]; exact hxN
+        · rw [hz]; exact hmxN
+        · rw [hz]; exact hyN
+        · rw [hz]; exact hmyN
+      have hMeq : M4 = N4 :=
+        Finset.eq_of_subset_of_card_le hMsub (by simp [hMcard, hcard4])
+      have hinternal : ∀ {n : ℕ}, 0 < n → n < q.length → ¬ G.Adj t (q.getVert n) := by
+        intro n hn0 hnlt hadj
+        have hzM : q.getVert n ∈ M4 := by
+          rw [hMeq, hN]
+          exact (mem_neighborFinset G t (q.getVert n)).mpr hadj
+        dsimp [M4] at hzM
+        simp only [Finset.mem_insert, Finset.mem_singleton] at hzM
+        have hmemn : q.getVert n ∈ q.support := q.getVert_mem_support n
+        rcases hzM with hz | hz | hz | hz
+        · have := (hpath.getVert_eq_start_iff (le_of_lt hnlt)).mp hz
+          omega
+        · exact hmx_out (hz ▸ hmemn)
+        · have := (hpath.getVert_eq_end_iff (le_of_lt hnlt)).mp hz
+          omega
+        · exact hmy_out (hz ▸ hmemn)
+      have hginj : ∀ {i j : ℕ}, i ≤ q.length → j ≤ q.length →
+          q.getVert i = q.getVert j → i = j := by
+        intro i j hi hj heq
+        have hnd := hpath.support_nodup
+        rw [List.nodup_iff_injective_get] at hnd
+        have hlenS := q.length_support
+        have hi' : i < q.support.length := by omega
+        have hj' : j < q.support.length := by omega
+        have hgi : q.support.get ⟨i, hi'⟩ = q.getVert i := by
+          simpa using (congrFun q.getVert_comp_val_eq_get_support ⟨i, hi'⟩).symm
+        have hgj : q.support.get ⟨j, hj'⟩ = q.getVert j := by
+          simpa using (congrFun q.getVert_comp_val_eq_get_support ⟨j, hj'⟩).symm
+        have hgets : q.support.get ⟨i, hi'⟩ = q.support.get ⟨j, hj'⟩ := by
+          rw [hgi, hgj]
+          exact heq
+        exact congrArg Fin.val (hnd hgets)
+      let E := q.length + 1
+      let vert : ℕ → V := fun i => if i = 0 then t else q.getVert (i - 1)
+      have hvert0 : vert 0 = t := by simp [vert]
+      have hvert_pos : ∀ i, i ≠ 0 → vert i = q.getVert (i - 1) := by
+        intro i hi
+        simp [vert, hi]
+      have hvert_succ : ∀ i, vert (i + 1) = q.getVert i := by
+        intro i
+        simp [vert]
+      have hvert_y : vert E = y := by
+        simp [E, vert, q.getVert_length]
+      have hvert_x : vert 1 = x := by
+        simp [vert, q.getVert_zero]
+      have hedge : ∀ e, e < E → G.Adj (vert e) (vert (e + 1)) := by
+        intro e he
+        by_cases he0 : e = 0
+        · simpa [he0, hvert0, hvert_succ] using hxt
+        · have hidx : e - 1 < q.length := by dsimp [E] at he; omega
+          have hadj := q.adj_getVert_succ hidx
+          have hstep : (e - 1) + 1 = e := by omega
+          simpa [hvert_pos e he0, hvert_succ, hstep] using hadj
+      have hcommon_all : ∀ e, e < E →
+          ∃ z, G.Adj (vert e) z ∧ G.Adj (vert (e + 1)) z := by
+        intro e he
+        by_cases he0 : e = 0
+        · refine ⟨mx, ?_, ?_⟩
+          · simpa [he0, hvert0] using htmx
+          · simpa [he0, hvert_x] using hxmx
+        · exact exists_common_neighbor hclaw hno4 (hedge e he) (h4 (vert e))
+      let apex : ℕ → V := fun e =>
+        if he : e < E then Classical.choose (hcommon_all e he) else t
+      have hapex_adj : ∀ e, (he : e < E) →
+          G.Adj (vert e) (apex e) ∧ G.Adj (vert (e + 1)) (apex e) := by
+        intro e he
+        simpa [apex, he] using Classical.choose_spec (hcommon_all e he)
+      have hapex0 : apex 0 = mx := by
+        have hadj := hapex_adj 0 (by dsimp [E]; omega)
+        exact (common_neighbor_eq hno4 hxt htmx hxmx
+          (by simpa [hvert0] using hadj.1) (by simpa [hvert_x] using hadj.2)).symm
+      have hfresh : ∀ e j, e < E → j ≤ E → apex e ≠ vert j := by
+        intro e j he hj heq
+        by_cases he0 : e = 0
+        · have hmxj : mx = vert j := by simpa [hapex0, he0] using heq
+          by_cases hj0 : j = 0
+          · exact htmx.ne (by simpa [hj0, hvert0] using hmxj.symm)
+          · exact hmx_out (by
+              rw [hmxj, hvert_pos j hj0]
+              exact q.getVert_mem_support (j - 1))
+        · have hadj := hapex_adj e he
+          by_cases hj0 : j = 0
+          · by_cases he1 : e = 1
+            · have hright : G.Adj t (q.getVert 1) := by
+                have h := hadj.2.symm
+                rw [heq, hj0, hvert0, he1] at h
+                simpa [hvert_succ] using h
+              exact hinternal (by omega : 0 < 1) (by omega : 1 < q.length) hright
+            · have hleft : G.Adj t (q.getVert (e - 1)) := by
+                have h := hadj.1.symm
+                rw [heq, hj0, hvert0] at h
+                simpa [hvert_pos e he0] using h
+              exact hinternal (by dsimp [E] at he; omega) (by dsimp [E] at he; omega) hleft
+          · have hzL : G.Adj (q.getVert (e - 1)) (q.getVert (j - 1)) := by
+              simpa [hvert_pos e he0, hvert_pos j hj0, heq] using hadj.1
+            have hzR : G.Adj (q.getVert e) (q.getVert (j - 1)) := by
+              simpa [hvert_succ, hvert_pos j hj0, heq] using hadj.2
+            have hk_ne : j - 1 ≠ e - 1 := by
+              intro hk
+              exact G.irrefl (v := q.getVert (e - 1)) (by simpa [hk] using hzL)
+            have hk_ne1 : j - 1 ≠ e := by
+              intro hk
+              exact G.irrefl (v := q.getVert e) (by simpa [hk] using hzR)
+            have hkL : j - 1 ≤ q.length := by dsimp [E] at hj; omega
+            rcases Nat.lt_or_gt_of_ne hk_ne with hlt | hgt
+            · have hadjW : G.Adj (q.getVert (j - 1)) (q.getVert e) := hzR.symm
+              let w := (q.take (j - 1)).append (Walk.cons hadjW (q.drop e))
+              have hltw : w.length < q.length := by
+                rw [Walk.length_append, Walk.length_cons, Walk.take_length, Walk.drop_length,
+                  Nat.min_eq_left hkL]
+                dsimp [E] at he hj
+                omega
+              have hav : t ∉ w.support := by
+                intro ht
+                rw [Walk.support_append, Walk.support_cons, Walk.support_take,
+                  Walk.drop_support_eq_support_drop_min] at ht
+                simp only [List.mem_append] at ht
+                rcases ht with ht | ht
+                · exact hqavoid (List.mem_of_mem_take ht)
+                · exact hqavoid (List.mem_of_mem_drop ht)
+              have hmemw : w.length ∈ lengths := ⟨x, y, hcross, w, rfl, hav⟩
+              have hle := Nat.sInf_le hmemw
+              rw [← hqlen] at hle
+              omega
+            · have hgt1 : e < j - 1 := by omega
+              have hadjW : G.Adj (q.getVert (e - 1)) (q.getVert (j - 1)) := hzL
+              let w := (q.take (e - 1)).append (Walk.cons hadjW (q.drop (j - 1)))
+              have hiL : e - 1 ≤ q.length := by dsimp [E] at he; omega
+              have hltw : w.length < q.length := by
+                rw [Walk.length_append, Walk.length_cons, Walk.take_length, Walk.drop_length,
+                  Nat.min_eq_left hiL]
+                dsimp [E] at he hj
+                omega
+              have hav : t ∉ w.support := by
+                intro ht
+                rw [Walk.support_append, Walk.support_cons, Walk.support_take,
+                  Walk.drop_support_eq_support_drop_min] at ht
+                simp only [List.mem_append] at ht
+                rcases ht with ht | ht
+                · exact hqavoid (List.mem_of_mem_take ht)
+                · exact hqavoid (List.mem_of_mem_drop ht)
+              have hmemw : w.length ∈ lengths := ⟨x, y, hcross, w, rfl, hav⟩
+              have hle := Nat.sInf_le hmemw
+              rw [← hqlen] at hle
+              omega
+      have hvert_inj : ∀ i j, i ≤ E → j ≤ E → vert i = vert j → i = j := by
+        intro i j hi hj heq
+        by_cases hi0 : i = 0 <;> by_cases hj0 : j = 0
+        · omega
+        · have hmem := q.getVert_mem_support (j - 1)
+          rw [← hvert_pos j hj0, ← heq, hi0, hvert0] at hmem
+          exact (hqavoid hmem).elim
+        · have hmem := q.getVert_mem_support (i - 1)
+          rw [← hvert_pos i hi0, heq, hj0, hvert0] at hmem
+          exact (hqavoid hmem).elim
+        · have hiL : i - 1 ≤ q.length := by dsimp [E] at hi; omega
+          have hjL : j - 1 ≤ q.length := by dsimp [E] at hj; omega
+          have := hginj hiL hjL (by rw [← hvert_pos i hi0, ← hvert_pos j hj0, heq])
+          omega
+      have hapex_lt : ∀ {i j}, i < E → j < E → i < j → apex i = apex j → False := by
+        intro i j hi hj hij heq
+        have hgap : j = i + 1 ∨ j = i + 2 ∨ j = i + 3 ∨ i + 4 ≤ j := by omega
+        rcases hgap with hj1 | hj2 | hj3 | hj4
+        · have h12 : G.Adj (apex i) (vert (i + 2)) := by
+            have h := (hapex_adj j hj).2.symm
+            rw [← heq] at h
+            have : j + 1 = i + 2 := by omega
+            simpa [this] using h
+          have h02 : vert i ≠ vert (i + 2) := by
+            intro h
+            exact absurd (hvert_inj i (i + 2) (by omega) (by omega) h) (by omega)
+          exact hno4 (exists_cycle_four_of_nodup (hapex_adj i hi).1 h12
+            ((hedge (i + 1) (by omega)).symm) ((hedge i hi).symm) h02
+            (hfresh i (i + 1) hi (by omega)))
+        · have h12 : G.Adj (apex i) (vert (i + 2)) := by
+            have h := (hapex_adj j hj).1.symm
+            rw [← heq, hj2] at h
+            exact h
+          have h02 : vert i ≠ vert (i + 2) := by
+            intro h
+            exact absurd (hvert_inj i (i + 2) (by omega) (by omega) h) (by omega)
+          exact hno4 (exists_cycle_four_of_nodup (hapex_adj i hi).1 h12
+            ((hedge (i + 1) (by omega)).symm) ((hedge i hi).symm) h02
+            (hfresh i (i + 1) hi (by omega)))
+        · have h12 : G.Adj (apex i) (vert (i + 3)) := by
+            have h := (hapex_adj j hj).1.symm
+            rw [← heq, hj3] at h
+            exact h
+          have h02 : vert (i + 1) ≠ vert (i + 3) := by
+            intro h
+            exact absurd (hvert_inj (i + 1) (i + 3) (by omega) (by omega) h) (by omega)
+          exact hno4 (exists_cycle_four_of_nodup (hapex_adj i hi).2 h12
+            ((hedge (i + 2) (by omega)).symm) ((hedge (i + 1) (by omega)).symm) h02
+            (hfresh i (i + 2) hi (by omega)))
+        · have hadj1 : G.Adj (q.getVert i) (apex i) := by
+            simpa [hvert_succ] using (hapex_adj i hi).2
+          have hadj2 : G.Adj (apex i) (q.getVert (j - 1)) := by
+            have h := (hapex_adj j hj).1.symm
+            rw [← heq] at h
+            simpa [hvert_pos j (by omega)] using h
+          let w := (q.take i).append
+            (Walk.cons hadj1 (Walk.cons hadj2 (q.drop (j - 1))))
+          have hiL : i ≤ q.length := by dsimp [E] at hi; omega
+          have hltw : w.length < q.length := by
+            rw [Walk.length_append, Walk.length_cons, Walk.length_cons, Walk.take_length,
+              Walk.drop_length, Nat.min_eq_left hiL]
+            dsimp [E] at hi hj
+            omega
+          have hav : t ∉ w.support := by
+            intro ht
+            have hor : t ∈ List.take (i + 1) q.support ∨ t = apex i ∨
+                t ∈ List.drop (min (j - 1) q.length) q.support := by
+              rw [Walk.support_append, Walk.support_cons, Walk.support_cons, Walk.support_take,
+                Walk.drop_support_eq_support_drop_min] at ht
+              simpa [List.mem_append, List.tail_cons, List.mem_cons] using ht
+            exact hor.elim (fun ht => hqavoid (List.mem_of_mem_take ht)) (fun ht =>
+              ht.elim (fun ht => hfresh i 0 hi (by dsimp [E]; omega) (ht.symm.trans hvert0))
+                (fun ht => hqavoid (List.mem_of_mem_drop ht)))
+          have hmemw : w.length ∈ lengths := ⟨x, y, hcross, w, rfl, hav⟩
+          have hle := Nat.sInf_le hmemw
+          rw [← hqlen] at hle
+          omega
+      have hapex_inj : ∀ i j, i < E → j < E → apex i = apex j → i = j := by
+        intro i j hi hj heq
+        by_contra hne
+        rcases Nat.lt_or_gt_of_ne hne with hij | hij
+        · exact hapex_lt hi hj hij heq
+        · exact hapex_lt hj hi hij heq.symm
+      have hs1 : 1 ≤ q.length + 2 := by omega
+      obtain ⟨k, hkge, hkle⟩ := exists_pow_two_between (q.length + 2) hs1
+      have hk2 : 2 ≤ k := by
+        have h5 : 5 ≤ 2 ^ k := by omega
+        by_contra hk
+        have : k ≤ 1 := by omega
+        interval_cases k <;> omega
+      let extra := 2 ^ k - (q.length + 2)
+      have hextra_le : extra ≤ q.length + 2 := by
+        dsimp [extra]
+        omega
+      let m := min extra E
+      have hmE : m ≤ E := Nat.min_le_right _ _
+      have hapex1 : ∀ e, e < m → G.Adj (vert e) (apex e) :=
+        fun e he => (hapex_adj e (lt_of_lt_of_le he hmE)).1
+      have hapex2 : ∀ e, e < m → G.Adj (apex e) (vert (e + 1)) :=
+        fun e he => ((hapex_adj e (lt_of_lt_of_le he hmE)).2).symm
+      have hinj_m : ∀ i j, i < m → j < m → apex i = apex j → i = j :=
+        fun i j hi hj heq =>
+          hapex_inj i j (lt_of_lt_of_le hi hmE) (lt_of_lt_of_le hj hmE) heq
+      have hfresh_m : ∀ i j, i < m → j ≤ E → apex i ≠ vert j :=
+        fun i j hi hj => hfresh i j (lt_of_lt_of_le hi hmE) hj
+      obtain ⟨lst, hne_lst, hhead, hlast, hchain, hnodup, hlen, hlst⟩ :=
+        exists_detour_list vert apex m E hmE hedge hapex1 hapex2 hvert_inj hinj_m hfresh_m
+      let w0 := Walk.ofSupport lst hne_lst hchain
+      let w := w0.copy (hhead.trans hvert0) (hlast.trans hvert_y)
+      have hwpath : w.IsPath := by
+        rw [Walk.isPath_def, Walk.support_copy, Walk.support_ofSupport]
+        exact hnodup
+      have hlenw : w.length = E + m := by
+        rw [Walk.length_copy, Walk.length_ofSupport, hlen]
+        omega
+      have ht_once : t ∉ lst.tail := by
+        have hsplit := List.cons_head_tail hne_lst
+        rw [hhead.trans hvert0] at hsplit
+        rw [← hsplit] at hnodup
+        exact (List.nodup_cons.mp hnodup).1
+      by_cases hsmall : extra ≤ E
+      · have hm : m = extra := Nat.min_eq_left hsmall
+        let close : G.Walk y t := Walk.cons hyt.symm Walk.nil
+        have hclose : close.IsPath := by
+          rw [Walk.isPath_def]
+          dsimp [close]
+          rw [List.nodup_cons]
+          refine ⟨by simp [List.mem_singleton, hyt.ne.symm], List.nodup_singleton _⟩
+        have hdis : w.support.tail.Disjoint close.support.tail := by
+          dsimp [close]
+          rw [Walk.support_copy, Walk.support_ofSupport]
+          intro z hz1 hz2
+          have hz2' : z = t := by simpa [List.mem_singleton] using hz2
+          exact ht_once (hz2' ▸ hz1)
+        have htot : (w.append close).length = 2 ^ k := by
+          rw [Walk.length_append, Walk.length_cons, Walk.length_nil, hlenw, hm]
+          dsimp [E, extra]
+          omega
+        exact ⟨k, t, w.append close, hk2,
+          hwpath.isCycle_append hclose hdis (Or.inl (by rw [hlenw]; omega)), htot⟩
+      · have hextra_eq : extra = E + 1 := by
+          dsimp [E, extra] at hsmall ⊢
+          omega
+        have hm : m = E := Nat.min_eq_right (by rw [hextra_eq]; omega)
+        have hmy_vert : ∀ j, j ≤ E → my ≠ vert j := by
+          intro j hj heqv
+          by_cases hj0 : j = 0
+          · exact htmy.ne (by simpa [hj0, hvert0] using heqv.symm)
+          · exact hmy_out (by
+              rw [heqv, hvert_pos j hj0]
+              exact q.getVert_mem_support (j - 1))
+        have hmy_apex : ∀ i, i < E → my ≠ apex i := by
+          intro i hi heqv
+          by_cases hi0 : i = 0
+          · exact hmxmy (by simpa [hapex0, hi0] using heqv.symm)
+          · by_cases hilast : i = q.length
+            · have h23 : G.Adj (q.getVert (q.length - 1)) my := by
+                have h := (hapex_adj i hi).1
+                rw [← heqv, hilast] at h
+                simpa [hvert_pos q.length (by omega)] using h
+              have h12 : G.Adj y (q.getVert (q.length - 1)) := by
+                have h := (hedge i (by rw [hilast]; dsimp [E]; omega)).symm
+                rw [hilast] at h
+                dsimp [E] at hvert_y
+                simpa [hvert_y, hvert_pos q.length (by omega)] using h
+              have h02 : t ≠ q.getVert (q.length - 1) := by
+                intro h
+                exact hqavoid (h ▸ q.getVert_mem_support (q.length - 1))
+              exact hno4 (exists_cycle_four_of_nodup hyt h12 h23 htmy.symm h02 hmmy.symm)
+            · have hadjmy : G.Adj (q.getVert (i - 1)) my := by
+                have h := (hapex_adj i hi).1
+                rw [← heqv] at h
+                simpa [hvert_pos i hi0] using h
+              let wmy := (q.take (i - 1)).append (Walk.cons hadjmy Walk.nil)
+              have hiL : i - 1 ≤ q.length := by dsimp [E] at hi; omega
+              have hltw : wmy.length < q.length := by
+                rw [Walk.length_append, Walk.length_cons, Walk.length_nil, Walk.take_length,
+                  Nat.min_eq_left hiL]
+                dsimp [E] at hi
+                omega
+              have hav : t ∉ wmy.support := by
+                intro ht
+                rw [Walk.support_append, Walk.support_cons, Walk.support_nil,
+                  Walk.support_take] at ht
+                simp only [List.mem_append, List.tail_cons, List.mem_singleton] at ht
+                rcases ht with ht | ht
+                · exact hqavoid (List.mem_of_mem_take ht)
+                · exact htmy.ne ht
+              have hmemw : wmy.length ∈ lengths := ⟨x, my, hcrossy, wmy, rfl, hav⟩
+              have hle := Nat.sInf_le hmemw
+              rw [← hqlen] at hle
+              omega
+        have hmy_lst : my ∉ lst := by
+          intro hmy
+          rcases hlst my hmy with ⟨j, hj, hjv⟩ | ⟨i, hi, hia⟩
+          · exact hmy_vert j hj hjv
+          · exact hmy_apex i (lt_of_lt_of_le hi hmE) hia
+        let close : G.Walk y t := Walk.cons hymy (Walk.cons htmy.symm Walk.nil)
+        have hclose : close.IsPath := by
+          rw [Walk.isPath_def]
+          dsimp [close]
+          rw [List.nodup_cons]
+          refine ⟨?_, ?_⟩
+          · simp [List.mem_cons, List.mem_singleton, hmmy.symm, hyt.ne.symm]
+          · rw [List.nodup_cons]
+            refine ⟨by simp [List.mem_singleton, htmy.ne.symm], List.nodup_singleton _⟩
+        have hdis : w.support.tail.Disjoint close.support.tail := by
+          dsimp [close]
+          rw [Walk.support_copy, Walk.support_ofSupport]
+          intro z hz1 hz2
+          simp only [List.mem_cons, List.mem_singleton, List.not_mem_nil, or_false] at hz2
+          rcases hz2 with hz2 | hz2
+          · exact hmy_lst (hz2 ▸ List.mem_of_mem_tail hz1)
+          · exact ht_once (hz2 ▸ hz1)
+        have htot : (w.append close).length = 2 ^ k := by
+          rw [Walk.length_append, Walk.length_cons, Walk.length_cons, Walk.length_nil, hlenw, hm]
+          dsimp [E]
+          have hsum : (q.length + 2) + (2 ^ k - (q.length + 2)) = 2 ^ k :=
+            Nat.add_sub_of_le hkge
+          have hex : 2 ^ k - (q.length + 2) = q.length + 2 := by
+            dsimp [extra] at hextra_eq
+            dsimp [E] at hextra_eq
+            exact hextra_eq
+          omega
+        exact ⟨k, t, w.append close, hk2,
+          hwpath.isCycle_append hclose hdis (Or.inl (by rw [hlenw]; omega)), htot⟩
+
 def H1 : Prop :=
   ∀ (V : Type) (G : SimpleGraph V) [Fintype V] [DecidableRel G.Adj],
     3 ≤ G.minDegree →
@@ -2668,7 +3924,11 @@ def H1 : Prop :=
         (∃ t : V, t ≠ b ∧ G.Adj x t ∧ G.Adj a t) ∧
         (∃ s : V, s ≠ a ∧ G.Adj x s ∧ G.Adj b s)) ∨
       ((∀ p q : V, G.edist p q ≤ 3) ∧
-        ∃ u v : V, G.Adj u v ∧ (∀ t : V, ¬ (G.Adj u t ∧ G.Adj v t)))) →
+        ∃ u v : V, G.Adj u v ∧ (∀ t : V, ¬ (G.Adj u t ∧ G.Adj v t))) ∨
+      (4 ≤ G.minDegree ∧
+        ∀ v a b c : V, G.Adj v a → G.Adj v b → G.Adj v c →
+          a ≠ b → a ≠ c → b ≠ c →
+          G.Adj a b ∨ G.Adj a c ∨ G.Adj b c)) →
     ∃ (k : ℕ) (v : V) (c : G.Walk v v), 2 ≤ k ∧ c.IsCycle ∧ c.length = 2 ^ k
 
 def H2 : Prop :=
@@ -2682,7 +3942,11 @@ def H2 : Prop :=
           (∃ t : V, t ≠ b ∧ G.Adj x t ∧ G.Adj a t) ∧
           (∃ s : V, s ≠ a ∧ G.Adj x s ∧ G.Adj b s)) ∨
         ((∀ p q : V, G.edist p q ≤ 3) ∧
-          ∃ u v : V, G.Adj u v ∧ (∀ t : V, ¬ (G.Adj u t ∧ G.Adj v t)))) →
+          ∃ u v : V, G.Adj u v ∧ (∀ t : V, ¬ (G.Adj u t ∧ G.Adj v t))) ∨
+        (4 ≤ G.minDegree ∧
+          ∀ v a b c : V, G.Adj v a → G.Adj v b → G.Adj v c →
+            a ≠ b → a ≠ c → b ≠ c →
+            G.Adj a b ∨ G.Adj a c ∨ G.Adj b c)) →
     ∃ (k : ℕ) (v : V) (c : G.Walk v v), 2 ≤ k ∧ c.IsCycle ∧ c.length = 2 ^ k
 
 theorem degree_four_diameter_three
@@ -2697,7 +3961,8 @@ theorem degree_four_diameter_three
 theorem degree_or_triangles : H1 := by
   intro V G _ _ hmin hsplit
   classical
-  rcases hsplit with ⟨h4, hdist⟩ | ⟨x, a, b, hx, hxa, hxb, hab, ht, hs⟩ | ⟨hdist, u, v, huv, hnotri⟩
+  rcases hsplit with ⟨h4, hdist⟩ | ⟨x, a, b, hx, hxa, hxb, hab, ht, hs⟩ |
+      ⟨hdist, u, v, huv, hnotri⟩ | ⟨h4, hclaw⟩
   · exact degree_four_diameter_three G h4 hdist
   · obtain ⟨w, c, hc, hlen⟩ :=
       c4_of_degree_three_two_triangles hx hxa hxb hab ht hs
@@ -2713,6 +3978,7 @@ theorem degree_or_triangles : H1 := by
         hdegA hdegB hnotri
     · exact ⟨2, w, c, by decide, hc, by rw [hlen]; decide⟩
     · exact ⟨3, w, c, by decide, hc, by rw [hlen]; decide⟩
+  · exact cycle_of_claw_free_min_degree_four h4 hclaw
 
 /-- Minimum degree at least 3 and pairwise distance at most 3 force a
 power-of-two cycle. Every edge lying in a triangle is included on the
@@ -2765,7 +4031,11 @@ theorem main : H1 → H2 → OMA.R_Erdos64_erdos_64_R3_H1_R3.H2 := by
           (∃ t : V, t ≠ b ∧ G.Adj x t ∧ G.Adj a t) ∧
           (∃ s : V, s ≠ a ∧ G.Adj x s ∧ G.Adj b s)) ∨
         ((∀ p q : V, G.edist p q ≤ 3) ∧
-          ∃ u v : V, G.Adj u v ∧ (∀ t : V, ¬ (G.Adj u t ∧ G.Adj v t)))
+          ∃ u v : V, G.Adj u v ∧ (∀ t : V, ¬ (G.Adj u t ∧ G.Adj v t))) ∨
+        (4 ≤ G.minDegree ∧
+          ∀ v a b c : V, G.Adj v a → G.Adj v b → G.Adj v c →
+            a ≠ b → a ≠ c → b ≠ c →
+            G.Adj a b ∨ G.Adj a c ∨ G.Adj b c)
   · exact high V G hdeg hstrong
   · exact rest V G hdeg hcut hfar hstrong
 
