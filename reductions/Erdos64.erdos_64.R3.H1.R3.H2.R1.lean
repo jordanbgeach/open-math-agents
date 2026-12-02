@@ -16,8 +16,8 @@ conclusion holds when both endpoints have degree 3, provided every other
 neighbour of either endpoint has degree at least 4. Neighbours of the
 pinned end may have degree 3. On the other end, any two adjacent
 neighbours have degree at least 4, and every bridge is pinned to one
-neighbour of the pinned end. Both neighbourhoods may consist of degree-3
-vertices when each neighbourhood is an independent set. The complementary
+neighbour of the pinned end. On either side, adjacent neighbours have
+degree at least 4. The complementary
 hypothesis keeps every remaining graph in this branch. -/
 
 namespace OMA.R_Erdos64_erdos_64_R3_H1_R3_H2_R1
@@ -1748,17 +1748,20 @@ theorem exists_cycle_four_or_eight_of_loose_edge
     exact hno ⟨w, c, hc, Or.inr hlen⟩
   exact case2_edge_not_in_triangle hdiam hno4 hno8 huv hdu hdv hside hnotri
 
-/-- Both neighbourhoods of a triangle-free edge may have degree 3 when each is an
-independent set and every distance is at most 3. -/
-theorem exists_cycle_four_or_eight_of_two_independent_sides
+/-- Both neighbourhoods of a triangle-free edge may meet in adjacent vertices of
+degree at least 4. A degree-3 neighbour on either side has no neighbour in its
+own side. Every distance is at most 3. -/
+theorem exists_cycle_four_or_eight_of_two_partner_sides
     (G : SimpleGraph V) [DecidableRel G.Adj]
     (hdiam : ∀ x y : V, G.edist x y ≤ 3)
     {u v : V} (huv : G.Adj u v)
     (hdu : 3 ≤ G.degree u) (hdv : 3 ≤ G.degree v)
     (hdegA : ∀ x : V, G.Adj u x → x ≠ v → 3 ≤ G.degree x)
-    (hindepA : ∀ x y : V, G.Adj u x → x ≠ v → G.Adj u y → y ≠ v → x ≠ y → ¬ G.Adj x y)
+    (hparA : ∀ x y : V, G.Adj u x → x ≠ v → G.Adj u y → y ≠ v → x ≠ y →
+      ¬ G.Adj x y ∨ 4 ≤ G.degree x)
     (hdegB : ∀ x : V, G.Adj v x → x ≠ u → 3 ≤ G.degree x)
-    (hindepB : ∀ x y : V, G.Adj v x → x ≠ u → G.Adj v y → y ≠ u → x ≠ y → ¬ G.Adj x y)
+    (hparB : ∀ x y : V, G.Adj v x → x ≠ u → G.Adj v y → y ≠ u → x ≠ y →
+      ¬ G.Adj x y ∨ 4 ≤ G.degree x)
     (hnotri : ∀ t : V, ¬ (G.Adj u t ∧ G.Adj v t)) :
     ∃ (w : V) (c : G.Walk w w), c.IsCycle ∧ (c.length = 4 ∨ c.length = 8) := by
   classical
@@ -1771,11 +1774,11 @@ theorem exists_cycle_four_or_eight_of_two_independent_sides
     exact hno ⟨w, c, hc, Or.inr hlen⟩
   exact case2_edge_of_degrees hdiam hno4 hno8 huv hdu hdv hdegA
     (fun x hx hne ⟨y, hyu, hyv, hyx, hxy⟩ =>
-      (hindepA x y hx hne hyu hyv hyx.symm hxy).elim)
+      (hparA x y hx hne hyu hyv hyx.symm).resolve_left (fun h => h hxy))
     hdegB
     hdegB
     (fun x hx hne ⟨y, hvy, hyu, hyx, hxy⟩ =>
-      (hindepB x y hx hne hvy hyu hyx.symm hxy).elim)
+      (hparB x y hx hne hvy hyu hyx.symm).resolve_left (fun h => h hxy))
     hdegA
     hnotri
 
@@ -1993,8 +1996,10 @@ def H1 : Prop :=
             G.Adj b z → z ≠ v → ¬ (G.Adj v z ∧ z ≠ u) → b = bstar) ∨
       ((∀ p q : V, G.edist p q ≤ 3) ∧
         ∃ u v : V, G.Adj u v ∧ (∀ t : V, ¬ (G.Adj u t ∧ G.Adj v t)) ∧
-          (∀ x y : V, G.Adj u x → x ≠ v → G.Adj u y → y ≠ v → x ≠ y → ¬ G.Adj x y) ∧
-          (∀ x y : V, G.Adj v x → x ≠ u → G.Adj v y → y ≠ u → x ≠ y → ¬ G.Adj x y))) →
+          (∀ x y : V, G.Adj u x → x ≠ v → G.Adj u y → y ≠ v → x ≠ y →
+            ¬ G.Adj x y ∨ 4 ≤ G.degree x) ∧
+          (∀ x y : V, G.Adj v x → x ≠ u → G.Adj v y → y ≠ u → x ≠ y →
+            ¬ G.Adj x y ∨ 4 ≤ G.degree x))) →
     ∃ (k : ℕ) (v : V) (c : G.Walk v v), 2 ≤ k ∧ c.IsCycle ∧ c.length = 2 ^ k
 
 def H2 : Prop :=
@@ -2021,8 +2026,10 @@ def H2 : Prop :=
               G.Adj b z → z ≠ v → ¬ (G.Adj v z ∧ z ≠ u) → b = bstar) ∨
         ((∀ p q : V, G.edist p q ≤ 3) ∧
           ∃ u v : V, G.Adj u v ∧ (∀ t : V, ¬ (G.Adj u t ∧ G.Adj v t)) ∧
-            (∀ x y : V, G.Adj u x → x ≠ v → G.Adj u y → y ≠ v → x ≠ y → ¬ G.Adj x y) ∧
-            (∀ x y : V, G.Adj v x → x ≠ u → G.Adj v y → y ≠ u → x ≠ y → ¬ G.Adj x y))) →
+            (∀ x y : V, G.Adj u x → x ≠ v → G.Adj u y → y ≠ v → x ≠ y →
+              ¬ G.Adj x y ∨ 4 ≤ G.degree x) ∧
+            (∀ x y : V, G.Adj v x → x ≠ u → G.Adj v y → y ≠ u → x ≠ y →
+              ¬ G.Adj x y ∨ 4 ≤ G.degree x))) →
     ∃ (k : ℕ) (v : V) (c : G.Walk v v), 2 ≤ k ∧ c.IsCycle ∧ c.length = 2 ^ k
 
 theorem degree_four_diameter_three
@@ -2040,7 +2047,7 @@ theorem degree_or_triangles : H1 := by
   rcases hsplit with ⟨h4, hdist⟩ | ⟨hnot4, htri⟩ | ⟨hdist, u, v, huv, hnotri, hdegN⟩ |
     ⟨hdist, u, v, huv, hnotri, hside⟩ |
     ⟨hdist, u, v, bstar, huv, hvb, hbu, hnotri, hpar, hpin⟩ |
-    ⟨hdist, u, v, huv, hnotri, hindepA, hindepB⟩
+    ⟨hdist, u, v, huv, hnotri, hparA, hparB⟩
   · exact degree_four_diameter_three G h4 hdist
   · have hne : Nonempty V := by
       by_contra hempty
@@ -2109,8 +2116,8 @@ theorem degree_or_triangles : H1 := by
     have hdegB : ∀ x : V, G.Adj v x → x ≠ u → 3 ≤ G.degree x :=
       fun x _ _ => le_trans hmin (G.minDegree_le_degree x)
     obtain ⟨w, c, hc, hlen | hlen⟩ :=
-      exists_cycle_four_or_eight_of_two_independent_sides G hdist huv hdu hdv
-        hdegA hindepA hdegB hindepB hnotri
+      exists_cycle_four_or_eight_of_two_partner_sides G hdist huv hdu hdv
+        hdegA hparA hdegB hparB hnotri
     · exact ⟨2, w, c, by decide, hc, by rw [hlen]; decide⟩
     · exact ⟨3, w, c, by decide, hc, by rw [hlen]; decide⟩
 
@@ -2136,8 +2143,10 @@ theorem main : H1 → H2 → OMA.R_Erdos64_erdos_64_R3_H1_R3.H2 := by
               G.Adj b z → z ≠ v → ¬ (G.Adj v z ∧ z ≠ u) → b = bstar) ∨
         ((∀ p q : V, G.edist p q ≤ 3) ∧
           ∃ u v : V, G.Adj u v ∧ (∀ t : V, ¬ (G.Adj u t ∧ G.Adj v t)) ∧
-            (∀ x y : V, G.Adj u x → x ≠ v → G.Adj u y → y ≠ v → x ≠ y → ¬ G.Adj x y) ∧
-            (∀ x y : V, G.Adj v x → x ≠ u → G.Adj v y → y ≠ u → x ≠ y → ¬ G.Adj x y))
+            (∀ x y : V, G.Adj u x → x ≠ v → G.Adj u y → y ≠ v → x ≠ y →
+              ¬ G.Adj x y ∨ 4 ≤ G.degree x) ∧
+            (∀ x y : V, G.Adj v x → x ≠ u → G.Adj v y → y ≠ u → x ≠ y →
+              ¬ G.Adj x y ∨ 4 ≤ G.degree x))
   · exact high V G hdeg hstrong
   · exact rest V G hdeg hcut hfar hstrong
 
