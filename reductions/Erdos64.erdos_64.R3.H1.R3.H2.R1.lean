@@ -103,6 +103,28 @@ private def foAt (k:Nat):Bool:=
 private def loopFe (k:Nat):Bool:=match k with|0=>true|k+1=>foAt k && loopFe k
 private def seg (s n:Nat):Bool:=match n with|0=>true|n+1=>foAt (s+n) && seg s n
 open SimpleGraph
+private abbrev gv0 := @Walk.getVert_zero
+private abbrev wsg := @Walk.mem_support_iff_exists_getVert
+private abbrev wsc := @Walk.support_cons
+private abbrev lmc := @List.mem_cons
+private abbrev cnd := @SimpleGraph.card_neighborFinset_eq_degree
+private abbrev wlc := @Walk.length_cons
+private abbrev nml := @Nat.mod_eq_of_lt
+private abbrev wdg := @Walk.drop_getVert
+private abbrev wsy := @Walk.support_copy
+private abbrev wtl := @Walk.take_length
+private abbrev wdl := @Walk.drop_length
+private abbrev wln := @Walk.length_nil
+private abbrev wip := @Walk.isPath_def
+private abbrev nft := @not_false_eq_true
+private abbrev lnn := @List.not_mem_nil
+private abbrev lnc := @List.nodup_cons
+private abbrev fcs := @Finset.card_singleton
+private abbrev wla := @Walk.length_append
+private abbrev wsn := @Walk.support_nil
+private abbrev wly := @Walk.length_copy
+private abbrev ln0 := @List.nodup_nil
+private abbrev lms := @List.mem_singleton
 private abbrev nbh {V:Type*} [Fintype V] (G:SimpleGraph V) [DecidableRel G.Adj] (v:V) :=
   G.neighborFinset v
 private abbrev mNb {V:Type*} [Fintype V] (G:SimpleGraph V) [DecidableRel G.Adj] (v w:V) :=
@@ -129,8 +151,8 @@ private lemma e8 {v0 v1 v2 v3 v4 v5 v6 v7:V}
   (h45:G.Adj v4 v5) (h56:G.Adj v5 v6) (h67:G.Adj v6 v7) (h70:G.Adj v7 v0)
   (hnodup:([v0,v1,v2,v3,v4,v5,v6,v7]:List V).Nodup) :
   ∃ (v:V) (c:G.Walk v v),c.IsCycle/\c.length=8:=by
- simp only [List.nodup_cons,List.mem_cons,List.not_mem_nil,or_false,not_or,
-  List.nodup_nil,and_true,<- ne_eq] at hnodup
+ simp only [lnc,lmc,lnn,or_false,not_or,
+  ln0,and_true,<- ne_eq] at hnodup
  rcases hnodup with
   ⟨⟨h01',h02,h03,h04,h05,h06,h07⟩,
      ⟨h12',h13,h14,h15,h16,h17⟩,
@@ -192,7 +214,7 @@ private lemma exists_short_path {x y:V} (hxy:x≠y) (hd:G.edist x y<=3) :
        · subst hqx; exact Or.inl h3
        · exact Or.inr (Or.inr ⟨p,q,h1,h2,h3,h1.ne.symm,hpy,hqx,h3.ne,h2.ne⟩)
    |cons _ _ =>
-     simp only [Walk.length_cons] at hlen
+     simp only [wlc] at hlen
      omega
 private lemma le_card_sdiff_add_card {α:Type*} [DecidableEq α] (s t:Finset α) :
   s.card<=(s \ t).card+t.card:=by
@@ -236,7 +258,7 @@ private lemma case1_all_edges_in_triangle
   (htri:∀ u v:V,G.Adj u v->∃ t:V,G.Adj u t/\G.Adj v t) :
   False:=by
  let x:V:=Classical.arbitrary V
- have hx_card:4<=(nbh G x).card:=by simpa [SimpleGraph.card_neighborFinset_eq_degree] using hdeg x
+ have hx_card:4<=(nbh G x).card:=by simpa [cnd] using hdeg x
  obtain ⟨y1,hy1_mem⟩:=Finset.card_pos.mp (by omega:0<(nbh G x).card)
  have hxy1:G.Adj x y1:=(mNb G x y1).mp hy1_mem
  obtain ⟨y1',hxy1',hy1y1'⟩:=htri x y1 hxy1
@@ -311,7 +333,7 @@ private lemma case1_all_edges_in_triangle
  have hz1_card:2<=(nbh G y1 \ {x,y1'}).card:=by
   have h1:=le_card_sdiff_add_card (nbh G y1) {x,y1'}
   have h2:({x,y1'}:Finset V).card<=2:=Finset.card_le_two
-  have h3:4<=(nbh G y1).card:=by simpa [SimpleGraph.card_neighborFinset_eq_degree] using hdeg y1
+  have h3:4<=(nbh G y1).card:=by simpa [cnd] using hdeg y1
   omega
  obtain ⟨z1,hz1_sdiff⟩:=Finset.card_pos.mp (by omega:0<(nbh G y1 \ {x,y1'}).card)
  have hy1z1:G.Adj y1 z1:=(mNb G y1 z1).mp (Finset.mem_sdiff.mp hz1_sdiff).1
@@ -319,7 +341,7 @@ private lemma case1_all_edges_in_triangle
  have hz2_card:2<=(nbh G y2 \ {x,y2'}).card:=by
   have h1:=le_card_sdiff_add_card (nbh G y2) {x,y2'}
   have h2:({x,y2'}:Finset V).card<=2:=Finset.card_le_two
-  have h3:4<=(nbh G y2).card:=by simpa [SimpleGraph.card_neighborFinset_eq_degree] using hdeg y2
+  have h3:4<=(nbh G y2).card:=by simpa [cnd] using hdeg y2
   omega
  obtain ⟨z2,hz2_sdiff⟩:=Finset.card_pos.mp (by omega:0<(nbh G y2 \ {x,y2'}).card)
  have hy2z2:G.Adj y2 z2:=(mNb G y2 z2).mp (Finset.mem_sdiff.mp hz2_sdiff).1
@@ -414,14 +436,14 @@ private lemma case2_oriented
  have hA_card:2<=A.card:=by
   have h1:(nbh G u).card<=A.card+({v}:Finset V).card :=
    le_card_sdiff_add_card (nbh G u) {v}
-  have h2:3<=(nbh G u).card:=by simpa [SimpleGraph.card_neighborFinset_eq_degree] using hdu
-  simp only [Finset.card_singleton] at h1
+  have h2:3<=(nbh G u).card:=by simpa [cnd] using hdu
+  simp only [fcs] at h1
   omega
  have hB_card:2<=B.card:=by
   have h1:(nbh G v).card<=B.card+({u}:Finset V).card :=
    le_card_sdiff_add_card (nbh G v) {u}
-  have h2:3<=(nbh G v).card:=by simpa [SimpleGraph.card_neighborFinset_eq_degree] using hdv
-  simp only [Finset.card_singleton] at h1
+  have h2:3<=(nbh G v).card:=by simpa [cnd] using hdv
+  simp only [fcs] at h1
   omega
  have mem_A:∀ {a},a∈A <-> G.Adj u a/\a≠v:=by intro a; simp [A,mNb]
  have mem_B:∀ {b},b∈B <-> G.Adj v b/\b≠u:=by intro b; simp [B,mNb]
@@ -452,11 +474,11 @@ private lemma case2_oriented
      · exact hzv rfl
      · exact hnopar z hzB ((mNb G b z).mp hz)
   have hdeg_b:3<=(nbh G b).card:=by
-   simpa [SimpleGraph.card_neighborFinset_eq_degree] using
+   simpa [cnd] using
     hdegB b (mem_B.mp hb).1 (mem_B.mp hb).2
   have hc1:=Finset.card_le_card hsub
   have hc2:=Finset.card_union_le (ChB b) {v}
-  simp only [Finset.card_singleton] at hc2
+  simp only [fcs] at hc2
   omega
  have hChB_pos:∀ {b},b∈B->0<(ChB b).card:=by
   intro b hb
@@ -475,7 +497,7 @@ private lemma case2_oriented
      · exact Finset.mem_insert_of_mem (Finset.mem_inter.mpr ⟨hz,hzB'⟩)
    · exact Finset.mem_union_left _ (Finset.mem_sdiff.mpr ⟨hz,hzB⟩)
   have h3:3<=(nbh G b).card:=by
-   simpa [SimpleGraph.card_neighborFinset_eq_degree] using
+   simpa [cnd] using
     hdegB b (mem_B.mp hb).1 (mem_B.mp hb).2
   have hc1:=Finset.card_le_card hsub
   have hc2:=Finset.card_union_le (ChB b) (insert v (nbh G b ∩ B))
@@ -601,8 +623,8 @@ private lemma case2_oriented
    have hvs:G.Adj v bstar:=(mem_B.mp hbstar_B).1
    have hby:G.Adj b y:=hp.1
    refine hno8 (e8 hyp hpq hqa hau huv' hvs hbs hby ?_)
-   simp only [List.nodup_cons,List.mem_cons,List.not_mem_nil,or_false,not_or,
-    List.nodup_nil,and_true,not_false_eq_true,<- ne_eq]
+   simp only [lnc,lmc,lnn,or_false,not_or,
+    ln0,and_true,nft,<- ne_eq]
    refine ⟨⟨hpy.symm,hqy.symm,hya,hyu,hyv,hys,hyb⟩,
     ⟨hpq_ne,hpa,hpu_ne,hpv_ne,hps,hpb⟩,
     ⟨hqa_ne,hqu,hqv,hqs,hqb⟩,
@@ -653,8 +675,8 @@ private lemma case2_oriented
     refine hno8 (e8 hy1w1 ha1w1.symm (mem_A.mp ha1).1.symm
      (mem_A.mp ha2).1 ha2w2 hy2w2.symm (chB_props hb_Bpair hy2).1.symm
      (chB_props hb_Bpair hy1).1 ?_)
-    simp only [List.nodup_cons,List.mem_cons,List.not_mem_nil,or_false,not_or,
-     List.nodup_nil,and_true,not_false_eq_true,<- ne_eq]
+    simp only [lnc,lmc,lnn,or_false,not_or,
+     ln0,and_true,nft,<- ne_eq]
     refine ⟨⟨hy1w1.ne,ha1y1.symm,hy1u,hy1a2,hy1w2,hy12,hy1b⟩,
      ⟨hw1a1,hw1u,hw1a2,hw12,hy2w1.symm,hw1b⟩,
      ⟨(mem_A.mp ha1).1.ne.symm,ha12,hw2a1.symm,hy2a1.symm,ha1b⟩,
@@ -732,8 +754,8 @@ private lemma case2_oriented
       have hbw:b≠w1:=fun h=>hw1B (h▸hb_Bpair)
       refine hno8 (e8 ha1ap (mem_A.mp hapA).1.symm huv
        (mem_B.mp hbstar_B).1 hbs hyP.1 hy1w1 ha1w1.symm ?_)
-      simp only [List.nodup_cons,List.mem_cons,List.not_mem_nil,or_false,not_or,
-       List.nodup_nil,and_true,not_false_eq_true,<- ne_eq]
+      simp only [lnc,lmc,lnn,or_false,not_or,
+       ln0,and_true,nft,<- ne_eq]
       exact ⟨⟨ha1ap.ne,ha1u,ha1v,ha1s,ha1b,ha1y,ha1w⟩,
        ⟨hapu,hapv,haps,hapb,hapy,hapw⟩,
        ⟨huv.ne,hus,hub,huy,huw⟩,
@@ -761,7 +783,7 @@ private lemma case2_oriented
           · exact Finset.mem_insert_of_mem (Finset.mem_inter.mpr ⟨hz,hzA'⟩)
         · exact Finset.mem_union_left _ (Finset.mem_sdiff.mpr ⟨hz,hzA⟩)
        have h3:3<=(nbh G a1).card:=by
-        simpa [SimpleGraph.card_neighborFinset_eq_degree] using
+        simpa [cnd] using
          hdegA a1 hau (mem_A.mp ha1).2
        have h0:(nbh G a1 ∩ A).card=0:=by simp [hempty]
        have hc1:=Finset.card_le_card hsub
@@ -769,7 +791,7 @@ private lemma case2_oriented
        have hc3:=Finset.card_insert_le u (nbh G a1 ∩ A)
        have h2:2<=(ChA a1).card:=by omega
        have h1:=le_card_sdiff_add_card (ChA a1) {w1}
-       simp only [Finset.card_singleton] at h1
+       simp only [fcs] at h1
        omega
       obtain ⟨x,hxmem⟩:=Finset.card_pos.mp hx_pos
       have hx:x∈ChA a1:=(Finset.mem_sdiff.mp hxmem).1
@@ -829,8 +851,8 @@ private lemma case2_oriented
        intro hxw
        refine hno8 (e8 (mem_A.mp ha1).1 hxP.1 hxw hy1w1.symm
         hyP.1.symm hbs.symm (mem_B.mp hbstar_B).1.symm huv.symm ?_)
-       simp only [List.nodup_cons,List.mem_cons,List.not_mem_nil,or_false,not_or,
-        List.nodup_nil,and_true,not_false_eq_true,<- ne_eq]
+       simp only [lnc,lmc,lnn,or_false,not_or,
+        ln0,and_true,nft,<- ne_eq]
        exact ⟨⟨ha1u.symm,hux,huw1,huy,hub,hus,huv.ne⟩,
         ⟨ha1x,ha1nw1,ha1y,ha1b,ha1s,ha1v⟩,
         ⟨hxw.ne,hxy,hbx.symm,hsx.symm,hvx.symm⟩,
@@ -841,8 +863,8 @@ private lemma case2_oriented
        intro hxs
        refine hno8 (e8 (mem_A.mp ha1).1 hxP.1 hxs hbs hyP.1 hy2w2
         ha2w2.symm (mem_A.mp ha2).1.symm ?_)
-       simp only [List.nodup_cons,List.mem_cons,List.not_mem_nil,or_false,not_or,
-        List.nodup_nil,and_true,not_false_eq_true,<- ne_eq]
+       simp only [lnc,lmc,lnn,or_false,not_or,
+        ln0,and_true,nft,<- ne_eq]
        exact ⟨⟨ha1u.symm,hux,hus,hub,huy,huw2,hua2⟩,
         ⟨ha1x,ha1s,ha1b,ha1y,ha1w2,ha12⟩,
         ⟨hxs.ne,hbx.symm,hxy,hx_w2,hx_a2⟩,
@@ -870,8 +892,8 @@ private lemma case2_oriented
             · exact c8_xw1 (hpw1▸hxp)
             · refine hno8 (e8 hxP.1 hxp (hqv▸hpq)
                (mem_B.mp hbstar_B).1 hbs hyP.1 hy1w1 ha1w1.symm ?_)
-              simp only [List.nodup_cons,List.mem_cons,List.not_mem_nil,or_false,not_or,
-               List.nodup_nil,and_true,not_false_eq_true,<- ne_eq]
+              simp only [lnc,lmc,lnn,or_false,not_or,
+               ln0,and_true,nft,<- ne_eq]
               exact ⟨⟨ha1x,(fun h=>hnotri a1 ⟨(mem_A.mp ha1).1,
                  (h.symm▸(hqv▸hpq)).symm⟩),ha1v,ha1s,ha1b,ha1y,ha1nw1⟩,
                ⟨hxp.ne,hvx.symm,hsx.symm,hbx.symm,hxy,hx_w1⟩,
@@ -887,8 +909,8 @@ private lemma case2_oriented
             · refine hno8 (e8 ha1w1 hy1w1.symm hyP.1.symm
                (mem_B.mp hb_Bpair).1.symm (mem_B.mp hbstar_B).1 (hqs▸hpq).symm
                hxp.symm hxP.1.symm ?_)
-              simp only [List.nodup_cons,List.mem_cons,List.not_mem_nil,or_false,not_or,
-               List.nodup_nil,and_true,not_false_eq_true,<- ne_eq]
+              simp only [lnc,lmc,lnn,or_false,not_or,
+               ln0,and_true,nft,<- ne_eq]
               exact ⟨⟨ha1nw1,ha1y,ha1b,ha1v,ha1s,
                 (fun h=>no_edge_AB ha1 hbstar_B (h.symm▸(hqs▸hpq))),ha1x⟩,
                ⟨hyw1.symm,hbw1.symm,hvw1.symm,hsw1.symm,(fun h=>hpw1 h.symm),hx_w1.symm⟩,
@@ -899,8 +921,8 @@ private lemma case2_oriented
                ⟨(hqs▸hpqne).symm,hsx⟩,hxp.ne.symm⟩
         · refine hno8 (e8 (mem_A.mp ha1).1.symm huv
            (mem_B.mp hbstar_B).1 hbs hyP.1 (hqy▸hpq).symm hxp.symm hxP.1.symm ?_)
-          simp only [List.nodup_cons,List.mem_cons,List.not_mem_nil,or_false,not_or,
-           List.nodup_nil,and_true,not_false_eq_true,<- ne_eq]
+          simp only [lnc,lmc,lnn,or_false,not_or,
+           ln0,and_true,nft,<- ne_eq]
           exact ⟨⟨ha1u,ha1v,ha1s,ha1b,ha1y,
             (fun h=>y_not_A hy ha1 (h.symm▸(hqy▸hpq))),ha1x⟩,
            ⟨huv.ne,hus,hub,huy,
@@ -930,7 +952,7 @@ private lemma case2_oriented
     (mem_A.mp hc2.2).1 hc2.1
   have hap_inter:ap∈nbh G a0 ∩ A :=
    Finset.mem_inter.mpr ⟨(mNb G a0 ap).mpr haap,hapA⟩
-  have hN3:(nbh G a0).card=3:=by simpa [SimpleGraph.card_neighborFinset_eq_degree] using hdeg3
+  have hN3:(nbh G a0).card=3:=by simpa [cnd] using hdeg3
   have hch_ge:1<=(ChA a0).card:=by
    have hsub:nbh G a0⊆ChA a0 ∪ insert u (nbh G a0 ∩ A):=by
     intro z hz
@@ -1001,7 +1023,7 @@ private lemma case2_oriented
     intro h
     exact hxP.2.2.2.1 (Finset.mem_singleton.mp h▸hapA)
    rw [Finset.card_insert_of_notMem hu_out,Finset.card_insert_of_notMem hap_out,
-    Finset.card_singleton]
+    fcs]
   have hNeq:({u,ap,x}:Finset V)=nbh G a0 :=
    Finset.eq_of_subset_of_card_le hNsub (by simp [hN3,hNcard3])
   have not_adj_a0:∀ {z},z≠u->z≠ap->z≠x->¬ G.Adj a0 z:=by
@@ -1024,8 +1046,8 @@ private lemma case2_oriented
    Finset.mem_inter.mpr ⟨(mNb G ap a0).mpr haap.symm,ha0A⟩
   have ht_pos:0<(nbh G ap \ {u,a0}).card:=by
    have h1:=le_card_sdiff_add_card (nbh G ap) ({u,a0}:Finset V)
-   have hpair:({u,a0}:Finset V).card=2:=by rw [Finset.card_insert_of_notMem (by simp [ha0_ne_u.symm]),Finset.card_singleton]
-   have h3:3<=(nbh G ap).card:=by simpa [SimpleGraph.card_neighborFinset_eq_degree] using hdegA ap hapu hapv
+   have hpair:({u,a0}:Finset V).card=2:=by rw [Finset.card_insert_of_notMem (by simp [ha0_ne_u.symm]),fcs]
+   have h3:3<=(nbh G ap).card:=by simpa [cnd] using hdegA ap hapu hapv
    omega
   obtain ⟨t,ht_sdiff⟩:=Finset.card_pos.mp ht_pos
   have htap:G.Adj ap t :=
@@ -1112,8 +1134,8 @@ private lemma case2_oriented
       have hr_ap:r≠ap:=fun h=>no_edge_AB hapA hbB (h▸hrb)
       have hr_u:r≠u:=fun h=>htP.2.2.2.2.2.1 (h▸htr.symm)
       refine hno8 (e8 hrb hvb.symm hvbs hxb.symm hxa haap htap htr ?_)
-      simp only [List.nodup_cons,List.mem_cons,List.not_mem_nil,or_false,not_or,
-       List.nodup_nil,and_true,not_false_eq_true,<- ne_eq]
+      simp only [lnc,lmc,lnn,or_false,not_or,
+       ln0,and_true,nft,<- ne_eq]
       exact ⟨⟨hrb.ne,hr_v,hr_s,hr_x,hr_a0,hr_ap,htr.ne.symm⟩,
        ⟨hbv,hb_ne_s,hbx,hba0,hbap,hbt⟩,
        ⟨hvbs.ne,hv_x,hv_a0,hv_ap,hv_t⟩,
@@ -1132,8 +1154,8 @@ private lemma case2_oriented
         have hq_ap:q≠ap:=fun h=>hrqne (hr_ap.trans h.symm)
         refine hno8 (e8 hqb hvb.symm hvbs hxb.symm hxa ha0u hapu
          (hr_ap▸hrq) ?_)
-        simp only [List.nodup_cons,List.mem_cons,List.not_mem_nil,or_false,not_or,
-         List.nodup_nil,and_true,not_false_eq_true,<- ne_eq]
+        simp only [lnc,lmc,lnn,or_false,not_or,
+         ln0,and_true,nft,<- ne_eq]
         exact ⟨⟨hqb.ne,hq_v,hq_s,hq_x,hq_a0,hq_u,hq_ap⟩,
          ⟨hbv,hb_ne_s,hbx,hba0,hbu,hbap⟩,
          ⟨hvbs.ne,hv_x,hv_a0,huv.ne.symm,hv_ap⟩,
@@ -1166,8 +1188,8 @@ private lemma case2_oriented
              ⟨m,n,hwm,hmn,hnx,hm_w,hm_x,hn_w,hn_x,hmn_ne⟩
             · refine hno8 (e8 hxP.1 hdir.symm hwP.1.symm hvb.symm
                hvbs htbs.symm htap.symm haap.symm ?_)
-              simp only [List.nodup_cons,List.mem_cons,List.not_mem_nil,or_false,not_or,
-               List.nodup_nil,and_true,not_false_eq_true,<- ne_eq]
+              simp only [lnc,lmc,lnn,or_false,not_or,
+               ln0,and_true,nft,<- ne_eq]
               exact ⟨⟨ha0_x,(fun h=>hwP.2.2.2.1 (h▸ha0A)),hba0.symm,(mem_A.mp ha0A).2,
                 hs_a0.symm,ha0_t,ha0_ap⟩,
                ⟨hw_x.symm,hbx.symm,hxP.2.2.1,hs_x.symm,hxt,hap_x.symm⟩,
@@ -1185,8 +1207,8 @@ private lemma case2_oriented
               have hm_t:m≠t:=fun h=>hxt_adj (h▸hmx).symm
               refine hno8 (e8 hwm.symm hwP.1.symm hvb.symm huv.symm
                hapu haap.symm hxP.1 hmx.symm ?_)
-              simp only [List.nodup_cons,List.mem_cons,List.not_mem_nil,or_false,not_or,
-               List.nodup_nil,and_true,not_false_eq_true,<- ne_eq]
+              simp only [lnc,lmc,lnn,or_false,not_or,
+               ln0,and_true,nft,<- ne_eq]
               exact ⟨⟨hwm.ne.symm,hm_b,hm_v,hm_u,hm_ap,hm_a0,hmx.ne⟩,
                ⟨hwP.1.ne.symm,hwP.2.2.1,hwP.2.1,(fun h=>hwP.2.2.2.1 (h▸hapA)),
                 (fun h=>hwP.2.2.2.1 (h▸ha0A)),hw_x⟩,
@@ -1204,8 +1226,8 @@ private lemma case2_oriented
                 have hn_b:n≠b:=fun h=>hmn_ne (hm_b.trans h.symm)
                 refine hno8 (e8 hnx hxb htbs.symm htap.symm
                  hapu.symm huv hvb (hm_b▸hmn) ?_)
-                simp only [List.nodup_cons,List.mem_cons,List.not_mem_nil,or_false,not_or,
-                 List.nodup_nil,and_true,not_false_eq_true,<- ne_eq]
+                simp only [lnc,lmc,lnn,or_false,not_or,
+                 ln0,and_true,nft,<- ne_eq]
                 exact ⟨⟨hnx.ne,hn_bs,hn_t,hn_ap,hn_u,hn_v,hn_b⟩,
                  ⟨hs_x.symm,hxt,hap_x.symm,hxP.2.1,hxP.2.2.1,hbx.symm⟩,
                  ⟨hs_t,hs_ap,hs_u,hs_v,hb_ne_s.symm⟩,
@@ -1224,8 +1246,8 @@ private lemma case2_oriented
                 have hn_t:n≠t:=fun h=>hxt_adj (h▸hnx).symm
                 refine hno8 (e8 hwm.symm hwP.1.symm hvb.symm huv.symm
                  ha0 hxP.1 hnx.symm hmn.symm ?_)
-                simp only [List.nodup_cons,List.mem_cons,List.not_mem_nil,or_false,not_or,
-                 List.nodup_nil,and_true,not_false_eq_true,<- ne_eq]
+                simp only [lnc,lmc,lnn,or_false,not_or,
+                 ln0,and_true,nft,<- ne_eq]
                 exact ⟨⟨hm_w,hm_b,hm_v,hm_u,hm_a0,hm_x,hmn_ne⟩,
                  ⟨hwP.1.ne.symm,hwP.2.2.1,hwP.2.1,(fun h=>hwP.2.2.2.1 (h▸ha0A)),
                   hw_x,hn_w.symm⟩,
@@ -1261,8 +1283,8 @@ private lemma case2_oriented
           have hq_s:q≠bstar:=fun h=>hbbs (h▸hqb)
           refine hno8 (e8 hrq.symm htr.symm htap.symm haap.symm
            ha0u huv hvb hqb.symm ?_)
-          simp only [List.nodup_cons,List.mem_cons,List.not_mem_nil,or_false,not_or,
-           List.nodup_nil,and_true,not_false_eq_true,<- ne_eq]
+          simp only [lnc,lmc,lnn,or_false,not_or,
+           ln0,and_true,nft,<- ne_eq]
           exact ⟨⟨hrqne.symm,hqt,hq_ap,hq_a0,hq_u,hq_v,hqb_ne⟩,
            ⟨hrt,hr_ap,hr_a0,hr_u,hr_v,hrb_ne⟩,
            ⟨hap_t.symm,ht_ne_pair.2,ht_ne_pair.1,htP.2.2.1,htb_ne⟩,
@@ -1318,8 +1340,8 @@ private lemma case2_oriented
            ⟨r,q,htr,hrq,hqp,hr_t,hr_p,hq_t,hq_p,hrq_ne⟩
           · refine hno8 (e8 hapu.symm huv hvb hwP.1 hxw.symm hxp
              hdir.symm htap.symm ?_)
-            simp only [List.nodup_cons,List.mem_cons,List.not_mem_nil,or_false,not_or,
-             List.nodup_nil,and_true,not_false_eq_true,<- ne_eq]
+            simp only [lnc,lmc,lnn,or_false,not_or,
+             ln0,and_true,nft,<- ne_eq]
             exact ⟨⟨hap_ne_u,hapv,hbap.symm,(fun h=>hwP.2.2.2.1 (h▸hapA)),hap_x,
               hp_ap.symm,hap_t⟩,
              ⟨huv.ne,hbu.symm,hwP.2.1.symm,hxP.2.1.symm,hp_u.symm,ht_ne_pair.1.symm⟩,
@@ -1333,8 +1355,8 @@ private lemma case2_oriented
             · by_cases h_sbs:s=bstar
               · refine hno8 (e8 hxw hwb hvb.symm hvbs
                  (h_sbs▸hts).symm htap.symm haap.symm hxP.1 ?_)
-                simp only [List.nodup_cons,List.mem_cons,List.not_mem_nil,or_false,not_or,
-                 List.nodup_nil,and_true,not_false_eq_true,<- ne_eq]
+                simp only [lnc,lmc,lnn,or_false,not_or,
+                 ln0,and_true,nft,<- ne_eq]
                 exact ⟨⟨hxw.ne,hbx.symm,hxP.2.2.1,hs_x.symm,hxt,hap_x.symm,ha0_x.symm⟩,
                  ⟨hwb.ne,hwP.2.2.1,(fun h=>hwP.2.2.2.2.1 (h▸hbstar_B)),hw_t,
                   (fun h=>hwP.2.2.2.1 (h▸hapA)),(fun h=>hwP.2.2.2.1 (h▸ha0A))⟩,
@@ -1348,8 +1370,8 @@ private lemma case2_oriented
                  not_adj_a0 ht_ne_pair.1 hap_t.symm hxt.symm (h▸hts).symm
                 refine hno8 (e8 hsp hpb hvbs.symm huv.symm ha0 haap
                  htap hts ?_)
-                simp only [List.nodup_cons,List.mem_cons,List.not_mem_nil,or_false,not_or,
-                 List.nodup_nil,and_true,not_false_eq_true,<- ne_eq]
+                simp only [lnc,lmc,lnn,or_false,not_or,
+                 ln0,and_true,nft,<- ne_eq]
                 exact ⟨⟨hsp.ne,h_sbs,hsv,hsu,hsa0,h_sap,hts.ne.symm⟩,
                  ⟨hpb.ne,hp_v,hp_u,hp_a0,hp_ap,htp.symm⟩,
                  ⟨hvbs.ne.symm,hs_u,hs_a0,hs_ap,hs_t⟩,
@@ -1394,8 +1416,8 @@ private lemma case2_oriented
                     have hq_apr:q≠ap:=fun h=>hrq_ne (hr_ap.trans h.symm)
                     refine hno8 (e8 (hr_ap▸hrq).symm hapu.symm huv
                      hvb hwP.1 hxw.symm hxp hqp.symm ?_)
-                    simp only [List.nodup_cons,List.mem_cons,List.not_mem_nil,or_false,
-                     not_or,List.nodup_nil,and_true,not_false_eq_true,<- ne_eq]
+                    simp only [lnc,lmc,lnn,or_false,
+                     not_or,ln0,and_true,nft,<- ne_eq]
                     exact ⟨⟨hq_apr,hq_u,hq_v,hq_b,hq_w,hq_x,hq_p⟩,
                      ⟨hap_ne_u,hapv,hbap.symm,(fun h=>hwP.2.2.2.1 (h▸hapA)),hap_x,
                       hp_ap.symm⟩,
@@ -1407,8 +1429,8 @@ private lemma case2_oriented
                   · by_cases hq_x:q=x
                     · refine hno8 (e8 htap (hr_w▸htr)
                        (hq_x▸(hr_w▸hrq)) hxp hpb hvbs.symm huv.symm hapu ?_)
-                      simp only [List.nodup_cons,List.mem_cons,List.not_mem_nil,or_false,
-                       not_or,List.nodup_nil,and_true,not_false_eq_true,<- ne_eq]
+                      simp only [lnc,lmc,lnn,or_false,
+                       not_or,ln0,and_true,nft,<- ne_eq]
                       exact ⟨⟨hap_t,(fun h=>hwP.2.2.2.1 (h▸hapA)),hap_x,hp_ap.symm,
                         hs_ap.symm,hapv,hap_ne_u⟩,
                        ⟨hw_t.symm,hxt.symm,htp,hs_t.symm,hv_t.symm,ht_ne_pair.1⟩,
@@ -1426,8 +1448,8 @@ private lemma case2_oriented
                     · by_cases hq_x:q=x
                       · refine hno8 (e8 (hq_x▸hrq) hxw hwb hvb.symm
                          huv.symm hapu htap htr ?_)
-                        simp only [List.nodup_cons,List.mem_cons,List.not_mem_nil,or_false,
-                         not_or,List.nodup_nil,and_true,not_false_eq_true,<- ne_eq]
+                        simp only [lnc,lmc,lnn,or_false,
+                         not_or,ln0,and_true,nft,<- ne_eq]
                         exact ⟨⟨hr_x,hr_w,hr_b,hr_v,hr_u,hr_ap,hr_t⟩,
                          ⟨hxw.ne,hbx.symm,hxP.2.2.1,hxP.2.1,hap_x.symm,hxt⟩,
                          ⟨hwb.ne,hwP.2.2.1,hwP.2.1,(fun h=>hwP.2.2.2.1 (h▸hapA)),
@@ -1437,8 +1459,8 @@ private lemma case2_oriented
                          ⟨hap_ne_u.symm,ht_ne_pair.1.symm⟩,hap_t⟩
                       · refine hno8 (e8 hrq.symm htr.symm htap.symm
                          hapu.symm ha0 hxP.1 hxp hqp.symm ?_)
-                        simp only [List.nodup_cons,List.mem_cons,List.not_mem_nil,or_false,
-                         not_or,List.nodup_nil,and_true,not_false_eq_true,<- ne_eq]
+                        simp only [lnc,lmc,lnn,or_false,
+                         not_or,ln0,and_true,nft,<- ne_eq]
                         exact ⟨⟨hrq_ne.symm,hq_t,hq_ap,hq_u,hq_a0,hq_x,hq_p⟩,
                          ⟨hr_t,hr_ap,hr_u,hr_a0,hr_x,hr_p⟩,
                          ⟨hap_t.symm,ht_ne_pair.1,ha0_t.symm,hxt.symm,htp⟩,
@@ -1475,8 +1497,8 @@ private lemma case2_oriented
            exact hp_s (hbstar_all a0 ha0A p hpB x hx hxch)
         refine hno8 (e8 hxp.symm hxa haap hapu.symm huv hvbs hqb.symm
          hpq.symm ?_)
-        simp only [List.nodup_cons,List.mem_cons,List.not_mem_nil,or_false,not_or,
-         List.nodup_nil,and_true,not_false_eq_true,<- ne_eq]
+        simp only [lnc,lmc,lnn,or_false,not_or,
+         ln0,and_true,nft,<- ne_eq]
         exact ⟨⟨hp_x,hp_a0,hp_ap,hp_u,hp_v,hp_s,hpq_ne⟩,
          ⟨hxa.ne,hap_x.symm,hxP.2.1,hxP.2.2.1,hs_x.symm,hq_x.symm⟩,
          ⟨ha0_ap,ha0_ne_u,(mem_A.mp ha0A).2,hs_a0.symm,hq_a0.symm⟩,
@@ -1513,8 +1535,8 @@ private lemma case2_oriented
          exact hxb ((hbstar_all a0 ha0A p hpB x hx hxch)▸hxp)
       refine hno8 (e8 hxp.symm hxa haap hapu.symm huv hvb hqb.symm
        hpq.symm ?_)
-      simp only [List.nodup_cons,List.mem_cons,List.not_mem_nil,or_false,not_or,
-       List.nodup_nil,and_true,not_false_eq_true,<- ne_eq]
+      simp only [lnc,lmc,lnn,or_false,not_or,
+       ln0,and_true,nft,<- ne_eq]
       exact ⟨⟨hp_x,hp_a0,hp_ap,hp_u,hp_v,hp_b,hpq_ne⟩,
        ⟨hxa.ne,hap_x.symm,hxP.2.1,hxP.2.2.1,hbx.symm,hq_x.symm⟩,
        ⟨ha0_ap,ha0_ne_u,(mem_A.mp ha0A).2,hba0.symm,hq_a0.symm⟩,
@@ -1544,12 +1566,12 @@ private lemma case2_oriented
      have hyA:y∈A:=(Finset.mem_inter.mp hy).2
      have hyadj:G.Adj a y:=(mNb G a y).mp (Finset.mem_inter.mp hy).1
      have h4:4<=(nbh G a).card:=by
-      simpa [SimpleGraph.card_neighborFinset_eq_degree] using
+      simpa [cnd] using
        hdegApar a hau (mem_A.mp ha).2
         ⟨y,(mem_A.mp hyA).1,(mem_A.mp hyA).2,hyadj.ne.symm,hyadj⟩
      omega
    · have h3:3<=(nbh G a).card:=by
-      simpa [SimpleGraph.card_neighborFinset_eq_degree] using
+      simpa [cnd] using
        hdegA a hau (mem_A.mp ha).2
      have hempty:nbh G a ∩ A=∅:=Finset.not_nonempty_iff_eq_empty.mp hpar
      have h0:(nbh G a ∩ A).card=0:=by simp [hempty]
@@ -1646,7 +1668,7 @@ private lemma case2_oriented
       rw [ha20] at hreach2
       have hrem:0<(A \ {a0}).card:=by
        have h1:=le_card_sdiff_add_card A {a0}
-       simp only [Finset.card_singleton] at h1
+       simp only [fcs] at h1
        omega
       obtain ⟨a,ha_sdiff⟩:=Finset.card_pos.mp hrem
       have ha_A:a∈A:=(Finset.mem_sdiff.mp ha_sdiff).1
@@ -1777,7 +1799,7 @@ private lemma case2_oriented
        obtain ⟨x,hx,hny0x⟩:=exists_chA_not_adj ha hy0
        have hy_rem_pos:0<(ChB b \ {y0}).card:=by
         have h1:=le_card_sdiff_add_card (ChB b) {y0}
-        simp only [Finset.card_singleton] at h1
+        simp only [fcs] at h1
         omega
        obtain ⟨y,hy_sdiff⟩:=Finset.card_pos.mp hy_rem_pos
        have hy:y∈ChB b:=(Finset.mem_sdiff.mp hy_sdiff).1
@@ -1837,8 +1859,8 @@ private lemma case2_oriented
          have hbhatv:bhat≠v:=(mem_B.mp hbhat_B).1.ne.symm
          have hbhatb:bhat≠b:=hbbhat.ne.symm
          have hvb:v≠b:=(mem_B.mp hb_B).1.ne
-         simp only [List.nodup_cons,List.mem_cons,List.not_mem_nil,or_false,not_or,
-          List.nodup_nil,and_true,not_false_eq_true,<- ne_eq]
+         simp only [lnc,lmc,lnn,or_false,not_or,
+          ln0,and_true,nft,<- ne_eq]
          exact ⟨⟨hy0x0.ne,hy0a0,hy0x1,hy0w,hy0bhat,hpy0.2.2.1,hpy0.1.ne.symm⟩,
           ⟨hpx0.1.ne.symm,hx0x1,hx0w,hx0bhat,hx0v,fun h=>hpx0.2.2.2.2.1 (h▸hb_B)⟩,
           ⟨hpx1.1.ne,ha0w,ha0bhat,ha0v,ha0b⟩,
@@ -1879,8 +1901,8 @@ private lemma case2_oriented
            have hx0b:x0≠b:=fun h=>hpx0.2.2.2.2.1 (h▸hb_B)
            refine hno8 (e8 hpx1.1 hxp hpv_edge hvbhat_edge hbbhat.symm
             hpy0.1 hy0x0 hpx0.1.symm ?_)
-           simp only [List.nodup_cons,List.mem_cons,List.not_mem_nil,or_false,not_or,
-            List.nodup_nil,and_true,not_false_eq_true,<- ne_eq]
+           simp only [lnc,lmc,lnn,or_false,not_or,
+            ln0,and_true,nft,<- ne_eq]
            exact ⟨⟨hpx1.1.ne,hpa0.symm,(mem_A.mp ha0).2,ha0bhat,ha0b,hy0a0.symm,hpx0.1.ne⟩,
             ⟨hxp.ne,hpx1.2.2.1,hx1bhat,hx1b,hy0x1.symm,hx1x0⟩,
             ⟨hpv,hpbhat,hpb,hpy0p,hpx0p⟩,
@@ -1914,8 +1936,8 @@ private lemma case2_oriented
                 exact hnx1 ((hy0_only p hpch)▸hxp.symm)
            refine hno8 (e8 hpx1.1 hxp hpq hqb hbbhat.symm
             (mem_B.mp hb_B).1.symm huv.symm (mem_A.mp ha0).1 ?_)
-           simp only [List.nodup_cons,List.mem_cons,List.not_mem_nil,or_false,not_or,
-            List.nodup_nil,and_true,not_false_eq_true,<- ne_eq]
+           simp only [lnc,lmc,lnn,or_false,not_or,
+            ln0,and_true,nft,<- ne_eq]
            exact ⟨⟨hpx1.1.ne,hpa0.symm,hqa0.symm,ha0bhat,ha0b,(mem_A.mp ha0).2,
              (mem_A.mp ha0).1.ne.symm⟩,
             ⟨hxp.ne,hqx1.symm,hx1bhat,hx1b,hpx1.2.2.1,hpx1.2.1⟩,
@@ -1989,8 +2011,8 @@ private lemma case2_oriented
        have ha0b:a0≠b:=fun h=>AB_disj ha0 (h▸hb_B)
        have hub:u≠b:=(mem_B.mp hb_B).2.symm
        have hvb:v≠b:=(mem_B.mp hb_B).1.ne
-       simp only [List.nodup_cons,List.mem_cons,List.not_mem_nil,or_false,not_or,
-        List.nodup_nil,and_true,not_false_eq_true,<- ne_eq]
+       simp only [lnc,lmc,lnn,or_false,not_or,
+        ln0,and_true,nft,<- ne_eq]
        exact ⟨⟨hy0y1.ne,hy0w,hy0x1,hy0a0,hpy0.2.1,hpy0.2.2.1,hpy0.1.ne.symm⟩,
         ⟨hy1w,hy1x1,hy1a0,hpy1.2.1,hpy1.2.2.1,hpy1.1.ne.symm⟩,
         ⟨hx1w.ne.symm,hwa0,hwu,hwv,fun h=>hwB (h▸hb_B)⟩,
@@ -2001,7 +2023,7 @@ private lemma case2_oriented
       obtain ⟨w,hx1w,hwy1,hwu,hwv,hwA,hwB,hwall⟩:=outer ha0 hx1 hnx1
       have hArem:0<(A \ {a0}).card:=by
        have h1:=le_card_sdiff_add_card A {a0}
-       simp only [Finset.card_singleton] at h1
+       simp only [fcs] at h1
        omega
       obtain ⟨a2,ha2s⟩:=Finset.card_pos.mp hArem
       have ha2:a2∈A:=(Finset.mem_sdiff.mp ha2s).1
@@ -2033,8 +2055,8 @@ private lemma case2_oriented
        have hy1x2:y1≠x2:=fun h=>chA_chB_b_disj ha2 hx2 (h▸hy1)
        have hy1a2:y1≠a2:=fun h=>hpy1.2.2.2.1 (h▸ha2)
        have hw2a2:w2≠a2:=fun h=>hwA2 (h.symm▸ha2)
-       simp only [List.nodup_cons,List.mem_cons,List.not_mem_nil,or_false,not_or,
-        List.nodup_nil,and_true,not_false_eq_true,<- ne_eq]
+       simp only [lnc,lmc,lnn,or_false,not_or,
+        ln0,and_true,nft,<- ne_eq]
        exact ⟨⟨hau0.ne,hpx1.2.1.symm,hwu.symm,hpy1.2.1.symm,hwu2.symm,hux2,hau2.ne⟩,
         ⟨hpx1.1.ne,ha0w,ha0y1,ha0w2,ha0x2,ha20.symm⟩,
         ⟨hx1w.ne,hx1y1,hx1w2,hx1x2,hx1a2⟩,
@@ -2081,8 +2103,8 @@ private lemma case2_oriented
           have hw2x3:w2≠x3:=fun h =>
            hy1_ne (hy0_uniq y1 hy1 ⟨a2,hy1,ha2,x3,hx3,(h.symm▸hw2y).symm⟩)
           have hx23:x2≠x3:=fun h=>hnx2 (h.symm▸hx3y0)
-          simp only [List.nodup_cons,List.mem_cons,List.not_mem_nil,or_false,not_or,
-           List.nodup_nil,and_true,not_false_eq_true,<- ne_eq]
+          simp only [lnc,lmc,lnn,or_false,not_or,
+           ln0,and_true,nft,<- ne_eq]
           exact ⟨⟨hy0x0.ne,hy0a0,hy0x1,hy0w,hy0x2,hy0a2,hx3y0.ne⟩,
            ⟨hpx0.1.ne.symm,hx0x1,hx0w,hx0x2,hx0a2,hx0x3⟩,
            ⟨hpx1.1.ne,ha0w,ha0x2,ha20.symm,ha0x3⟩,
@@ -2111,7 +2133,7 @@ private lemma case2_oriented
      obtain ⟨x2,hx2,hny0x2⟩:=exists_chA_not_adj ha2 hy0
      have hy_rem_2:2<=(ChB b \ {y0}).card:=by
       have h1:=le_card_sdiff_add_card (ChB b) {y0}
-      simp only [Finset.card_singleton] at h1
+      simp only [fcs] at h1
       omega
      obtain ⟨y1,hy1_s,y2,hy2_s,hy12⟩:=exists_two_of_two_le_card hy_rem_2
      have hy1:y1∈ChB b:=(Finset.mem_sdiff.mp hy1_s).1
@@ -2283,14 +2305,14 @@ private lemma case2_edge_of_degrees
  have hA_pos:0<A.card:=by
   have h1:(nbh G u).card<=A.card+({v}:Finset V).card :=
    le_card_sdiff_add_card (nbh G u) {v}
-  have h2:3<=(nbh G u).card:=by simpa [SimpleGraph.card_neighborFinset_eq_degree] using hdu
-  simp only [Finset.card_singleton] at h1
+  have h2:3<=(nbh G u).card:=by simpa [cnd] using hdu
+  simp only [fcs] at h1
   omega
  have hB_pos:0<B.card:=by
   have h1:(nbh G v).card<=B.card+({u}:Finset V).card :=
    le_card_sdiff_add_card (nbh G v) {u}
-  have h2:3<=(nbh G v).card:=by simpa [SimpleGraph.card_neighborFinset_eq_degree] using hdv
-  simp only [Finset.card_singleton] at h1
+  have h2:3<=(nbh G v).card:=by simpa [cnd] using hdv
+  simp only [fcs] at h1
   omega
  have hduSwap:3<=G.degree v:=hdv
  have hdvSwap:3<=G.degree u:=hdu
@@ -2396,7 +2418,7 @@ theorem c4_of_degree_three_triangulated
   (htri:∀ ⦃u v:V⦄,G.Adj u v->∃ t:V,G.Adj u t/\G.Adj v t) :
   ∃ (v:V) (c:G.Walk v v),c.IsCycle/\c.length=4:=by
  classical
- have hcard:(nbh G x).card=3:=by simpa [SimpleGraph.card_neighborFinset_eq_degree] using hdeg
+ have hcard:(nbh G x).card=3:=by simpa [cnd] using hdeg
  obtain ⟨n1,hn1⟩:=Finset.card_pos.mp (by omega:0<(nbh G x).card)
  obtain ⟨n2,hn2,hn21⟩ :=
   Finset.exists_mem_ne (by omega:1<(nbh G x).card) n1
@@ -2425,7 +2447,7 @@ theorem c4_of_degree_three_triangulated
      have h1_out:n1∉({n2,n3}:Finset V):=by simp [h12,h13]
      have h2_out:n2∉({n3}:Finset V):=by simp [h23]
      rw [Finset.card_insert_of_notMem h1_out,Finset.card_insert_of_notMem h2_out,
-      Finset.card_singleton]
+      fcs]
     omega
  obtain ⟨p,hxp,h1p⟩:=htri hx1
  have hp_mem:p∈({n1,n2,n3}:Finset V):=by
@@ -2489,7 +2511,7 @@ private lemma c4_of_claw_free_degree_ge_five {V:Type} {G:SimpleGraph V}
   {v:V} (hdeg:5<=G.degree v) :
   ∃ (w:V) (c:G.Walk w w),c.IsCycle/\c.length=4:=by
  let S:=nbh G v
- have hcard:S.card=G.degree v:=by simp [S,SimpleGraph.card_neighborFinset_eq_degree]
+ have hcard:S.card=G.degree v:=by simp [S,cnd]
  have h5:5<=S.card:=by omega
  have hvS:∀ {x},x∈S->G.Adj v x:=fun {x} hx=>(mNb G v x).mp hx
  by_cases htwo:∃ x∈S,∃ y∈S,∃ z∈S,y≠z/\G.Adj x y/\G.Adj x z
@@ -2589,7 +2611,7 @@ private lemma nbhd_matching {V:Type} {G:SimpleGraph V}
    G.Adj w u/\G.Adj x y/\w≠u/\x≠y/\w≠x/\w≠y/\u≠x/\u≠y /\
    ¬ G.Adj w x/\¬ G.Adj w y/\¬ G.Adj u x/\¬ G.Adj u y:=by
  let S:=nbh G v
- have hcard:S.card=4:=by simp [S,SimpleGraph.card_neighborFinset_eq_degree,hdeg]
+ have hcard:S.card=4:=by simp [S,cnd,hdeg]
  have hvS:∀ {t},t∈S->G.Adj v t:=fun {t} ht=>(mNb G v t).mp ht
  have hatMost:∀ a∈S,∀ b∈S,∀ c∈S,G.Adj a b->G.Adj a c->b=c:=by
   intro a ha b hb c hc hab hac
@@ -2703,7 +2725,7 @@ private lemma exists_common_neighbor
    simp only [Finset.mem_singleton]
    exact hxyne
   rw [Finset.card_insert_of_notMem hw_out,Finset.card_insert_of_notMem huu_out,
-   Finset.card_insert_of_notMem hx_out,Finset.card_singleton]
+   Finset.card_insert_of_notMem hx_out,fcs]
  have hsub:N4⊆nbh G u:=by
   intro z hz
   dsimp [N4] at hz
@@ -2713,7 +2735,7 @@ private lemma exists_common_neighbor
   · rw [hz]; exact (mNb G u uu).mpr huu
   · rw [hz]; exact (mNb G u x).mpr hux
   · rw [hz]; exact (mNb G u y).mpr huy
- have hNcard:(nbh G u).card=4:=by simp [SimpleGraph.card_neighborFinset_eq_degree,hdeg]
+ have hNcard:(nbh G u).card=4:=by simp [cnd,hdeg]
  have hN:N4=nbh G u :=
   Finset.eq_of_subset_of_card_le hsub (by simp [hcard4,hNcard])
  have hvN:v∈N4:=by
@@ -2764,7 +2786,7 @@ private lemma exists_detour_list {V:Type} {G:SimpleGraph V}
   refine ⟨[vert 0],by simp,by simp,by simp,List.isChain_singleton _,?_,by simp,?_⟩
   · simp
   · intro z hz
-    simp only [List.mem_singleton] at hz
+    simp only [lms] at hz
     exact Or.inl ⟨0,le_rfl,hz⟩
 |succ n ih =>
   have hmin:min m' n<=n:=Nat.min_le_right _ _
@@ -2786,7 +2808,7 @@ private lemma exists_detour_list {V:Type} {G:SimpleGraph V}
        exact (ne_of_lt hi_lt) (hapex_inj i n hi_m hnm hzi.symm)
     have hfreshV:vert (n+1)∉lst ++ [apex n]:=by
      intro hz
-     simp only [List.mem_append,List.mem_singleton] at hz
+     simp only [List.mem_append,lms] at hz
      rcases hz with hz|hz
      · rcases hmem _ hz with ⟨i,hi,hzi⟩|⟨i,hi,hzi⟩
        · have heqi:=hvert_inj i (n+1) (le_trans hi (by omega)) (by omega) hzi.symm
@@ -2807,7 +2829,7 @@ private lemma exists_detour_list {V:Type} {G:SimpleGraph V}
         exact hapex1 n hnm
     · refine hnodup.append hadd ?_
       intro z hz1 hz2
-      simp only [List.mem_cons,List.mem_singleton,List.not_mem_nil,or_false] at hz2
+      simp only [lmc,lms,lnn,or_false] at hz2
       rcases hz2 with hz2|hz2
       · exact hfreshA (hz2▸hz1)
       · exact hfreshV (List.mem_append_left _ (hz2▸hz1))
@@ -2819,7 +2841,7 @@ private lemma exists_detour_list {V:Type} {G:SimpleGraph V}
       omega
     · intro z hz
       dsimp [lst'] at hz
-      simp only [List.mem_append,List.mem_cons,List.mem_singleton,List.not_mem_nil,
+      simp only [List.mem_append,lmc,lms,lnn,
        or_false] at hz
       rcases hz with hz|hz|hz
       · rcases hmem z hz with ⟨i,hi,hzi⟩|⟨i,hi,hzi⟩
@@ -2848,7 +2870,7 @@ private lemma exists_detour_list {V:Type} {G:SimpleGraph V}
       exact hedge n (by omega)
     · refine hnodup.append (by simp) ?_
       intro z hz1 hz2
-      simp only [List.mem_singleton] at hz2
+      simp only [lms] at hz2
       exact hfreshV (hz2▸hz1)
     · dsimp [lst']
       rw [List.length_append,hlen,hndet]
@@ -2856,7 +2878,7 @@ private lemma exists_detour_list {V:Type} {G:SimpleGraph V}
       omega
     · intro z hz
       dsimp [lst'] at hz
-      simp only [List.mem_append,List.mem_singleton] at hz
+      simp only [List.mem_append,lms] at hz
       rcases hz with hz|rfl
       · rcases hmem z hz with ⟨i,hi,hzi⟩|⟨i,hi,hzi⟩
         · exact Or.inl ⟨i,le_trans hi (by omega),hzi⟩
@@ -2868,18 +2890,18 @@ private lemma walk_between_indices {V:Type} {G:SimpleGraph V} {s t:V}
    ∀ {n:ℕ},n<=q.length->q.getVert n=p.getVert (i+n):=by
  let raw:=(p.drop i).take (j-i)
  have hend:(p.drop i).getVert (j-i)=p.getVert j:=by
-  rw [Walk.drop_getVert]
+  rw [wdg]
   congr 1
   omega
  let q:=raw.copy rfl hend
  refine ⟨q,?_,?_⟩
- · rw [Walk.length_copy,Walk.take_length,Walk.drop_length]
+ · rw [wly,wtl,wdl]
    have hmin:j-i<=p.length-i:=Nat.sub_le_sub_right hj i
    rw [Nat.min_eq_left hmin]
  · intro n hn
-   rw [Walk.getVert_copy,Walk.take_getVert,Walk.drop_getVert]
+   rw [Walk.getVert_copy,Walk.take_getVert,wdg]
    have hn':n<=j-i:=by
-    rw [Walk.length_copy,Walk.take_length,Walk.drop_length] at hn
+    rw [wly,wtl,wdl] at hn
     omega
    rw [Nat.min_eq_right hn']
 theorem claw4
@@ -2920,7 +2942,7 @@ theorem claw4
        rw [Walk.support_concat]
        exact hp.support_nodup.append (List.nodup_singleton z) (by
         intro w hw hzw
-        simp only [List.mem_singleton] at hzw
+        simp only [lms] at hzw
         exact hnot (hzw▸hw))
       have hpath:(p.concat hz).IsPath:=Walk.IsPath.mk' hsup
       have hle:=hmax s z (p.concat hz) hpath
@@ -2947,7 +2969,7 @@ theorem claw4
        simp only [Finset.mem_singleton]
        exact hb_bp
       rw [Finset.card_insert_of_notMem ha_out,Finset.card_insert_of_notMem hap_out,
-       Finset.card_insert_of_notMem hb_out,Finset.card_singleton]
+       Finset.card_insert_of_notMem hb_out,fcs]
      have hNsub:N4⊆nbh G t:=by
       intro z hz
       dsimp [N4] at hz
@@ -2961,7 +2983,7 @@ theorem claw4
         exact (mNb G t b).mpr htb
       · rw [hzbp]
         exact (mNb G t bp).mpr htbp
-     have hNcard:(nbh G t).card=4:=by simp [SimpleGraph.card_neighborFinset_eq_degree,h4 t]
+     have hNcard:(nbh G t).card=4:=by simp [cnd,h4 t]
      have hN:N4=nbh G t :=
       Finset.eq_of_subset_of_card_le hNsub (by simp [hcard4,hNcard])
      have honly:∀ {z:V},G.Adj t z->z=a\/z=ap\/z=b\/z=bp:=by
@@ -2999,7 +3021,7 @@ theorem claw4
       · obtain ⟨q,hqlen,hqget⟩:=walk_between_indices p hord hib_le
         have htq:t∉q.support:=by
          intro ht
-         obtain ⟨n,hn,hnle⟩:=(Walk.mem_support_iff_exists_getVert).mp ht
+         obtain ⟨n,hn,hnle⟩:=(wsg).mp ht
          have hpn:p.getVert (p.support.idxOf a+n)=t:=by rw [<- hqget hnle,hn]
          have hbound:p.support.idxOf a+n<=p.support.idxOf b:=by
           have:n<=p.support.idxOf b-p.support.idxOf a:=by rwa [hqlen] at hnle
@@ -3009,13 +3031,13 @@ theorem claw4
          omega
         let q':=q.copy hia_get hib_get
         refine ⟨q'.length,a,b,Or.inl ⟨Or.inl rfl,Or.inl rfl⟩,q',rfl,?_⟩
-        rw [Walk.support_copy]
+        rw [wsy]
         exact htq
       · have hord':p.support.idxOf b<=p.support.idxOf a:=by omega
         obtain ⟨q,hqlen,hqget⟩:=walk_between_indices p hord' hia_le
         have htq:t∉q.support:=by
          intro ht
-         obtain ⟨n,hn,hnle⟩:=(Walk.mem_support_iff_exists_getVert).mp ht
+         obtain ⟨n,hn,hnle⟩:=(wsg).mp ht
          have hpn:p.getVert (p.support.idxOf b+n)=t:=by rw [<- hqget hnle,hn]
          have hbound:p.support.idxOf b+n<=p.support.idxOf a:=by
           have:n<=p.support.idxOf a-p.support.idxOf b:=by rwa [hqlen] at hnle
@@ -3025,7 +3047,7 @@ theorem claw4
          omega
         let q':=q.copy hib_get hia_get
         refine ⟨q'.length,b,a,Or.inr ⟨Or.inl rfl,Or.inl rfl⟩,q',rfl,?_⟩
-        rw [Walk.support_copy]
+        rw [wsy]
         exact htq
      have hmin:=Nat.sInf_mem hlengths
      obtain ⟨x,y,hcross,q,hqlen,hqavoid⟩:=hmin
@@ -3070,7 +3092,7 @@ theorem claw4
       · exact ha_bp h.symm
       · exact hap_bp h.symm
      have hpath:q.IsPath:=by
-      rw [Walk.isPath_def]
+      rw [wip]
       by_contra hnd
       rw [List.nodup_iff_injective_get] at hnd
       obtain ⟨i,j,heq,hine⟩:=Function.not_injective_iff.mp hnd
@@ -3097,12 +3119,12 @@ theorem claw4
         let right:=(q.drop j.1).copy heqv.symm rfl
         let q':=left.append right
         have hlen':q'.length=i.1+(q.length-j.1):=by
-         rw [Walk.length_append,Walk.length_copy,Walk.take_length,Walk.drop_length]
+         rw [wla,wly,wtl,wdl]
          omega
         have hlt':q'.length<q.length:=by omega
         have hav:t∉q'.support:=by
          intro ht
-         rw [Walk.support_append,Walk.support_copy,Walk.support_take,
+         rw [Walk.support_append,wsy,Walk.support_take,
           Walk.drop_support_eq_support_drop_min] at ht
          simp only [List.mem_append] at ht
          rcases ht with ht|ht
@@ -3116,12 +3138,12 @@ theorem claw4
         let right:=(q.drop i.1).copy heqv rfl
         let q':=left.append right
         have hlen':q'.length=j.1+(q.length-i.1):=by
-         rw [Walk.length_append,Walk.length_copy,Walk.take_length,Walk.drop_length]
+         rw [wla,wly,wtl,wdl]
          omega
         have hlt':q'.length<q.length:=by omega
         have hav:t∉q'.support:=by
          intro ht
-         rw [Walk.support_append,Walk.support_copy,Walk.support_take,
+         rw [Walk.support_append,wsy,Walk.support_take,
           Walk.drop_support_eq_support_drop_min] at ht
          simp only [List.mem_append] at ht
          rcases ht with ht|ht
@@ -3136,7 +3158,7 @@ theorem claw4
        intro h0
        cases q with
       |nil=>exact hxy_ne rfl
-      |cons=>simp [Walk.length_cons] at h0
+      |cons=>simp [wlc] at h0
       have h1:q.length≠1:=by
        intro h1
        have hadj:=q.adj_getVert_succ (by omega:0<q.length)
@@ -3188,7 +3210,7 @@ theorem claw4
      obtain ⟨my,hymy,htmy,hmyx,hmmy,hcrossy⟩:=hmate_end
      have hmx_out:mx∉q.support:=by
       intro hmx
-      obtain ⟨n,hn,hnle⟩:=(Walk.mem_support_iff_exists_getVert).mp hmx
+      obtain ⟨n,hn,hnle⟩:=(wsg).mp hmx
       have hn0:n≠0:=by
        intro h
        exact hmmx (by rw [<- hn,h,q.getVert_zero])
@@ -3198,11 +3220,11 @@ theorem claw4
       have hnpos:0<n:=by omega
       have hnlt:n<q.length:=by omega
       let q2:=(q.drop n).copy hn rfl
-      have hlen2:q2.length=q.length-n:=by rw [Walk.length_copy,Walk.drop_length]
+      have hlen2:q2.length=q.length-n:=by rw [wly,wdl]
       have hlt2:q2.length<q.length:=by omega
       have hav:t∉q2.support:=by
        intro ht
-       rw [Walk.support_copy,Walk.drop_support_eq_support_drop_min] at ht
+       rw [wsy,Walk.drop_support_eq_support_drop_min] at ht
        exact hqavoid (List.mem_of_mem_drop ht)
       have hmem2:q2.length∈lengths:=⟨mx,y,hcrossx,q2,rfl,hav⟩
       have hle:=Nat.sInf_le hmem2
@@ -3210,7 +3232,7 @@ theorem claw4
       omega
      have hmy_out:my∉q.support:=by
       intro hmy
-      obtain ⟨n,hn,hnle⟩:=(Walk.mem_support_iff_exists_getVert).mp hmy
+      obtain ⟨n,hn,hnle⟩:=(wsg).mp hmy
       have hn0:n≠0:=by
        intro h
        exact hmyx (by rw [<- hn,h,q.getVert_zero])
@@ -3221,12 +3243,12 @@ theorem claw4
       have hnlt:n<q.length:=by omega
       let q2:=(q.take n).copy rfl hn
       have hlen2:q2.length=n:=by
-       rw [Walk.length_copy,Walk.take_length]
+       rw [wly,wtl]
        omega
       have hlt2:q2.length<q.length:=by omega
       have hav:t∉q2.support:=by
        intro ht
-       rw [Walk.support_copy,Walk.support_take] at ht
+       rw [wsy,Walk.support_take] at ht
        exact hqavoid (List.mem_of_mem_take ht)
       have hmem2:q2.length∈lengths:=⟨x,my,hcrossy,q2,rfl,hav⟩
       have hle:=Nat.sInf_le hmem2
@@ -3293,7 +3315,7 @@ theorem claw4
        simp only [Finset.mem_singleton]
        exact hmmy.symm
       rw [Finset.card_insert_of_notMem hx_out,Finset.card_insert_of_notMem hmx_out,
-       Finset.card_insert_of_notMem hy_out,Finset.card_singleton]
+       Finset.card_insert_of_notMem hy_out,fcs]
      have hxN:x∈N4:=by
       rw [hN]
       exact (mNb G t x).mpr hxt
@@ -3419,13 +3441,13 @@ theorem claw4
           · have hadjW:G.Adj (q.getVert (j-1)) (q.getVert e):=hzR.symm
             let w:=(q.take (j-1)).append (Walk.cons hadjW (q.drop e))
             have hltw:w.length<q.length:=by
-             rw [Walk.length_append,Walk.length_cons,Walk.take_length,Walk.drop_length,
+             rw [wla,wlc,wtl,wdl,
               Nat.min_eq_left hkL]
              dsimp [E] at he hj
              omega
             have hav:t∉w.support:=by
              intro ht
-             rw [Walk.support_append,Walk.support_cons,Walk.support_take,
+             rw [Walk.support_append,wsc,Walk.support_take,
               Walk.drop_support_eq_support_drop_min] at ht
              simp only [List.mem_append] at ht
              rcases ht with ht|ht
@@ -3440,13 +3462,13 @@ theorem claw4
             let w:=(q.take (e-1)).append (Walk.cons hadjW (q.drop (j-1)))
             have hiL:e-1<=q.length:=by dsimp [E] at he; omega
             have hltw:w.length<q.length:=by
-             rw [Walk.length_append,Walk.length_cons,Walk.take_length,Walk.drop_length,
+             rw [wla,wlc,wtl,wdl,
               Nat.min_eq_left hiL]
              dsimp [E] at he hj
              omega
             have hav:t∉w.support:=by
              intro ht
-             rw [Walk.support_append,Walk.support_cons,Walk.support_take,
+             rw [Walk.support_append,wsc,Walk.support_take,
               Walk.drop_support_eq_support_drop_min] at ht
              simp only [List.mem_append] at ht
              rcases ht with ht|ht
@@ -3515,17 +3537,17 @@ theorem claw4
          (Walk.cons hadj1 (Walk.cons hadj2 (q.drop (j-1))))
         have hiL:i<=q.length:=by dsimp [E] at hi; omega
         have hltw:w.length<q.length:=by
-         rw [Walk.length_append,Walk.length_cons,Walk.length_cons,Walk.take_length,
-          Walk.drop_length,Nat.min_eq_left hiL]
+         rw [wla,wlc,wlc,wtl,
+          wdl,Nat.min_eq_left hiL]
          dsimp [E] at hi hj
          omega
         have hav:t∉w.support:=by
          intro ht
          have hor:t∈List.take (i+1) q.support\/t=apex i \/
            t∈List.drop (min (j-1) q.length) q.support:=by
-          rw [Walk.support_append,Walk.support_cons,Walk.support_cons,Walk.support_take,
+          rw [Walk.support_append,wsc,wsc,Walk.support_take,
            Walk.drop_support_eq_support_drop_min] at ht
-          simpa [List.mem_append,List.tail_cons,List.mem_cons] using ht
+          simpa [List.mem_append,List.tail_cons,lmc] using ht
          exact hor.elim (fun ht=>hqavoid (List.mem_of_mem_take ht)) (fun ht =>
           ht.elim (fun ht=>hfresh i 0 hi (by dsimp [E]; omega) (ht.symm.trans hvert0))
            (fun ht=>hqavoid (List.mem_of_mem_drop ht)))
@@ -3566,32 +3588,32 @@ theorem claw4
      let w0:=Walk.ofSupport lst hne_lst hchain
      let w:=w0.copy (hhead.trans hvert0) (hlast.trans hvert_y)
      have hwpath:w.IsPath:=by
-      rw [Walk.isPath_def,Walk.support_copy,Walk.support_ofSupport]
+      rw [wip,wsy,Walk.support_ofSupport]
       exact hnodup
      have hlenw:w.length=E+m:=by
-      rw [Walk.length_copy,Walk.length_ofSupport,hlen]
+      rw [wly,Walk.length_ofSupport,hlen]
       omega
      have ht_once:t∉lst.tail:=by
       have hsplit:=List.cons_head_tail hne_lst
       rw [hhead.trans hvert0] at hsplit
       rw [<- hsplit] at hnodup
-      exact (List.nodup_cons.mp hnodup).1
+      exact (lnc.mp hnodup).1
      by_cases hsmall:extra<=E
      · have hm:m=extra:=Nat.min_eq_left hsmall
        let close:G.Walk y t:=Walk.cons hyt.symm Walk.nil
        have hclose:close.IsPath:=by
-        rw [Walk.isPath_def]
+        rw [wip]
         dsimp [close]
-        rw [List.nodup_cons]
-        refine ⟨by simp [List.mem_singleton,hyt.ne.symm],List.nodup_singleton _⟩
+        rw [lnc]
+        refine ⟨by simp [lms,hyt.ne.symm],List.nodup_singleton _⟩
        have hdis:w.support.tail.Disjoint close.support.tail:=by
         dsimp [close]
-        rw [Walk.support_copy,Walk.support_ofSupport]
+        rw [wsy,Walk.support_ofSupport]
         intro z hz1 hz2
-        have hz2':z=t:=by simpa [List.mem_singleton] using hz2
+        have hz2':z=t:=by simpa [lms] using hz2
         exact ht_once (hz2'▸hz1)
        have htot:(w.append close).length=2^k:=by
-        rw [Walk.length_append,Walk.length_cons,Walk.length_nil,hlenw,hm]
+        rw [wla,wlc,wln,hlenw,hm]
         dsimp [E,extra]
         omega
        exact ⟨k,t,w.append close,hk2,
@@ -3632,15 +3654,15 @@ theorem claw4
             let wmy:=(q.take (i-1)).append (Walk.cons hadjmy Walk.nil)
             have hiL:i-1<=q.length:=by dsimp [E] at hi; omega
             have hltw:wmy.length<q.length:=by
-             rw [Walk.length_append,Walk.length_cons,Walk.length_nil,Walk.take_length,
+             rw [wla,wlc,wln,wtl,
               Nat.min_eq_left hiL]
              dsimp [E] at hi
              omega
             have hav:t∉wmy.support:=by
              intro ht
-             rw [Walk.support_append,Walk.support_cons,Walk.support_nil,
+             rw [Walk.support_append,wsc,wsn,
               Walk.support_take] at ht
-             simp only [List.mem_append,List.tail_cons,List.mem_singleton] at ht
+             simp only [List.mem_append,List.tail_cons,lms] at ht
              rcases ht with ht|ht
              · exact hqavoid (List.mem_of_mem_take ht)
              · exact htmy.ne ht
@@ -3655,23 +3677,23 @@ theorem claw4
         · exact hmy_apex i (lt_of_lt_of_le hi hmE) hia
        let close:G.Walk y t:=Walk.cons hymy (Walk.cons htmy.symm Walk.nil)
        have hclose:close.IsPath:=by
-        rw [Walk.isPath_def]
+        rw [wip]
         dsimp [close]
-        rw [List.nodup_cons]
+        rw [lnc]
         refine ⟨?_,?_⟩
-        · simp [List.mem_cons,List.mem_singleton,hmmy.symm,hyt.ne.symm]
-        · rw [List.nodup_cons]
-          refine ⟨by simp [List.mem_singleton,htmy.ne.symm],List.nodup_singleton _⟩
+        · simp [lmc,lms,hmmy.symm,hyt.ne.symm]
+        · rw [lnc]
+          refine ⟨by simp [lms,htmy.ne.symm],List.nodup_singleton _⟩
        have hdis:w.support.tail.Disjoint close.support.tail:=by
         dsimp [close]
-        rw [Walk.support_copy,Walk.support_ofSupport]
+        rw [wsy,Walk.support_ofSupport]
         intro z hz1 hz2
-        simp only [List.mem_cons,List.mem_singleton,List.not_mem_nil,or_false] at hz2
+        simp only [lmc,lms,lnn,or_false] at hz2
         rcases hz2 with hz2|hz2
         · exact hmy_lst (hz2▸List.mem_of_mem_tail hz1)
         · exact ht_once (hz2▸hz1)
        have htot:(w.append close).length=2^k:=by
-        rw [Walk.length_append,Walk.length_cons,Walk.length_cons,Walk.length_nil,hlenw,hm]
+        rw [wla,wlc,wlc,wln,hlenw,hm]
         dsimp [E]
         have hsum:(q.length+2)+(2^k-(q.length+2))=2^k :=
          Nat.add_sub_of_le hkge
@@ -3688,16 +3710,16 @@ private lemma isCycle_of_path_edge
   (hlen:1<q.length) :
   (q.append (Walk.cons hback Walk.nil)).IsCycle:=by
  have hret:(Walk.cons hback (Walk.nil:G.Walk u u)).IsPath:=by
-  rw [Walk.isPath_def,Walk.support_cons,Walk.support_nil,List.nodup_cons]
+  rw [wip,wsc,wsn,lnc]
   exact ⟨by simp [hback.ne],List.nodup_singleton _⟩
  have hdis:q.support.tail.Disjoint
    (Walk.cons hback (Walk.nil:G.Walk u u)).support.tail:=by
   intro z hzq hzret
-  simp only [Walk.support_cons,Walk.support_nil,List.tail_cons,List.mem_singleton] at hzret
+  simp only [wsc,wsn,List.tail_cons,lms] at hzret
   have hcons:=List.cons_head_tail q.support_ne_nil
   rw [q.head_support] at hcons
   have hnodup:=hpath.support_nodup
-  rw [<- hcons,List.nodup_cons] at hnodup
+  rw [<- hcons,lnc] at hnodup
   exact hnodup.1 (hzret▸hzq)
  exact hpath.isCycle_append hret hdis (Or.inl hlen)
 private lemma isPath_on_cycle
@@ -3707,7 +3729,7 @@ private lemma isPath_on_cycle
    ∀ {n:ℕ},n<=q.length->q.getVert n=c.getVert (i+n):=by
  obtain ⟨q,hqlen,hqget⟩:=walk_between_indices c hij (by omega)
  refine ⟨q,?_,hqlen,hqget⟩
- rw [Walk.isPath_def,List.nodup_iff_injective_get]
+ rw [wip,List.nodup_iff_injective_get]
  intro a b hab
  have hsupp:q.support.length=q.length+1:=q.length_support
  have ha_le:a.val<=q.length:=by
@@ -3782,7 +3804,7 @@ private lemma exists_selective_prefix
    refine ⟨[vert 0],by simp,by simp,by simp,?_,by simp,by simp,?_⟩
    · exact List.isChain_singleton _
    · intro z hz
-     simp only [List.mem_singleton] at hz
+     simp only [lms] at hz
      exact Or.inl ⟨0,le_rfl,hz⟩
 |succ n ih =>
    obtain ⟨lst,hne,hhead,hlast,hchain,hnodup,hlen,hmem⟩:=ih
@@ -3812,7 +3834,7 @@ private lemma exists_selective_prefix
          (hapexinj i n (Nat.lt_succ_of_lt hi) (by omega) hex hexp hzi.symm)
      have hfreshV:vert (n+1)∉lst ++ [apex n]:=by
       intro hz
-      simp only [List.mem_append,List.mem_singleton] at hz
+      simp only [List.mem_append,lms] at hz
       rcases hz with hz|hz
       · rcases hmem _ hz with ⟨i,hi,hzi⟩|⟨i,hi,hex,hzi⟩
         · have heqi:=hvert i (n+1) (Nat.le_succ_of_le hi) (by omega) hzi.symm
@@ -3832,7 +3854,7 @@ private lemma exists_selective_prefix
          exact hapex1 n (by omega) hexp
      · refine hnodup.append hadd ?_
        intro z hz1 hz2
-       simp only [List.mem_cons,List.mem_singleton,List.not_mem_nil,or_false] at hz2
+       simp only [lmc,lms,lnn,or_false] at hz2
        rcases hz2 with hz2|hz2
        · exact hfreshA (hz2▸hz1)
        · exact hfreshV (List.mem_append_left _ (hz2▸hz1))
@@ -3842,7 +3864,7 @@ private lemma exists_selective_prefix
        omega
      · intro z hz
        dsimp [lst'] at hz
-       simp only [List.mem_append,List.mem_cons,List.mem_singleton,List.not_mem_nil,
+       simp only [List.mem_append,lmc,lms,lnn,
         or_false] at hz
        rcases hz with hz|hz|hz
        · rcases hmem z hz with ⟨i,hi,hzi⟩|⟨i,hi,hex,hzi⟩
@@ -3870,7 +3892,7 @@ private lemma exists_selective_prefix
        exact hedge n (by omega)
      · refine hnodup.append (by simp) ?_
        intro z hz1 hz2
-       simp only [List.mem_singleton] at hz2
+       simp only [lms] at hz2
        exact hfreshV (hz2▸hz1)
      · dsimp [lst']
        rw [List.length_append,hlen,hcount,hexp]
@@ -3878,7 +3900,7 @@ private lemma exists_selective_prefix
        omega
      · intro z hz
        dsimp [lst'] at hz
-       simp only [List.mem_append,List.mem_singleton,List.not_mem_nil,or_false] at hz
+       simp only [List.mem_append,lms,lnn,or_false] at hz
        rcases hz with hz|hz
        · rcases hmem z hz with ⟨i,hi,hzi⟩|⟨i,hi,hex,hzi⟩
          · exact Or.inl ⟨i,Nat.le_succ_of_le hi,hzi⟩
@@ -3890,18 +3912,18 @@ private lemma longPath_on_cycle
   ∃ q:G.Walk (c.getVert (i+2)) (c.getVert i),q.IsPath/\q.length=c.length-2:=by
  obtain ⟨q1,hq1len,hq1get⟩ :=
   walk_between_indices c (by omega:i+2<=c.length) (le_rfl:c.length<=c.length)
- have hend:c.getVert c.length=c.getVert 0:=by rw [Walk.getVert_length,Walk.getVert_zero]
+ have hend:c.getVert c.length=c.getVert 0:=by rw [Walk.getVert_length,gv0]
  let q1c:G.Walk (c.getVert (i+2)) (c.getVert 0):=q1.copy rfl hend
  obtain ⟨q2,hq2,hq2len,hq2get⟩ :=
   isPath_on_cycle c hc (by omega:0<= i) (by omega:i<=c.length-1)
  let q:=q1c.append q2
- have hq1c:q1c.length=q1.length:=by rw [Walk.length_copy]
+ have hq1c:q1c.length=q1.length:=by rw [wly]
  have hq2i:q2.length=i:=by rw [hq2len,Nat.sub_zero]
  have hlen:q.length=c.length-2:=by
-  rw [Walk.length_append,hq1c,hq1len,hq2i]
+  rw [wla,hq1c,hq1len,hq2i]
   omega
  refine ⟨q,?_,hlen⟩
- rw [Walk.isPath_def,List.nodup_iff_injective_get]
+ rw [wip,List.nodup_iff_injective_get]
  intro a b hab
  have hsupp:q.support.length=q.length+1:=q.length_support
  have ha_le:a.val<=q.length:=by
@@ -3917,7 +3939,7 @@ private lemma longPath_on_cycle
  have hgeq:q.getVert a.val=q.getVert b.val:=hga.trans (hab.trans hgb.symm)
  let idx:ℕ->ℕ:=fun k =>
   if k<q1.length then i+2+k else k-q1.length
- have hql:q.length=q1.length+i:=by rw [Walk.length_append,hq1c,hq2i]
+ have hql:q.length=q1.length+i:=by rw [wla,hq1c,hq2i]
  have hidx_vert:∀ k,k<=q.length->q.getVert k=c.getVert (idx k):=by
   intro k hk
   by_cases hk1:k<q1.length
@@ -3975,33 +3997,33 @@ private lemma isCycle_of_path_apex
   have:=(hpath.getVert_eq_start_iff (le_rfl:q.length<=q.length)).mp hstart
   omega
  have hret_nodup:([v,z,u]:List V).Nodup:=by
-  rw [List.nodup_cons,List.nodup_cons]
+  rw [lnc,lnc]
   refine ⟨?_,?_,List.nodup_singleton _⟩
   · intro h
-    simp only [List.mem_cons,List.not_mem_nil,or_false] at h
+    simp only [lmc,lnn,or_false] at h
     rcases h with rfl|rfl
     · exact hvz.ne rfl
     · exact hvu.symm rfl
   · intro h
-    simp only [List.mem_singleton] at h
+    simp only [lms] at h
     exact hzu.ne h
  have hret:(Walk.cons hvz (Walk.cons hzu Walk.nil)).IsPath:=by
-  rw [Walk.isPath_def,Walk.support_cons,Walk.support_cons,Walk.support_nil]
+  rw [wip,wsc,wsc,wsn]
   exact hret_nodup
  have hdis:q.support.tail.Disjoint
    (Walk.cons hvz (Walk.cons hzu Walk.nil)).support.tail:=by
   intro x hxq hxret
-  simp only [Walk.support_cons,Walk.support_nil,List.tail_cons,List.mem_cons,
-   List.not_mem_nil,or_false] at hxret
+  simp only [wsc,wsn,List.tail_cons,lmc,
+   lnn,or_false] at hxret
   rcases hxret with rfl|rfl
   · exact hfresh (List.mem_of_mem_tail hxq)
   · have hcons:=List.cons_head_tail q.support_ne_nil
     rw [q.head_support] at hcons
     have hnodup:=hpath.support_nodup
-    rw [<- hcons,List.nodup_cons] at hnodup
+    rw [<- hcons,lnc] at hnodup
     exact hnodup.1 hxq
  exact hpath.isCycle_append hret hdis (Or.inr (by
-  rw [Walk.length_cons,Walk.length_cons,Walk.length_nil]
+  rw [wlc,wlc,wln]
   omega))
 theorem clawS
   {V:Type} {G:SimpleGraph V} [Fintype V] [DecidableEq V] [DecidableRel G.Adj]
@@ -4057,7 +4079,7 @@ theorem clawS
    let vert:ℕ->V:=fun i=>c.getVert (i%s)
    have hvert_lt:∀ i,i < s->vert i=c.getVert i:=by
     intro i hi
-    simp [vert,Nat.mod_eq_of_lt hi]
+    simp [vert,nml hi]
    have hvert_inj:∀ i j,i < s->j < s->vert i=vert j->i=j:=by
     intro i j hi hj heq
     have heq':c.getVert i=c.getVert j:=by rw [<- hvert_lt i hi,<- hvert_lt j hj,heq]
@@ -4069,13 +4091,13 @@ theorem clawS
     intro i hi
     have hadj:=c.adj_getVert_succ (by rw [hlen_c]; omega:i<c.length)
     by_cases hlast:i+1<s
-    · have hmod:(i+1)%s=i+1:=Nat.mod_eq_of_lt hlast
+    · have hmod:(i+1)%s=i+1:=nml hlast
       rw [hmod,hvert_lt i hi,hvert_lt (i+1) hlast]
       exact hadj
     · have his:i+1=s:=by omega
       have hmod:(i+1)%s=0:=by rw [his,Nat.mod_self]
       have hs_len:s=c.length:=rfl
-      have hget:c.getVert (i+1)=c.getVert 0:=by rw [his,hs_len,Walk.getVert_length,Walk.getVert_zero]
+      have hget:c.getVert (i+1)=c.getVert 0:=by rw [his,hs_len,Walk.getVert_length,gv0]
       rw [hvert_lt i hi,hmod,hvert_lt 0 (by omega),<- hget]
       exact hadj
    have hchord_free:∀ i j,i < s->j < s->j≠(i+1)%s->i≠(j+1)%s ->
@@ -4085,7 +4107,7 @@ theorem clawS
       ¬ G.Adj (vert i) (vert j):=by
      intro i j hi hj hij hnotF hnotB hadj
      have hi1:i+1<s:=by omega
-     have hstep:(i+1)%s=i+1:=Nat.mod_eq_of_lt hi1
+     have hstep:(i+1)%s=i+1:=nml hi1
      have hd_ge:2<=j-i:=by
       have:j≠i+1:=by simpa [hstep] using hnotF
       omega
@@ -4112,7 +4134,7 @@ theorem clawS
        have hlong:1<q.length:=by rw [hqlen,hlen_c]; omega
        have hcyc:=isCycle_of_path_edge q hq hback hlong
        have hlenp:(q.append (Walk.cons hback Walk.nil)).length=s-1:=by
-        rw [Walk.length_append,Walk.length_cons,Walk.length_nil,hqlen,hlen_c]
+        rw [wla,wlc,wln,hqlen,hlen_c]
         omega
        by_cases hs5eq:s=5
        · exact hforbid _ hcyc (Or.inl (by rw [hlenp,hs5eq]))
@@ -4123,7 +4145,7 @@ theorem clawS
        have hback:G.Adj (c.getVert j) (c.getVert i):=hadj'.symm
        have hlong:1<q.length:=by rw [hqlen]; omega
        have hcyc:=isCycle_of_path_edge q hq hback hlong
-       have hlenp:(q.append (Walk.cons hback Walk.nil)).length=j-i+1:=by rw [Walk.length_append,Walk.length_cons,Walk.length_nil,hqlen]
+       have hlenp:(q.append (Walk.cons hback Walk.nil)).length=j-i+1:=by rw [wla,wlc,wln,hqlen]
        by_cases hlen4:j-i+1=4
        · exact hforbid _ hcyc (Or.inl (by rw [hlenp]; exact hlen4))
        · exact hforbid _ hcyc
@@ -4142,10 +4164,10 @@ theorem clawS
     have hshift:i+s-1+1=i+s:=by omega
     calc
      ((i+s-1)%s+1)%s
-      = ((i+s-1)%s+1%s)%s:=by rw [Nat.mod_eq_of_lt (by omega:1<s)]
+      = ((i+s-1)%s+1%s)%s:=by rw [nml (by omega:1<s)]
      _=(i+s-1+1)%s:=by rw [<- Nat.add_mod]
      _=(i+s)%s:=by rw [hshift]
-     _=i:=by rw [Nat.add_mod,Nat.mod_self,Nat.add_zero,Nat.mod_mod,Nat.mod_eq_of_lt hi]
+     _=i:=by rw [Nat.add_mod,Nat.mod_self,Nat.add_zero,Nat.mod_mod,nml hi]
    have hprev_ne:∀ i,i < s->(i+s-1)%s≠(i+1)%s:=by
     intro i hi h
     have hsum:i+s-1=i+(s-1):=by omega
@@ -4154,12 +4176,12 @@ theorem clawS
      exact h
     have hab:s-1 ≡ 1 [MOD s]:=Nat.ModEq.add_left_cancel' i hcong
     change (s-1)%s=1%s at hab
-    rw [Nat.mod_eq_of_lt (by omega:s-1<s),Nat.mod_eq_of_lt (by omega:1 < s)] at hab
+    rw [nml (by omega:s-1<s),nml (by omega:1 < s)] at hab
     omega
    have hnext_ne_i:∀ i,i < s->(i+1)%s≠i:=by
     intro i hi h
     by_cases hlast:i+1<s
-    · rw [Nat.mod_eq_of_lt hlast] at h
+    · rw [nml hlast] at h
       omega
     · have his:i+1=s:=by omega
       rw [his,Nat.mod_self] at h
@@ -4175,7 +4197,7 @@ theorem clawS
      have hadj:=(hnext prev hprev_lt).symm
      simpa [hback] using hadj
     have hnxt_adj:G.Adj (vert i) (vert nxtv):=by simpa [nxtv] using hnext i hi
-    have hcard:3<=(nbh G (vert i)).card:=by simpa [SimpleGraph.card_neighborFinset_eq_degree] using hdegv (vert i)
+    have hcard:3<=(nbh G (vert i)).card:=by simpa [cnd] using hdegv (vert i)
     have hpair:({vert prev,vert nxtv}:Finset V).card<=2:=by
      have hle:=Finset.card_insert_le (vert prev) ({vert nxtv}:Finset V)
      simp at hle
@@ -4216,7 +4238,7 @@ theorem clawS
        have hcong:t+1 ≡ prev+1 [MOD s]:=hstep
        have hab:t ≡ prev [MOD s]:=Nat.ModEq.add_right_cancel' 1 hcong
        change t%s=prev%s at hab
-       rw [Nat.mod_eq_of_lt ht,Nat.mod_eq_of_lt hprev_lt] at hab
+       rw [nml ht,nml hprev_lt] at hab
        exact hab
       exact ht_prev hinv
      exact hchord_free i t hi ht hnotF hnotB ht_ne.symm (heq▸hxadj)
@@ -4235,7 +4257,7 @@ theorem clawS
         have hstepn:((i+1)%s+1)%s=(i+2)%s:=by
          calc
           ((i+1)%s+1)%s
-           = ((i+1)%s+1%s)%s:=by rw [Nat.mod_eq_of_lt (by omega:1<s)]
+           = ((i+1)%s+1%s)%s:=by rw [nml (by omega:1<s)]
           _=(i+1+1)%s:=by rw [<- Nat.add_mod]
           _=(i+2)%s:=rfl
         simpa [prev,nxtv,hstepn] using h
@@ -4246,8 +4268,8 @@ theorem clawS
         simpa [prev] using hleft
        have hab:s-1 ≡ 2 [MOD s]:=Nat.ModEq.add_left_cancel' i hcong
        change (s-1)%s=2%s at hab
-       rw [Nat.mod_eq_of_lt (by omega:s-1<s),
-        Nat.mod_eq_of_lt (by omega:2<s)] at hab
+       rw [nml (by omega:s-1<s),
+        nml (by omega:2<s)] at hab
        omega
       exact (hchord_free prev nxtv hprev_lt hnxt_lt hnotF hnotB
        (hprev_ne i hi) hpn).elim
@@ -4276,14 +4298,14 @@ theorem clawS
        calc
         (((i+1)%s)+s-1)%s
          = ((i+1)%s+(s-1))%s:=by rw [hsum]
-        _=((i+1)%s+(s-1)%s)%s:=by rw [Nat.mod_eq_of_lt (by omega:s-1<s)]
+        _=((i+1)%s+(s-1)%s)%s:=by rw [nml (by omega:s-1<s)]
         _=(i+1+(s-1))%s:=by rw [<- Nat.add_mod]
         _=(i+s)%s:=by
          have:i+1+(s-1)=i+s:=by omega
          rw [this]
         _=i:=by
          rw [Nat.add_mod,Nat.mod_self,Nat.add_zero,Nat.mod_mod,
-          Nat.mod_eq_of_lt hi_lt]
+          nml hi_lt]
       rw [hprev] at hP
       exact hiP hP
    have htri_ge:2^k-s<=tri.card:=by
@@ -4323,7 +4345,7 @@ theorem clawS
         have hcong:p.1+1 ≡ q.1+1 [MOD s]:=heqi
         have hab:p.1 ≡ q.1 [MOD s]:=Nat.ModEq.add_right_cancel' 1 hcong
         change p.1%s=q.1%s at hab
-        rw [Nat.mod_eq_of_lt hip,Nat.mod_eq_of_lt hiq] at hab
+        rw [nml hip,nml hiq] at hab
         exact hab
        exact Prod.ext hpeq (by rw [hp1v,hq1v])
     have hle:=Finset.card_le_card_of_injOn f hmap hinj
@@ -4376,15 +4398,15 @@ theorem clawS
        have hidx:(i+2)%s≠i:=by
         intro hidx
         have hcong:i+2 ≡ i [MOD s]:=by
-         have:(i+2)%s=i%s:=by rw [hidx,Nat.mod_eq_of_lt hi_lt]
+         have:(i+2)%s=i%s:=by rw [hidx,nml hi_lt]
          exact this
         have hab:2 ≡ 0 [MOD s]:=Nat.ModEq.add_left_cancel' i hcong
         change 2%s=0%s at hab
-        rw [Nat.mod_eq_of_lt (by omega:2<s),Nat.zero_mod] at hab
+        rw [nml (by omega:2<s),Nat.zero_mod] at hab
         omega
        exact hidx (hvert_inj i _ hi_lt (Nat.mod_lt _ (by omega)) h).symm
       have h01:G.Adj (vert i) (vert (i+1)):=by
-       have:(i+1)%s=i+1:=Nat.mod_eq_of_lt (by omega)
+       have:(i+1)%s=i+1:=nml (by omega)
        simpa [this] using hnext i hi_lt
       have h12:G.Adj (vert (i+1)) (vert ((i+2)%s)) :=
        hnext (i+1) (by omega)
@@ -4397,11 +4419,11 @@ theorem clawS
       · have h02:vert i≠vert j:=fun h =>
          (by omega:i≠j) (hvert_inj i j hi_lt hj_lt h)
         have h23:G.Adj (vert j) (vert (i+1)):=by
-         have hmod:(i+2)%s=j:=by rw [Nat.mod_eq_of_lt (by omega:i+2<s),h2]
+         have hmod:(i+2)%s=j:=by rw [nml (by omega:i+2<s),h2]
          have hadj:G.Adj (vert (i+1)) (vert j):=by simpa [hmod] using hnext (i+1) (by omega)
          exact hadj.symm
         have h30:G.Adj (vert (i+1)) (vert i):=by
-         have:(i+1)%s=i+1:=Nat.mod_eq_of_lt (by omega)
+         have:(i+1)%s=i+1:=nml (by omega)
          simpa [this] using (hnext i hi_lt).symm
         exact h4 (e4 hsi.2.1 hsj1.symm h23 h30
          h02 (hsi.1 (i+1) (by omega)))
@@ -4416,10 +4438,10 @@ theorem clawS
             rw [this,Nat.mod_self]
            simpa [hmod] using hnext (s-1) (by omega)
           have h12:G.Adj (vert 0) (vert 1):=by
-           have:(0+1)%s=1:=Nat.mod_eq_of_lt (by omega:1<s)
+           have:(0+1)%s=1:=nml (by omega:1<s)
            simpa [this] using hnext 0 (by omega)
           have h23:G.Adj (vert 1) (apex i):=by
-           have:(i+1)%s=1:=by rw [hi0,Nat.mod_eq_of_lt (by omega:1<s)]
+           have:(i+1)%s=1:=by rw [hi0,nml (by omega:1<s)]
            simpa [this] using hsi.2.2.symm
           have h30:G.Adj (apex i) (vert (s-1)):=by simpa [hj0] using hsj1.symm
           have h13:vert 0≠apex i:=by simpa [hi0] using (hsi.1 0 (by omega)).symm
@@ -4428,13 +4450,13 @@ theorem clawS
           · have hj2mod:(j+2)%s=i:=by
              have:j+2=i+s:=by omega
              rw [this,Nat.add_mod,Nat.mod_self,Nat.add_zero,Nat.mod_mod,
-              Nat.mod_eq_of_lt hi_lt]
+              nml hi_lt]
             have hmid:((j+1)%s+1)%s=i:=by
              have hshift:(j+2)%s=((j+1)%s+1)%s:=by
               calc
                (j+2)%s=(j+1+1)%s:=rfl
                _=((j+1)%s+1%s)%s:=Nat.add_mod (j+1) 1 s
-               _=((j+1)%s+1)%s:=by rw [Nat.mod_eq_of_lt (by omega:1<s)]
+               _=((j+1)%s+1)%s:=by rw [nml (by omega:1<s)]
              rw [<- hshift,hj2mod]
             let mid:=(j+1)%s
             have h02:vert j≠vert i:=fun h =>
@@ -4450,7 +4472,7 @@ theorem clawS
              (by omega:i+1<=j) (by rw [hlen_c]; omega)
             have hfresh:apex i∉q.support:=by
              intro hmem
-             obtain ⟨n,hn,hle⟩:=(Walk.mem_support_iff_exists_getVert).mp hmem
+             obtain ⟨n,hn,hle⟩:=(wsg).mp hmem
              have hidx:i+1+n<s:=by
               rw [hqlen] at hle
               omega
@@ -4464,13 +4486,13 @@ theorem clawS
              rw [<- hvert_lt j hj_lt]
              exact hsj1
             have hzu:G.Adj (apex i) (c.getVert (i+1)):=by
-             have heqi:(i+1)%s=i+1:=Nat.mod_eq_of_lt (by omega)
+             have heqi:(i+1)%s=i+1:=nml (by omega)
              simpa [heqi,hvert_lt (i+1) (by omega)] using hsi.2.2
             have hcyc:=isCycle_of_path_apex q hq (by rw [hqlen]; omega) hvz hzu hfresh
             have hlenp :
               (q.append (Walk.cons hvz (Walk.cons hzu Walk.nil))).length=j-i+1:=by
-             rw [Walk.length_append,Walk.length_cons,Walk.length_cons,
-              Walk.length_nil,hqlen]
+             rw [wla,wlc,wlc,
+              wln,hqlen]
              omega
             by_cases hlen4:j-i+1=4
             · exact hforbid _ hcyc (Or.inl (by rw [hlenp]; exact hlen4))
@@ -4489,30 +4511,30 @@ theorem clawS
     have hcong:start+a ≡ start+b [MOD s]:=heq
     have hab:a ≡ b [MOD s]:=Nat.ModEq.add_left_cancel' start hcong
     change a%s=b%s at hab
-    rw [Nat.mod_eq_of_lt (by omega:a<s),Nat.mod_eq_of_lt (by omega:b<s)] at hab
+    rw [nml (by omega:a<s),nml (by omega:b<s)] at hab
     exact hab
    have hmiss:(start+(s-1))%s=r:=by
     by_cases hr1:r+1<s
     · have hstart:start=r+1:=by
        show (r+1)%s=r+1
-       exact Nat.mod_eq_of_lt hr1
+       exact nml hr1
       have hsum:r+1+(s-1)=r+s:=by omega
       calc
        (start+(s-1))%s=(r+1+(s-1))%s:=by rw [hstart]
        _=(r+s)%s:=by rw [hsum]
        _=r%s:=by rw [Nat.add_mod,Nat.mod_self,Nat.add_zero,Nat.mod_mod]
-       _=r:=Nat.mod_eq_of_lt hrlt
+       _=r:=nml hrlt
     · have hrs:r+1=s:=by omega
       have hstart:start=0:=by
        show (r+1)%s=0
        rw [hrs,Nat.mod_self]
-      rw [hstart,Nat.zero_add,Nat.mod_eq_of_lt (by omega:s-1<s)]
+      rw [hstart,Nat.zero_add,nml (by omega:s-1<s)]
       omega
    have hstep_mod:∀ i,((start+i)%s+1)%s=(start+(i+1))%s:=by
     intro i
     calc
      ((start+i)%s+1)%s
-      = ((start+i)%s+1%s)%s:=by rw [Nat.mod_eq_of_lt (by omega:1<s)]
+      = ((start+i)%s+1%s)%s:=by rw [nml (by omega:1<s)]
      _=(start+i+1)%s:=by rw [<- Nat.add_mod]
      _=(start+(i+1))%s:=rfl
    let vertP:ℕ->V:=fun i=>vert ((start+i)%s)
@@ -4531,7 +4553,7 @@ theorem clawS
      _=(e+s)%s:=by rw [hsum]
      _=e:=by
       simp only [Nat.add_mod,Nat.mod_self,Nat.add_zero,Nat.mod_mod]
-      exact Nat.mod_eq_of_lt he
+      exact nml he
    let sel:Finset ℕ :=
     (Finset.range (s-1)).filter (fun i=>(start+i)%s∈U)
    have hsel_card:sel.card=U.card:=by
@@ -4605,7 +4627,7 @@ theorem clawS
     exists_selective_prefix vertP apexP expand (s-1) hedge hapex1 hapex2 hvertP hfresh hinjP
    let w0:=Walk.ofSupport lst hne hchain
    have hwpath:w0.IsPath:=by
-    rw [Walk.isPath_def,Walk.support_ofSupport]
+    rw [wip,Walk.support_ofSupport]
     exact hnodup
    have hlenw:w0.length=2^k-1:=by
     have hlenp:lst.length=2^k:=by
@@ -4616,7 +4638,7 @@ theorem clawS
    have hclose:G.Adj (lst.getLast hne) (lst.head hne):=by
     rw [hlast,hhead]
     have hlastv:vertP (s-1)=vert r:=by simp [vertP,hmiss]
-    have hheadv:vertP 0=vert start:=by simp [vertP,Nat.zero_add,Nat.mod_eq_of_lt hstart_lt]
+    have hheadv:vertP 0=vert start:=by simp [vertP,Nat.zero_add,nml hstart_lt]
     rw [hlastv,hheadv]
     simpa [show start=(r+1)%s from rfl] using hnext r hrlt
    have hlong:1<w0.length:=by
@@ -4625,7 +4647,7 @@ theorem clawS
     omega
    have hcyc:=isCycle_of_path_edge w0 hwpath hclose hlong
    exact ⟨k,lst.head hne,w0.append (Walk.cons hclose Walk.nil),hk,hcyc,by
-    rw [Walk.length_append,Walk.length_cons,Walk.length_nil,hlenw]
+    rw [wla,wlc,wln,hlenw]
     have hpos:1<=2^k:=by omega
     exact Nat.sub_add_cancel (le_trans (by omega:1<=4) (by
      simpa using (Nat.pow_le_pow_right (by decide:0<2) hk)))⟩
@@ -4647,7 +4669,7 @@ theorem privA
  · let vert:ℕ->V:=fun i=>c.getVert (i%s)
    have hvert_lt:∀ i,i < s->vert i=c.getVert i:=by
     intro i hi
-    simp [vert,Nat.mod_eq_of_lt hi]
+    simp [vert,nml hi]
    have hvert_inj:∀ i j,i < s->j < s->vert i=vert j->i=j:=by
     intro i j hi hj heq
     have heq':c.getVert i=c.getVert j:=by rw [<- hvert_lt i hi,<- hvert_lt j hj,heq]
@@ -4659,12 +4681,12 @@ theorem privA
     intro i hi
     have hadj:=c.adj_getVert_succ (by rw [hlen_c]; omega:i<c.length)
     by_cases hlast:i+1<s
-    · have hmod:(i+1)%s=i+1:=Nat.mod_eq_of_lt hlast
+    · have hmod:(i+1)%s=i+1:=nml hlast
       rw [hmod,hvert_lt i hi,hvert_lt (i+1) hlast]
       exact hadj
     · have his:i+1=s:=by omega
       have hmod:(i+1)%s=0:=by rw [his,Nat.mod_self]
-      have hget:c.getVert (i+1)=c.getVert 0:=by rw [his,<- hlen_c,Walk.getVert_length,Walk.getVert_zero]
+      have hget:c.getVert (i+1)=c.getVert 0:=by rw [his,<- hlen_c,Walk.getVert_length,gv0]
       rw [hvert_lt i hi,hmod,hvert_lt 0 (by have:=hc.three_le_length; omega),<- hget]
       exact hadj
    have hapex_spec (i:ℕ) (hi:i∈U) :
@@ -4673,9 +4695,9 @@ theorem privA
     obtain ⟨hoff,hadj1,hadj2⟩:=hz i hi
     refine ⟨?_,?_,?_⟩
     · intro t ht heq
-      exact hoff t (by omega) (by simpa [vert,Nat.mod_eq_of_lt ht] using heq)
+      exact hoff t (by omega) (by simpa [vert,nml ht] using heq)
     · have hlt:i<s:=by simpa [hlen_c] using hU i hi
-      simpa [vert,Nat.mod_eq_of_lt hlt] using hadj1
+      simpa [vert,nml hlt] using hadj1
     · simpa [vert,Nat.mod_mod] using hadj2
    have hUlt:U.card<(Finset.range s).card:=by
     rw [hcard,Finset.card_range,hlen_c]
@@ -4690,30 +4712,30 @@ theorem privA
     have hcong:start+a ≡ start+b [MOD s]:=heq
     have hab:a ≡ b [MOD s]:=Nat.ModEq.add_left_cancel' start hcong
     change a%s=b%s at hab
-    rw [Nat.mod_eq_of_lt (by omega:a<s),Nat.mod_eq_of_lt (by omega:b<s)] at hab
+    rw [nml (by omega:a<s),nml (by omega:b<s)] at hab
     exact hab
    have hmiss:(start+(s-1))%s=r:=by
     by_cases hr1:r+1<s
     · have hstart:start=r+1:=by
        show (r+1)%s=r+1
-       exact Nat.mod_eq_of_lt hr1
+       exact nml hr1
       have hsum:r+1+(s-1)=r+s:=by omega
       calc
        (start+(s-1))%s=(r+1+(s-1))%s:=by rw [hstart]
        _=(r+s)%s:=by rw [hsum]
        _=r%s:=by rw [Nat.add_mod,Nat.mod_self,Nat.add_zero,Nat.mod_mod]
-       _=r:=Nat.mod_eq_of_lt hrlt
+       _=r:=nml hrlt
     · have hrs:r+1=s:=by omega
       have hstart:start=0:=by
        show (r+1)%s=0
        rw [hrs,Nat.mod_self]
-      rw [hstart,Nat.zero_add,Nat.mod_eq_of_lt (by omega:s-1<s)]
+      rw [hstart,Nat.zero_add,nml (by omega:s-1<s)]
       omega
    have hstep_mod:∀ i,((start+i)%s+1)%s=(start+(i+1))%s:=by
     intro i
     calc
      ((start+i)%s+1)%s
-      = ((start+i)%s+1%s)%s:=by rw [Nat.mod_eq_of_lt (by omega:1<s)]
+      = ((start+i)%s+1%s)%s:=by rw [nml (by omega:1<s)]
      _=(start+i+1)%s:=by rw [<- Nat.add_mod]
      _=(start+(i+1))%s:=rfl
    let vertP:ℕ->V:=fun i=>vert ((start+i)%s)
@@ -4732,7 +4754,7 @@ theorem privA
      _=(e+s)%s:=by rw [hsum]
      _=e:=by
       simp only [Nat.add_mod,Nat.mod_self,Nat.add_zero,Nat.mod_mod]
-      exact Nat.mod_eq_of_lt he
+      exact nml he
    let sel:Finset ℕ :=
     (Finset.range (s-1)).filter (fun i=>(start+i)%s∈U)
    have hsel_card:sel.card=U.card:=by
@@ -4806,7 +4828,7 @@ theorem privA
     exists_selective_prefix vertP apexP expand (s-1) hedge hapex1 hapex2 hvertP hfresh hinjP
    let wpath:=Walk.ofSupport lst hne hchain
    have hwpath:wpath.IsPath:=by
-    rw [Walk.isPath_def,Walk.support_ofSupport]
+    rw [wip,Walk.support_ofSupport]
     exact hnodup
    have hlenw:wpath.length=2^k-1:=by
     have hlenp:lst.length=2^k:=by
@@ -4817,7 +4839,7 @@ theorem privA
    have hclose:G.Adj (lst.getLast hne) (lst.head hne):=by
     rw [hlast,hhead]
     have hlastv:vertP (s-1)=vert r:=by simp [vertP,hmiss]
-    have hheadv:vertP 0=vert start:=by simp [vertP,Nat.zero_add,Nat.mod_eq_of_lt hstart_lt]
+    have hheadv:vertP 0=vert start:=by simp [vertP,Nat.zero_add,nml hstart_lt]
     rw [hlastv,hheadv]
     simpa [show start=(r+1)%s from rfl] using hnext r hrlt
    have hlong:1<wpath.length:=by
@@ -4826,7 +4848,7 @@ theorem privA
     omega
    have hcyc:=isCycle_of_path_edge wpath hwpath hclose hlong
    exact ⟨k,lst.head hne,wpath.append (Walk.cons hclose Walk.nil),hk,hcyc,by
-    rw [Walk.length_append,Walk.length_cons,Walk.length_nil,hlenw]
+    rw [wla,wlc,wln,hlenw]
     exact Nat.sub_add_cancel (le_trans (by omega:1<=4) (by
      simpa using (Nat.pow_le_pow_right (by decide:0<2) hk)))⟩
 theorem wedge4
@@ -4873,7 +4895,7 @@ theorem oneEar
  have hi_pos:0< i:=by
   by_contra hi0
   have hi0:i=0:=by omega
-  have hstart:c.getVert i=w0:=by rw [hi0,Walk.getVert_zero]
+  have hstart:c.getVert i=w0:=by rw [hi0,gv0]
   have hclosed:q.getVert q.length=c.getVert i:=by rw [Walk.getVert_length,hstart]
   have hq0:q.length=0 :=
    (hq.getVert_eq_start_iff (le_rfl:q.length<=q.length)).mp hclosed
@@ -4891,22 +4913,22 @@ theorem oneEar
   have hcons:=List.cons_head_tail path.support_ne_nil
   rw [path.head_support] at hcons
   have hnodup:=hpath.support_nodup
-  rw [<- hcons,List.nodup_cons] at hnodup
-  simpa [Walk.getVert_zero] using hnodup.1
+  rw [<- hcons,lnc] at hnodup
+  simpa [gv0] using hnodup.1
  have hheadq:c.getVert i∉q.support.tail:=by
   have hcons:=List.cons_head_tail q.support_ne_nil
   rw [q.head_support] at hcons
   have hnodup:=hq.support_nodup
-  rw [<- hcons,List.nodup_cons] at hnodup
+  rw [<- hcons,lnc] at hnodup
   exact hnodup.1
  have hdis:path.support.tail.Disjoint q.support.tail:=by
   intro x hxp hxq
   obtain ⟨n,hn,hnle⟩ :=
-   (Walk.mem_support_iff_exists_getVert).mp (List.mem_of_mem_tail hxq)
+   (wsg).mp (List.mem_of_mem_tail hxq)
   have hn_pos:0<n:=by
    by_contra hn0
    have hn0:n=0:=by omega
-   have hx0:x=c.getVert i:=by rw [<- hn,hn0,Walk.getVert_zero]
+   have hx0:x=c.getVert i:=by rw [<- hn,hn0,gv0]
    exact hheadq (hx0▸hxq)
   by_cases hlast:n=q.length
   · have hxw:x=w0:=by rw [<- hn,hlast,Walk.getVert_length]
@@ -4914,10 +4936,10 @@ theorem oneEar
   · have hmid:n<q.length:=by omega
     have hfresh:q.getVert n∉c.support:=hoff n hn_pos hmid
     obtain ⟨t,ht,htle⟩ :=
-     (Walk.mem_support_iff_exists_getVert).mp (List.mem_of_mem_tail hxp)
+     (wsg).mp (List.mem_of_mem_tail hxp)
     have htget:path.getVert t=c.getVert t:=by simpa using hget htle
     have hxin:x∈c.support :=
-     (Walk.mem_support_iff_exists_getVert).mpr ⟨t,by rw [<- htget,ht],by
+     (wsg).mpr ⟨t,by rw [<- htget,ht],by
       rw [hplen] at htle
       omega⟩
     exact hfresh (hn▸hxin)
@@ -4929,15 +4951,15 @@ theorem oneEar
     have:q.length<c.length-i:=hcut
     omega
   · exact Or.inr hq1
- have h0:c.getVert 0=w0:=Walk.getVert_zero c
+ have h0:c.getVert 0=w0:=gv0 c
  have hpath0:(path.copy h0 rfl).IsPath:=by
-  rw [Walk.isPath_def,Walk.support_copy]
-  rwa [<- Walk.isPath_def]
+  rw [wip,wsy]
+  rwa [<- wip]
  have hdis0:(path.copy h0 rfl).support.tail.Disjoint q.support.tail:=by
-  rw [Walk.support_copy]
+  rw [wsy]
   exact hdis
- have hcycle:=hpath0.isCycle_append hq hdis0 (by rwa [Walk.length_copy])
- have htot:((path.copy h0 rfl).append q).length=2^k:=by rw [Walk.length_append,Walk.length_copy,hplen,Nat.sub_zero,hlen]
+ have hcycle:=hpath0.isCycle_append hq hdis0 (by rwa [wly])
+ have htot:((path.copy h0 rfl).append q).length=2^k:=by rw [wla,wly,hplen,Nat.sub_zero,hlen]
  exact ⟨k,w0,(path.copy h0 rfl).append q,hk,hcycle,htot⟩
 theorem pigeon4
   {V:Type} {G:SimpleGraph V} [Fintype V] [DecidableRel G.Adj] {v:V}
@@ -4959,7 +4981,7 @@ theorem pigeon4
  have hInt:Internal.card =
    ((nbh G v ×ˢ nbh G v).filter
     (fun p=>G.Adj p.1 p.2)).card:=rfl
- have hN:N.card=G.degree v:=by simp [N,card_neighborFinset_eq_degree]
+ have hN:N.card=G.degree v:=by simp [N,cnd]
  have hsplit:=Finset.card_filter_add_card_filter_not
   (s:=All) (fun p=>p.2=v\/G.Adj v p.2)
  have hEsplit:E.card+(All.filter (fun p=>p.2=v\/G.Adj v p.2)).card=All.card:=by simpa [E,add_comm] using hsplit
@@ -5016,7 +5038,7 @@ theorem pigeon4
   rw [hP,Finset.card_union_of_disjoint hdis,hto]
  have hsum:All.card=E.card+Internal.card+N.card:=by omega
  have hdeg_le:N.card+1<=Fintype.card V:=by
-  rw [<- Finset.card_singleton v,
+  rw [<- fcs v,
    <- Finset.card_union_of_disjoint (G.neighborFinset_disjoint_singleton v)]
   exact Finset.card_le_card (Finset.subset_univ _)
  have hElt:Fintype.card V-1-N.card<E.card:=by
@@ -5073,14 +5095,14 @@ private lemma false_of_path_back_long
   (hback:G.Adj b a) (hge:7<=w.length)
   (hshort:∀ (x:V) (c:G.Walk x x),c.IsCycle->c.length<=7):False:=by
  have hc:=isCycle_of_path_edge w hw hback (by omega)
- have hlen:(w.append (Walk.cons hback Walk.nil)).length=w.length+1:=by simp [Walk.length_append,Walk.length_cons,Walk.length_nil]
+ have hlen:(w.append (Walk.cons hback Walk.nil)).length=w.length+1:=by simp [wla,wlc,wln]
  have:=hshort _ _ hc
  omega
 private lemma fewN
   {V:Type} {G:SimpleGraph V} [Fintype V] [DecidableEq V] [DecidableRel G.Adj]
   {x a b:V} (hdeg:3<=G.degree x)
   (hsub:nbh G x⊆({a,b}:Finset V)):False:=by
- have hcard:3<=(nbh G x).card:=by simpa [SimpleGraph.card_neighborFinset_eq_degree] using hdeg
+ have hcard:3<=(nbh G x).card:=by simpa [cnd] using hdeg
  have hle:=Finset.card_le_card hsub
  have htwo:({a,b}:Finset V).card<=2:=by
   calc
@@ -5109,19 +5131,19 @@ theorem cyc7
   have hlonger:p.length<(Walk.cons hx.symm p).length:=by simp
   exact (hmax x v _ hq).not_gt hlonger
  have hdeg_u:3<=G.degree u:=hmin.trans (G.minDegree_le_degree u)
- have hcard:3<=(nbh G u).card:=by simpa [SimpleGraph.card_neighborFinset_eq_degree] using hdeg_u
+ have hcard:3<=(nbh G u).card:=by simpa [cnd] using hdeg_u
  obtain ⟨n1,hn1⟩:=Finset.card_pos.mp (by omega:0<(nbh G u).card)
  have hx1:G.Adj u n1:=(mNb G u n1).mp hn1
  let s:Finset ℕ :=
   (Finset.range (p.length+1)).filter fun n=>1<=n/\G.Adj u (p.getVert n)
  have hsne:s.Nonempty:=by
   have hxmem:n1∈p.support:=hon n1 hx1
-  obtain ⟨n,hn,hle⟩:=(Walk.mem_support_iff_exists_getVert).mp hxmem
+  obtain ⟨n,hn,hle⟩:=(wsg).mp hxmem
   have hn1le:1<=n:=by
    by_contra h0
    have hn0:n=0:=by omega
    apply hx1.ne
-   simpa [hn0,Walk.getVert_zero] using hn
+   simpa [hn0,gv0] using hn
   refine ⟨n,Finset.mem_filter.mpr ⟨Finset.mem_range.mpr (by omega),hn1le,?_⟩⟩
   simpa [hn] using hx1
  let b:ℕ:=s.max' hsne
@@ -5131,12 +5153,12 @@ theorem cyc7
   omega
  have idx {x:V} (hx:G.Adj u x):∃ n,1<=n/\n<=b/\p.getVert n=x:=by
   have hxmem:x∈p.support:=hon x hx
-  obtain ⟨n,hn,hle⟩:=(Walk.mem_support_iff_exists_getVert).mp hxmem
+  obtain ⟨n,hn,hle⟩:=(wsg).mp hxmem
   have hn1le:1<=n:=by
    by_contra h0
    have hn0:n=0:=by omega
    apply hx.ne
-   simpa [hn0,Walk.getVert_zero] using hn
+   simpa [hn0,gv0] using hn
   have hns:n∈s :=
    Finset.mem_filter.mpr ⟨Finset.mem_range.mpr (by omega),hn1le,by simpa [hn] using hx⟩
   exact ⟨n,hn1le,s.le_max' n hns,hn⟩
@@ -5156,15 +5178,15 @@ theorem cyc7
   have hadj:G.Adj u (p.getVert b):=(Finset.mem_filter.mp hb_mem).2.2
   exact hadj.symm
  have htake:(p.take b).IsPath:=hp.take b
- have htake_len:(p.take b).length=b:=by simp [Walk.take_length,hb_le_len]
+ have htake_len:(p.take b).length=b:=by simp [wtl,hb_le_len]
  have hcB:((p.take b).append (Walk.cons hback Walk.nil)).IsCycle :=
   isCycle_of_path_edge (p.take b) htake hback (by rw [htake_len]; omega)
- have hBlen:((p.take b).append (Walk.cons hback Walk.nil)).length=b+1:=by simp [Walk.length_append,Walk.length_cons,Walk.length_nil,htake_len]
+ have hBlen:((p.take b).append (Walk.cons hback Walk.nil)).length=b+1:=by simp [wla,wlc,wln,htake_len]
  have hb_le:b<=6:=by
   have hle7:=hshort _ _ hcB
   omega
  have hlen3:3<=p.length:=by omega
- have hadj1:G.Adj u (p.getVert 1):=by simpa [Walk.getVert_zero] using p.adj_getVert_succ (i:=0) (by omega)
+ have hadj1:G.Adj u (p.getVert 1):=by simpa [gv0] using p.adj_getVert_succ (i:=0) (by omega)
  have adjS {i:ℕ} (hi:i<p.length):G.Adj (p.getVert i) (p.getVert (i+1)) :=
   p.adj_getVert_succ (i:=i) hi
  have vert_ne {i j:ℕ} (hi:i<=p.length) (hj:j<=p.length) (hij:i≠j) :
@@ -5183,10 +5205,10 @@ theorem cyc7
  have not_drop {k t:ℕ} (hk:k<=p.length) (ht:t<k) :
    p.getVert t∉(p.drop k).support:=by
   intro hmem
-  obtain ⟨m,hm,hmle⟩:=(Walk.mem_support_iff_exists_getVert).mp hmem
-  have hidx:p.getVert (k+m)=p.getVert t:=by simpa [Walk.drop_getVert] using hm
+  obtain ⟨m,hm,hmle⟩:=(wsg).mp hmem
+  have hidx:p.getVert (k+m)=p.getVert t:=by simpa [wdg] using hm
   have hmN:k+m<=p.length:=by
-   rw [Walk.drop_length] at hmle
+   rw [wdl] at hmle
    omega
   exact absurd hidx (vert_ne (i:=k+m) (j:=t) hmN (by omega) (by omega))
  by_cases hdiff :
@@ -5234,77 +5256,77 @@ theorem cyc7
       by_contra hnin
       have hd2:(p.drop 2).IsPath:=hp.drop 2
       have hu_d:u∉(p.drop 2).support:=by
-       simpa [Walk.getVert_zero] using
+       simpa [gv0] using
         not_drop (k:=2) (t:=0) (by omega) (by decide:(0:ℕ)<2)
       let w0:G.Walk u v:=Walk.cons h2 (p.drop 2)
       have hw0:w0.IsPath:=hd2.cons hu_d (h:=h2)
       have hv1w:p.getVert 1∉w0.support:=by
        intro hmem
-       simp only [w0,Walk.support_cons,List.mem_cons] at hmem
+       simp only [w0,wsc,lmc] at hmem
        rcases hmem with hmem|hmem
        · exact vert_ne_u (i:=1) (by omega) (by decide)
-          (by simpa [Walk.getVert_zero] using hmem)
+          (by simpa [gv0] using hmem)
        · exact not_drop (k:=2) (t:=1) (by omega) (by decide:(1:ℕ)<2) hmem
       let w1:G.Walk (p.getVert 1) v:=Walk.cons hadj1.symm w0
       have hw1:w1.IsPath:=hw0.cons hv1w (h:=hadj1.symm)
       have hxw:x∉w1.support:=by
        intro hmem
-       simp only [w1,w0,Walk.support_cons,List.mem_cons] at hmem
+       simp only [w1,w0,wsc,lmc] at hmem
        rcases hmem with hmem|hmem|hmem
        · exact hnin (hmem.symm▸p.getVert_mem_support 1)
-       · have h0:x=p.getVert 0:=by simpa [Walk.getVert_zero] using hmem
+       · have h0:x=p.getVert 0:=by simpa [gv0] using hmem
          exact hnin (h0.symm▸p.getVert_mem_support 0)
-       · obtain ⟨m,hm,hmle⟩:=(Walk.mem_support_iff_exists_getVert).mp hmem
-         have hget:x=p.getVert (2+m):=by simpa [Walk.drop_getVert] using hm.symm
+       · obtain ⟨m,hm,hmle⟩:=(wsg).mp hmem
+         have hget:x=p.getVert (2+m):=by simpa [wdg] using hm.symm
          exact hnin (hget.symm▸p.getVert_mem_support (2+m))
       let wx:G.Walk x v:=Walk.cons hx.symm w1
       have hwx:wx.IsPath:=hw1.cons hxw (h:=hx.symm)
       have hlonger:p.length<wx.length:=by
-       simp [wx,w1,w0,Walk.length_cons,Walk.drop_length]
+       simp [wx,w1,w0,wlc,wdl]
        omega
       exact (hmax x v _ hwx).not_gt hlonger
      have far1 {j:ℕ} (hge:7<=j) (hjN:j<=p.length)
        (hedge:G.Adj (p.getVert 1) (p.getVert j)):False:=by
       have htake_le:j-2<=(p.drop 2).length:=by
-       rw [Walk.drop_length]
+       rw [wdl]
        omega
       let raw0:=(p.drop 2).take (j-2)
       have hraw0:raw0.IsPath:=(hp.drop 2).take (j-2)
-      have hraw_len:raw0.length=j-2:=by rw [Walk.take_length,Nat.min_eq_left htake_le]
+      have hraw_len:raw0.length=j-2:=by rw [wtl,Nat.min_eq_left htake_le]
       have hend:(p.drop 2).getVert (j-2)=p.getVert j:=by
-       rw [Walk.drop_getVert]
+       rw [wdg]
        exact congr_arg p.getVert (by omega)
       let raw:G.Walk (p.getVert 2) (p.getVert j):=raw0.copy rfl hend
-      have hraw:raw.IsPath:=by simpa [raw,Walk.isPath_def,Walk.support_copy] using hraw0
+      have hraw:raw.IsPath:=by simpa [raw,wip,wsy] using hraw0
       have not_raw {t:ℕ} (ht:t<2):p.getVert t∉raw.support:=by
        intro hmem
-       have hmem':p.getVert t∈raw0.support:=by simpa [raw,Walk.support_copy] using hmem
-       obtain ⟨m,hm,hmle⟩:=(Walk.mem_support_iff_exists_getVert).mp hmem'
+       have hmem':p.getVert t∈raw0.support:=by simpa [raw,wsy] using hmem
+       obtain ⟨m,hm,hmle⟩:=(wsg).mp hmem'
        have hm2:m<=j-2:=by
-        have hm0:m<=(j-2) ⊓ (p.drop 2).length:=by simpa [raw0,Walk.take_length] using hmle
+        have hm0:m<=(j-2) ⊓ (p.drop 2).length:=by simpa [raw0,wtl] using hmle
         exact le_trans hm0 (Nat.min_le_left _ _)
        have hmin:(j-2) ⊓ m=m:=Nat.min_eq_right hm2
-       have hget:p.getVert (2+m)=p.getVert t:=by simpa [raw0,Walk.take_getVert,Walk.drop_getVert,hmin] using hm
+       have hget:p.getVert (2+m)=p.getVert t:=by simpa [raw0,Walk.take_getVert,wdg,hmin] using hm
        exact absurd hget
         (vert_ne (i:=2+m) (j:=t) (by omega) (by omega) (by omega))
       have hu_raw:u∉raw.support:=by
        intro hmem
        exact not_raw (t:=0) (by decide)
-        (by simpa [Walk.getVert_zero] using hmem)
+        (by simpa [gv0] using hmem)
       let w0:G.Walk u (p.getVert j):=Walk.cons h2 raw
       have hw0:w0.IsPath:=hraw.cons hu_raw (h:=h2)
       have hv1w:p.getVert 1∉w0.support:=by
        intro hmem
-       simp only [w0,Walk.support_cons,List.mem_cons] at hmem
+       simp only [w0,wsc,lmc] at hmem
        rcases hmem with hmem|hmem
        · exact vert_ne_u (i:=1) (by omega) (by decide)
-          (by simpa [Walk.getVert_zero] using hmem)
+          (by simpa [gv0] using hmem)
        · exact not_raw (t:=1) (by decide) hmem
       let w1:G.Walk (p.getVert 1) (p.getVert j):=Walk.cons hadj1.symm w0
       have hw1:w1.IsPath:=hw0.cons hv1w (h:=hadj1.symm)
       have hlenw:7<=w1.length:=by
-       have hrawlen:raw.length=j-2:=by simpa [raw,Walk.length_copy] using hraw_len
-       simp [w1,w0,Walk.length_cons,hrawlen]
+       have hrawlen:raw.length=j-2:=by simpa [raw,wly] using hraw_len
+       simp [w1,w0,wlc,hrawlen]
        omega
       exact false_of_path_back_long w1 hw1 hedge.symm hlenw hshort
      have close1
@@ -5316,7 +5338,7 @@ theorem cyc7
        intro x hx
        have hxadj:G.Adj (p.getVert 1) x:=(mNb G _ x).mp hx
        obtain ⟨j,hj,hjle⟩ :=
-        (Walk.mem_support_iff_exists_getVert).mp (hon1 x hxadj)
+        (wsg).mp (hon1 x hxadj)
        have hjne:j≠1:=by
         intro hjeq
         apply hxadj.ne
@@ -5327,7 +5349,7 @@ theorem cyc7
        have hjc:j=0\/j=2\/j=3\/j=4\/j=5\/j=6:=by omega
        rcases hjc with rfl|rfl|rfl|rfl|rfl|rfl
        · exact Finset.mem_insert.mpr
-          (Or.inl (by simpa [Walk.getVert_zero] using hj.symm))
+          (Or.inl (by simpa [gv0] using hj.symm))
        · exact Finset.mem_insert.mpr (Or.inr (Finset.mem_singleton.mpr hj.symm))
        · exact (hno3e (hj.symm▸hxadj)).elim
        · exact (hno4e (hj.symm▸hxadj)).elim
@@ -5465,145 +5487,145 @@ theorem cyc7
         have hd5:d5.IsPath:=hp.drop 5
         have early {t:ℕ} (ht:t<5):p.getVert t∉d5.support :=
          not_drop (k:=5) (by omega) ht
-        have hu:u∉d5.support:=by simpa [Walk.getVert_zero] using early (t:=0) (by decide:(0:ℕ)<5)
+        have hu:u∉d5.support:=by simpa [gv0] using early (t:=0) (by decide:(0:ℕ)<5)
         let wU:G.Walk u v:=Walk.cons h5 d5
         have hwU:wU.IsPath:=hd5.cons hu (h:=h5)
         have hv4:p.getVert 4∉wU.support:=by
          intro hmem
-         simp only [wU,Walk.support_cons,List.mem_cons] at hmem
+         simp only [wU,wsc,lmc] at hmem
          rcases hmem with hmem|hmem
          · exact vert_ne_u (i:=4) (by omega) (by decide)
-            (by simpa [Walk.getVert_zero] using hmem)
+            (by simpa [gv0] using hmem)
          · exact early (t:=4) (by decide) hmem
         let w4:G.Walk (p.getVert 4) v:=Walk.cons h4.symm wU
         have hw4:w4.IsPath:=hwU.cons hv4 (h:=h4.symm)
         have hv3:p.getVert 3∉w4.support:=by
          intro hmem
-         simp only [w4,wU,Walk.support_cons,List.mem_cons] at hmem
+         simp only [w4,wU,wsc,lmc] at hmem
          rcases hmem with hmem|hmem|hmem
          · exact vert_ne (i:=3) (j:=4) (by omega) (by omega) (by decide) hmem
          · exact vert_ne_u (i:=3) (by omega) (by decide)
-            (by simpa [Walk.getVert_zero] using hmem)
+            (by simpa [gv0] using hmem)
          · exact early (t:=3) (by decide) hmem
         let w3:G.Walk (p.getVert 3) v:=Walk.cons e34 w4
         have hw3:w3.IsPath:=hw4.cons hv3 (h:=e34)
         have hv2:p.getVert 2∉w3.support:=by
          intro hmem
-         simp only [w3,w4,wU,Walk.support_cons,List.mem_cons] at hmem
+         simp only [w3,w4,wU,wsc,lmc] at hmem
          rcases hmem with hmem|hmem|hmem|hmem
          · exact vert_ne (i:=2) (j:=3) (by omega) (by omega) (by decide) hmem
          · exact vert_ne (i:=2) (j:=4) (by omega) (by omega) (by decide) hmem
          · exact vert_ne_u (i:=2) (by omega) (by decide)
-            (by simpa [Walk.getVert_zero] using hmem)
+            (by simpa [gv0] using hmem)
          · exact early (t:=2) (by decide) hmem
         let w2:G.Walk (p.getVert 2) v:=Walk.cons e23 w3
         have hw2:w2.IsPath:=hw3.cons hv2 (h:=e23)
         have hv1:p.getVert 1∉w2.support:=by
          intro hmem
-         simp only [w2,w3,w4,wU,Walk.support_cons,List.mem_cons] at hmem
+         simp only [w2,w3,w4,wU,wsc,lmc] at hmem
          rcases hmem with hmem|hmem|hmem|hmem|hmem
          · exact vert_ne (i:=1) (j:=2) (by omega) (by omega) (by decide) hmem
          · exact vert_ne (i:=1) (j:=3) (by omega) (by omega) (by decide) hmem
          · exact vert_ne (i:=1) (j:=4) (by omega) (by omega) (by decide) hmem
          · exact vert_ne_u (i:=1) (by omega) (by decide)
-            (by simpa [Walk.getVert_zero] using hmem)
+            (by simpa [gv0] using hmem)
          · exact early (t:=1) (by decide) hmem
         let w1:G.Walk (p.getVert 1) v:=Walk.cons e12 w2
         have hw1:w1.IsPath:=hw2.cons hv1 (h:=e12)
         have hxw:x∉w1.support:=by
          intro hmem
-         simp only [w1,w2,w3,w4,wU,Walk.support_cons,List.mem_cons] at hmem
+         simp only [w1,w2,w3,w4,wU,wsc,lmc] at hmem
          rcases hmem with hmem|hmem|hmem|hmem|hmem|hmem
          · exact hnin (hmem.symm▸p.getVert_mem_support 1)
          · exact hnin (hmem.symm▸p.getVert_mem_support 2)
          · exact hnin (hmem.symm▸p.getVert_mem_support 3)
          · exact hnin (hmem.symm▸p.getVert_mem_support 4)
-         · have h0:x=p.getVert 0:=by simpa [Walk.getVert_zero] using hmem
+         · have h0:x=p.getVert 0:=by simpa [gv0] using hmem
            exact hnin (h0.symm▸p.getVert_mem_support 0)
-         · obtain ⟨m,hm,_⟩:=(Walk.mem_support_iff_exists_getVert).mp hmem
-           have hget:x=p.getVert (5+m):=by simpa [d5,Walk.drop_getVert] using hm.symm
+         · obtain ⟨m,hm,_⟩:=(wsg).mp hmem
+           have hget:x=p.getVert (5+m):=by simpa [d5,wdg] using hm.symm
            exact hnin (hget.symm▸p.getVert_mem_support (5+m))
         let wx:G.Walk x v:=Walk.cons hx.symm w1
         have hwx:wx.IsPath:=hw1.cons hxw (h:=hx.symm)
         have hlonger:p.length<wx.length:=by
-         simp [wx,w1,w2,w3,w4,wU,d5,Walk.length_cons,Walk.drop_length]
+         simp [wx,w1,w2,w3,w4,wU,d5,wlc,wdl]
          omega
         exact (hmax x v _ hwx).not_gt hlonger
        have far1 {j:ℕ} (hge:7<=j) (hjN:j<=p.length)
          (hedge:G.Adj (p.getVert 1) (p.getVert j)):False:=by
         have htake_le:j-5<=(p.drop 5).length:=by
-         rw [Walk.drop_length]
+         rw [wdl]
          omega
         let raw0:=(p.drop 5).take (j-5)
         have hraw0:raw0.IsPath:=(hp.drop 5).take (j-5)
-        have hraw_len:raw0.length=j-5:=by rw [Walk.take_length,Nat.min_eq_left htake_le]
+        have hraw_len:raw0.length=j-5:=by rw [wtl,Nat.min_eq_left htake_le]
         have hend:(p.drop 5).getVert (j-5)=p.getVert j:=by
-         rw [Walk.drop_getVert]
+         rw [wdg]
          exact congr_arg p.getVert (by omega)
         let raw:G.Walk (p.getVert 5) (p.getVert j):=raw0.copy rfl hend
-        have hraw:raw.IsPath:=by simpa [raw,Walk.isPath_def,Walk.support_copy] using hraw0
+        have hraw:raw.IsPath:=by simpa [raw,wip,wsy] using hraw0
         have not_raw {t:ℕ} (ht:t<5):p.getVert t∉raw.support:=by
          intro hmem
-         have hmem':p.getVert t∈raw0.support:=by simpa [raw,Walk.support_copy] using hmem
-         obtain ⟨m,hm,hmle⟩:=(Walk.mem_support_iff_exists_getVert).mp hmem'
+         have hmem':p.getVert t∈raw0.support:=by simpa [raw,wsy] using hmem
+         obtain ⟨m,hm,hmle⟩:=(wsg).mp hmem'
          have hm5:m<=j-5:=by
-          have hm0:m<=(j-5) ⊓ (p.drop 5).length:=by simpa [raw0,Walk.take_length] using hmle
+          have hm0:m<=(j-5) ⊓ (p.drop 5).length:=by simpa [raw0,wtl] using hmle
           exact le_trans hm0 (Nat.min_le_left _ _)
          have hmin:(j-5) ⊓ m=m:=Nat.min_eq_right hm5
-         have hget:p.getVert (5+m)=p.getVert t:=by simpa [raw0,Walk.take_getVert,Walk.drop_getVert,hmin] using hm
+         have hget:p.getVert (5+m)=p.getVert t:=by simpa [raw0,Walk.take_getVert,wdg,hmin] using hm
          exact absurd hget
           (vert_ne (i:=5+m) (j:=t) (by omega) (by omega) (by omega))
         have hu_raw:u∉raw.support:=by
          intro hmem
          exact not_raw (t:=0) (by decide)
-          (by simpa [Walk.getVert_zero] using hmem)
+          (by simpa [gv0] using hmem)
         let wU:G.Walk u (p.getVert j):=Walk.cons h5 raw
         have hwU:wU.IsPath:=hraw.cons hu_raw (h:=h5)
         have hv4:p.getVert 4∉wU.support:=by
          intro hmem
-         simp only [wU,Walk.support_cons,List.mem_cons] at hmem
+         simp only [wU,wsc,lmc] at hmem
          rcases hmem with hmem|hmem
          · exact vert_ne_u (i:=4) (by omega) (by decide)
-            (by simpa [Walk.getVert_zero] using hmem)
+            (by simpa [gv0] using hmem)
          · exact not_raw (t:=4) (by decide) hmem
         let w4:G.Walk (p.getVert 4) (p.getVert j):=Walk.cons h4.symm wU
         have hw4:w4.IsPath:=hwU.cons hv4 (h:=h4.symm)
         have hv3:p.getVert 3∉w4.support:=by
          intro hmem
-         simp only [w4,wU,Walk.support_cons,List.mem_cons] at hmem
+         simp only [w4,wU,wsc,lmc] at hmem
          rcases hmem with hmem|hmem|hmem
          · exact vert_ne (i:=3) (j:=4) (by omega) (by omega) (by decide) hmem
          · exact vert_ne_u (i:=3) (by omega) (by decide)
-            (by simpa [Walk.getVert_zero] using hmem)
+            (by simpa [gv0] using hmem)
          · exact not_raw (t:=3) (by decide) hmem
         let w3:G.Walk (p.getVert 3) (p.getVert j):=Walk.cons e34 w4
         have hw3:w3.IsPath:=hw4.cons hv3 (h:=e34)
         have hv2:p.getVert 2∉w3.support:=by
          intro hmem
-         simp only [w3,w4,wU,Walk.support_cons,List.mem_cons] at hmem
+         simp only [w3,w4,wU,wsc,lmc] at hmem
          rcases hmem with hmem|hmem|hmem|hmem
          · exact vert_ne (i:=2) (j:=3) (by omega) (by omega) (by decide) hmem
          · exact vert_ne (i:=2) (j:=4) (by omega) (by omega) (by decide) hmem
          · exact vert_ne_u (i:=2) (by omega) (by decide)
-            (by simpa [Walk.getVert_zero] using hmem)
+            (by simpa [gv0] using hmem)
          · exact not_raw (t:=2) (by decide) hmem
         let w2:G.Walk (p.getVert 2) (p.getVert j):=Walk.cons e23 w3
         have hw2:w2.IsPath:=hw3.cons hv2 (h:=e23)
         have hv1:p.getVert 1∉w2.support:=by
          intro hmem
-         simp only [w2,w3,w4,wU,Walk.support_cons,List.mem_cons] at hmem
+         simp only [w2,w3,w4,wU,wsc,lmc] at hmem
          rcases hmem with hmem|hmem|hmem|hmem|hmem
          · exact vert_ne (i:=1) (j:=2) (by omega) (by omega) (by decide) hmem
          · exact vert_ne (i:=1) (j:=3) (by omega) (by omega) (by decide) hmem
          · exact vert_ne (i:=1) (j:=4) (by omega) (by omega) (by decide) hmem
          · exact vert_ne_u (i:=1) (by omega) (by decide)
-            (by simpa [Walk.getVert_zero] using hmem)
+            (by simpa [gv0] using hmem)
          · exact not_raw (t:=1) (by decide) hmem
         let w1:G.Walk (p.getVert 1) (p.getVert j):=Walk.cons e12 w2
         have hw1:w1.IsPath:=hw2.cons hv1 (h:=e12)
-        have hrawlen:raw.length=j-5:=by simpa [raw,Walk.length_copy] using hraw_len
+        have hrawlen:raw.length=j-5:=by simpa [raw,wly] using hraw_len
         have hlenw:7<=w1.length:=by
-         simp [w1,w2,w3,w4,wU,Walk.length_cons,hrawlen]
+         simp [w1,w2,w3,w4,wU,wlc,hrawlen]
          omega
         exact false_of_path_back_long w1 hw1 hedge.symm hlenw hshort
        have close145
@@ -5615,7 +5637,7 @@ theorem cyc7
          intro x hx
          have hxadj:G.Adj (p.getVert 1) x:=(mNb G _ x).mp hx
          obtain ⟨j,hj,hjle⟩ :=
-          (Walk.mem_support_iff_exists_getVert).mp (hon1 x hxadj)
+          (wsg).mp (hon1 x hxadj)
          have hjne:j≠1:=by
           intro hjeq
           apply hxadj.ne
@@ -5626,7 +5648,7 @@ theorem cyc7
          have hjc:j=0\/j=2\/j=3\/j=4\/j=5\/j=6:=by omega
          rcases hjc with rfl|rfl|rfl|rfl|rfl|rfl
          · exact Finset.mem_insert.mpr
-            (Or.inl (by simpa [Walk.getVert_zero] using hj.symm))
+            (Or.inl (by simpa [gv0] using hj.symm))
          · exact Finset.mem_insert.mpr (Or.inr (Finset.mem_singleton.mpr hj.symm))
          · exact (hno3e (hj.symm▸hxadj)).elim
          · exact (hno4e (hj.symm▸hxadj)).elim
@@ -5739,172 +5761,172 @@ theorem cyc7
         have hd6:d6.IsPath:=hp.drop 6
         have early {t:ℕ} (ht:t<6):p.getVert t∉d6.support :=
          not_drop (k:=6) (by omega) ht
-        have hu:u∉d6.support:=by simpa [Walk.getVert_zero] using early (t:=0) (by decide:(0:ℕ)<6)
+        have hu:u∉d6.support:=by simpa [gv0] using early (t:=0) (by decide:(0:ℕ)<6)
         let wU:G.Walk u v:=Walk.cons h6 d6
         have hwU:wU.IsPath:=hd6.cons hu (h:=h6)
         have hv5:p.getVert 5∉wU.support:=by
          intro hmem
-         simp only [wU,Walk.support_cons,List.mem_cons] at hmem
+         simp only [wU,wsc,lmc] at hmem
          rcases hmem with hmem|hmem
          · exact vert_ne_u (i:=5) (by omega) (by decide)
-            (by simpa [Walk.getVert_zero] using hmem)
+            (by simpa [gv0] using hmem)
          · exact early (t:=5) (by decide) hmem
         let w5:G.Walk (p.getVert 5) v:=Walk.cons h5.symm wU
         have hw5:w5.IsPath:=hwU.cons hv5 (h:=h5.symm)
         have hv4:p.getVert 4∉w5.support:=by
          intro hmem
-         simp only [w5,wU,Walk.support_cons,List.mem_cons] at hmem
+         simp only [w5,wU,wsc,lmc] at hmem
          rcases hmem with hmem|hmem|hmem
          · exact vert_ne (i:=4) (j:=5) (by omega) (by omega) (by decide) hmem
          · exact vert_ne_u (i:=4) (by omega) (by decide)
-            (by simpa [Walk.getVert_zero] using hmem)
+            (by simpa [gv0] using hmem)
          · exact early (t:=4) (by decide) hmem
         let w4:G.Walk (p.getVert 4) v:=Walk.cons e45 w5
         have hw4:w4.IsPath:=hw5.cons hv4 (h:=e45)
         have hv3:p.getVert 3∉w4.support:=by
          intro hmem
-         simp only [w4,w5,wU,Walk.support_cons,List.mem_cons] at hmem
+         simp only [w4,w5,wU,wsc,lmc] at hmem
          rcases hmem with hmem|hmem|hmem|hmem
          · exact vert_ne (i:=3) (j:=4) (by omega) (by omega) (by decide) hmem
          · exact vert_ne (i:=3) (j:=5) (by omega) (by omega) (by decide) hmem
          · exact vert_ne_u (i:=3) (by omega) (by decide)
-            (by simpa [Walk.getVert_zero] using hmem)
+            (by simpa [gv0] using hmem)
          · exact early (t:=3) (by decide) hmem
         let w3:G.Walk (p.getVert 3) v:=Walk.cons e34 w4
         have hw3:w3.IsPath:=hw4.cons hv3 (h:=e34)
         have hv2:p.getVert 2∉w3.support:=by
          intro hmem
-         simp only [w3,w4,w5,wU,Walk.support_cons,List.mem_cons] at hmem
+         simp only [w3,w4,w5,wU,wsc,lmc] at hmem
          rcases hmem with hmem|hmem|hmem|hmem|hmem
          · exact vert_ne (i:=2) (j:=3) (by omega) (by omega) (by decide) hmem
          · exact vert_ne (i:=2) (j:=4) (by omega) (by omega) (by decide) hmem
          · exact vert_ne (i:=2) (j:=5) (by omega) (by omega) (by decide) hmem
          · exact vert_ne_u (i:=2) (by omega) (by decide)
-            (by simpa [Walk.getVert_zero] using hmem)
+            (by simpa [gv0] using hmem)
          · exact early (t:=2) (by decide) hmem
         let w2:G.Walk (p.getVert 2) v:=Walk.cons e23 w3
         have hw2:w2.IsPath:=hw3.cons hv2 (h:=e23)
         have hv1:p.getVert 1∉w2.support:=by
          intro hmem
-         simp only [w2,w3,w4,w5,wU,Walk.support_cons,List.mem_cons] at hmem
+         simp only [w2,w3,w4,w5,wU,wsc,lmc] at hmem
          rcases hmem with hmem|hmem|hmem|hmem|hmem|hmem
          · exact vert_ne (i:=1) (j:=2) (by omega) (by omega) (by decide) hmem
          · exact vert_ne (i:=1) (j:=3) (by omega) (by omega) (by decide) hmem
          · exact vert_ne (i:=1) (j:=4) (by omega) (by omega) (by decide) hmem
          · exact vert_ne (i:=1) (j:=5) (by omega) (by omega) (by decide) hmem
          · exact vert_ne_u (i:=1) (by omega) (by decide)
-            (by simpa [Walk.getVert_zero] using hmem)
+            (by simpa [gv0] using hmem)
          · exact early (t:=1) (by decide) hmem
         let w1:G.Walk (p.getVert 1) v:=Walk.cons e12 w2
         have hw1:w1.IsPath:=hw2.cons hv1 (h:=e12)
         have hxw:x∉w1.support:=by
          intro hmem
-         simp only [w1,w2,w3,w4,w5,wU,Walk.support_cons,List.mem_cons] at hmem
+         simp only [w1,w2,w3,w4,w5,wU,wsc,lmc] at hmem
          rcases hmem with hmem|hmem|hmem|hmem|hmem|hmem|hmem
          · exact hnin (hmem.symm▸p.getVert_mem_support 1)
          · exact hnin (hmem.symm▸p.getVert_mem_support 2)
          · exact hnin (hmem.symm▸p.getVert_mem_support 3)
          · exact hnin (hmem.symm▸p.getVert_mem_support 4)
          · exact hnin (hmem.symm▸p.getVert_mem_support 5)
-         · have h0:x=p.getVert 0:=by simpa [Walk.getVert_zero] using hmem
+         · have h0:x=p.getVert 0:=by simpa [gv0] using hmem
            exact hnin (h0.symm▸p.getVert_mem_support 0)
-         · obtain ⟨m,hm,_⟩:=(Walk.mem_support_iff_exists_getVert).mp hmem
-           have hget:x=p.getVert (6+m):=by simpa [d6,Walk.drop_getVert] using hm.symm
+         · obtain ⟨m,hm,_⟩:=(wsg).mp hmem
+           have hget:x=p.getVert (6+m):=by simpa [d6,wdg] using hm.symm
            exact hnin (hget.symm▸p.getVert_mem_support (6+m))
         let wx:G.Walk x v:=Walk.cons hx.symm w1
         have hwx:wx.IsPath:=hw1.cons hxw (h:=hx.symm)
         have hlonger:p.length<wx.length:=by
-         simp [wx,w1,w2,w3,w4,w5,wU,d6,Walk.length_cons,Walk.drop_length]
+         simp [wx,w1,w2,w3,w4,w5,wU,d6,wlc,wdl]
          omega
         exact (hmax x v _ hwx).not_gt hlonger
        have far1 {j:ℕ} (hge:7<=j) (hjN:j<=p.length)
          (hedge:G.Adj (p.getVert 1) (p.getVert j)):False:=by
         have htake_le:j-6<=(p.drop 6).length:=by
-         rw [Walk.drop_length]
+         rw [wdl]
          omega
         let raw0:=(p.drop 6).take (j-6)
         have hraw0:raw0.IsPath:=(hp.drop 6).take (j-6)
-        have hraw_len:raw0.length=j-6:=by rw [Walk.take_length,Nat.min_eq_left htake_le]
+        have hraw_len:raw0.length=j-6:=by rw [wtl,Nat.min_eq_left htake_le]
         have hend:(p.drop 6).getVert (j-6)=p.getVert j:=by
-         rw [Walk.drop_getVert]
+         rw [wdg]
          exact congr_arg p.getVert (by omega)
         let raw:G.Walk (p.getVert 6) (p.getVert j):=raw0.copy rfl hend
-        have hraw:raw.IsPath:=by simpa [raw,Walk.isPath_def,Walk.support_copy] using hraw0
+        have hraw:raw.IsPath:=by simpa [raw,wip,wsy] using hraw0
         have not_raw {t:ℕ} (ht:t<6):p.getVert t∉raw.support:=by
          intro hmem
-         have hmem':p.getVert t∈raw0.support:=by simpa [raw,Walk.support_copy] using hmem
-         obtain ⟨m,hm,hmle⟩:=(Walk.mem_support_iff_exists_getVert).mp hmem'
+         have hmem':p.getVert t∈raw0.support:=by simpa [raw,wsy] using hmem
+         obtain ⟨m,hm,hmle⟩:=(wsg).mp hmem'
          have hm6:m<=j-6:=by
-          have hm0:m<=(j-6) ⊓ (p.drop 6).length:=by simpa [raw0,Walk.take_length] using hmle
+          have hm0:m<=(j-6) ⊓ (p.drop 6).length:=by simpa [raw0,wtl] using hmle
           exact le_trans hm0 (Nat.min_le_left _ _)
          have hmin:(j-6) ⊓ m=m:=Nat.min_eq_right hm6
-         have hget:p.getVert (6+m)=p.getVert t:=by simpa [raw0,Walk.take_getVert,Walk.drop_getVert,hmin] using hm
+         have hget:p.getVert (6+m)=p.getVert t:=by simpa [raw0,Walk.take_getVert,wdg,hmin] using hm
          exact absurd hget
           (vert_ne (i:=6+m) (j:=t) (by omega) (by omega) (by omega))
         have hu_raw:u∉raw.support:=by
          intro hmem
          exact not_raw (t:=0) (by decide)
-          (by simpa [Walk.getVert_zero] using hmem)
+          (by simpa [gv0] using hmem)
         let wU:G.Walk u (p.getVert j):=Walk.cons h6 raw
         have hwU:wU.IsPath:=hraw.cons hu_raw (h:=h6)
         have hv5:p.getVert 5∉wU.support:=by
          intro hmem
-         simp only [wU,Walk.support_cons,List.mem_cons] at hmem
+         simp only [wU,wsc,lmc] at hmem
          rcases hmem with hmem|hmem
          · exact vert_ne_u (i:=5) (by omega) (by decide)
-            (by simpa [Walk.getVert_zero] using hmem)
+            (by simpa [gv0] using hmem)
          · exact not_raw (t:=5) (by decide) hmem
         let w5:G.Walk (p.getVert 5) (p.getVert j):=Walk.cons h5.symm wU
         have hw5:w5.IsPath:=hwU.cons hv5 (h:=h5.symm)
         have hv4:p.getVert 4∉w5.support:=by
          intro hmem
-         simp only [w5,wU,Walk.support_cons,List.mem_cons] at hmem
+         simp only [w5,wU,wsc,lmc] at hmem
          rcases hmem with hmem|hmem|hmem
          · exact vert_ne (i:=4) (j:=5) (by omega) (by omega) (by decide) hmem
          · exact vert_ne_u (i:=4) (by omega) (by decide)
-            (by simpa [Walk.getVert_zero] using hmem)
+            (by simpa [gv0] using hmem)
          · exact not_raw (t:=4) (by decide) hmem
         let w4:G.Walk (p.getVert 4) (p.getVert j):=Walk.cons e45 w5
         have hw4:w4.IsPath:=hw5.cons hv4 (h:=e45)
         have hv3:p.getVert 3∉w4.support:=by
          intro hmem
-         simp only [w4,w5,wU,Walk.support_cons,List.mem_cons] at hmem
+         simp only [w4,w5,wU,wsc,lmc] at hmem
          rcases hmem with hmem|hmem|hmem|hmem
          · exact vert_ne (i:=3) (j:=4) (by omega) (by omega) (by decide) hmem
          · exact vert_ne (i:=3) (j:=5) (by omega) (by omega) (by decide) hmem
          · exact vert_ne_u (i:=3) (by omega) (by decide)
-            (by simpa [Walk.getVert_zero] using hmem)
+            (by simpa [gv0] using hmem)
          · exact not_raw (t:=3) (by decide) hmem
         let w3:G.Walk (p.getVert 3) (p.getVert j):=Walk.cons e34 w4
         have hw3:w3.IsPath:=hw4.cons hv3 (h:=e34)
         have hv2:p.getVert 2∉w3.support:=by
          intro hmem
-         simp only [w3,w4,w5,wU,Walk.support_cons,List.mem_cons] at hmem
+         simp only [w3,w4,w5,wU,wsc,lmc] at hmem
          rcases hmem with hmem|hmem|hmem|hmem|hmem
          · exact vert_ne (i:=2) (j:=3) (by omega) (by omega) (by decide) hmem
          · exact vert_ne (i:=2) (j:=4) (by omega) (by omega) (by decide) hmem
          · exact vert_ne (i:=2) (j:=5) (by omega) (by omega) (by decide) hmem
          · exact vert_ne_u (i:=2) (by omega) (by decide)
-            (by simpa [Walk.getVert_zero] using hmem)
+            (by simpa [gv0] using hmem)
          · exact not_raw (t:=2) (by decide) hmem
         let w2:G.Walk (p.getVert 2) (p.getVert j):=Walk.cons e23 w3
         have hw2:w2.IsPath:=hw3.cons hv2 (h:=e23)
         have hv1:p.getVert 1∉w2.support:=by
          intro hmem
-         simp only [w2,w3,w4,w5,wU,Walk.support_cons,List.mem_cons] at hmem
+         simp only [w2,w3,w4,w5,wU,wsc,lmc] at hmem
          rcases hmem with hmem|hmem|hmem|hmem|hmem|hmem
          · exact vert_ne (i:=1) (j:=2) (by omega) (by omega) (by decide) hmem
          · exact vert_ne (i:=1) (j:=3) (by omega) (by omega) (by decide) hmem
          · exact vert_ne (i:=1) (j:=4) (by omega) (by omega) (by decide) hmem
          · exact vert_ne (i:=1) (j:=5) (by omega) (by omega) (by decide) hmem
          · exact vert_ne_u (i:=1) (by omega) (by decide)
-            (by simpa [Walk.getVert_zero] using hmem)
+            (by simpa [gv0] using hmem)
          · exact not_raw (t:=1) (by decide) hmem
         let w1:G.Walk (p.getVert 1) (p.getVert j):=Walk.cons e12 w2
         have hw1:w1.IsPath:=hw2.cons hv1 (h:=e12)
-        have hrawlen:raw.length=j-6:=by simpa [raw,Walk.length_copy] using hraw_len
+        have hrawlen:raw.length=j-6:=by simpa [raw,wly] using hraw_len
         have hlenw:7<=w1.length:=by
-         simp [w1,w2,w3,w4,w5,wU,Walk.length_cons,hrawlen]
+         simp [w1,w2,w3,w4,w5,wU,wlc,hrawlen]
          omega
         exact false_of_path_back_long w1 hw1 hedge.symm hlenw hshort
        by_cases h14:G.Adj (p.getVert 1) (p.getVert 4)
@@ -5928,37 +5950,37 @@ theorem cyc7
                 have early {t:ℕ} (ht:t<6):p.getVert t∉d6.support :=
                  not_drop (k:=6) (by omega) ht
                 have hu:u∉d6.support:=by
-                 simpa [Walk.getVert_zero] using
+                 simpa [gv0] using
                   early (t:=0) (by decide:(0:ℕ)<6)
                 let wU:G.Walk u v:=Walk.cons h6 d6
                 have hwU:wU.IsPath:=hd6.cons hu (h:=h6)
                 have hv5:p.getVert 5∉wU.support:=by
                  intro hmem
-                 simp only [wU,Walk.support_cons,List.mem_cons] at hmem
+                 simp only [wU,wsc,lmc] at hmem
                  rcases hmem with hmem|hmem
                  · exact vert_ne_u (i:=5) (by omega) (by decide)
-                    (by simpa [Walk.getVert_zero] using hmem)
+                    (by simpa [gv0] using hmem)
                  · exact early (t:=5) (by decide) hmem
                 let w5:G.Walk (p.getVert 5) v:=Walk.cons h5.symm wU
                 have hw5:w5.IsPath:=hwU.cons hv5 (h:=h5.symm)
                 have hv4:p.getVert 4∉w5.support:=by
                  intro hmem
-                 simp only [w5,wU,Walk.support_cons,List.mem_cons] at hmem
+                 simp only [w5,wU,wsc,lmc] at hmem
                  rcases hmem with hmem|hmem|hmem
                  · exact vert_ne (i:=4) (j:=5) (by omega) (by omega) (by decide) hmem
                  · exact vert_ne_u (i:=4) (by omega) (by decide)
-                    (by simpa [Walk.getVert_zero] using hmem)
+                    (by simpa [gv0] using hmem)
                  · exact early (t:=4) (by decide) hmem
                 let w4:G.Walk (p.getVert 4) v:=Walk.cons e45 w5
                 have hw4:w4.IsPath:=hw5.cons hv4 (h:=e45)
                 have hv3:p.getVert 3∉w4.support:=by
                  intro hmem
-                 simp only [w4,w5,wU,Walk.support_cons,List.mem_cons] at hmem
+                 simp only [w4,w5,wU,wsc,lmc] at hmem
                  rcases hmem with hmem|hmem|hmem|hmem
                  · exact vert_ne (i:=3) (j:=4) (by omega) (by omega) (by decide) hmem
                  · exact vert_ne (i:=3) (j:=5) (by omega) (by omega) (by decide) hmem
                  · exact vert_ne_u (i:=3) (by omega) (by decide)
-                    (by simpa [Walk.getVert_zero] using hmem)
+                    (by simpa [gv0] using hmem)
                  · exact early (t:=3) (by decide) hmem
                 let w3:G.Walk (p.getVert 3) v:=Walk.cons e34 w4
                 have hw3:w3.IsPath:=hw4.cons hv3 (h:=e34)
@@ -5966,106 +5988,106 @@ theorem cyc7
                 have hw1:w1.IsPath:=by
                  have hv1:p.getVert 1∉w3.support:=by
                   intro hmem
-                  simp only [w3,w4,w5,wU,Walk.support_cons,List.mem_cons] at hmem
+                  simp only [w3,w4,w5,wU,wsc,lmc] at hmem
                   rcases hmem with hmem|hmem|hmem|hmem|hmem
                   · exact vert_ne (i:=1) (j:=3) (by omega) (by omega) (by decide) hmem
                   · exact vert_ne (i:=1) (j:=4) (by omega) (by omega) (by decide) hmem
                   · exact vert_ne (i:=1) (j:=5) (by omega) (by omega) (by decide) hmem
                   · exact vert_ne_u (i:=1) (by omega) (by decide)
-                     (by simpa [Walk.getVert_zero] using hmem)
+                     (by simpa [gv0] using hmem)
                   · exact early (t:=1) (by decide) hmem
                  exact hw3.cons hv1 (h:=h13)
                 have hv2:p.getVert 2∉w1.support:=by
                  intro hmem
-                 simp only [w1,w3,w4,w5,wU,Walk.support_cons,List.mem_cons] at hmem
+                 simp only [w1,w3,w4,w5,wU,wsc,lmc] at hmem
                  rcases hmem with hmem|hmem|hmem|hmem|hmem|hmem
                  · exact vert_ne (i:=2) (j:=1) (by omega) (by omega) (by decide) hmem
                  · exact vert_ne (i:=2) (j:=3) (by omega) (by omega) (by decide) hmem
                  · exact vert_ne (i:=2) (j:=4) (by omega) (by omega) (by decide) hmem
                  · exact vert_ne (i:=2) (j:=5) (by omega) (by omega) (by decide) hmem
                  · exact vert_ne_u (i:=2) (by omega) (by decide)
-                    (by simpa [Walk.getVert_zero] using hmem)
+                    (by simpa [gv0] using hmem)
                  · exact early (t:=2) (by decide) hmem
                 let w2:G.Walk (p.getVert 2) v:=Walk.cons e12.symm w1
                 have hw2:w2.IsPath:=hw1.cons hv2 (h:=e12.symm)
                 have hxw:x∉w2.support:=by
                  intro hmem
-                 simp only [w2,w1,w3,w4,w5,wU,Walk.support_cons,
-                  List.mem_cons] at hmem
+                 simp only [w2,w1,w3,w4,w5,wU,wsc,
+                  lmc] at hmem
                  rcases hmem with hmem|hmem|hmem|hmem|hmem|hmem|hmem
                  · exact hnin (hmem.symm▸p.getVert_mem_support 2)
                  · exact hnin (hmem.symm▸p.getVert_mem_support 1)
                  · exact hnin (hmem.symm▸p.getVert_mem_support 3)
                  · exact hnin (hmem.symm▸p.getVert_mem_support 4)
                  · exact hnin (hmem.symm▸p.getVert_mem_support 5)
-                 · have h0:x=p.getVert 0:=by simpa [Walk.getVert_zero] using hmem
+                 · have h0:x=p.getVert 0:=by simpa [gv0] using hmem
                    exact hnin (h0.symm▸p.getVert_mem_support 0)
-                 · obtain ⟨m,hm,_⟩:=(Walk.mem_support_iff_exists_getVert).mp hmem
-                   have hget:x=p.getVert (6+m):=by simpa [d6,Walk.drop_getVert] using hm.symm
+                 · obtain ⟨m,hm,_⟩:=(wsg).mp hmem
+                   have hget:x=p.getVert (6+m):=by simpa [d6,wdg] using hm.symm
                    exact hnin (hget.symm▸p.getVert_mem_support (6+m))
                 let wx:G.Walk x v:=Walk.cons hx.symm w2
                 have hwx:wx.IsPath:=hw2.cons hxw (h:=hx.symm)
                 have hlonger:p.length<wx.length:=by
-                 simp [wx,w2,w1,w3,w4,w5,wU,d6,Walk.length_cons,Walk.drop_length]
+                 simp [wx,w2,w1,w3,w4,w5,wU,d6,wlc,wdl]
                  omega
                 exact (hmax x v _ hwx).not_gt hlonger
                have far2 {j:ℕ} (hge:7<=j) (hjN:j<=p.length)
                  (hedge:G.Adj (p.getVert 2) (p.getVert j)):False:=by
                 have htake_le:j-6<=(p.drop 6).length:=by
-                 rw [Walk.drop_length]
+                 rw [wdl]
                  omega
                 let raw0:=(p.drop 6).take (j-6)
                 have hraw0:raw0.IsPath:=(hp.drop 6).take (j-6)
-                have hraw_len:raw0.length=j-6:=by rw [Walk.take_length,Nat.min_eq_left htake_le]
+                have hraw_len:raw0.length=j-6:=by rw [wtl,Nat.min_eq_left htake_le]
                 have hend:(p.drop 6).getVert (j-6)=p.getVert j:=by
-                 rw [Walk.drop_getVert]
+                 rw [wdg]
                  exact congr_arg p.getVert (by omega)
                 let raw:G.Walk (p.getVert 6) (p.getVert j):=raw0.copy rfl hend
-                have hraw:raw.IsPath:=by simpa [raw,Walk.isPath_def,Walk.support_copy] using hraw0
+                have hraw:raw.IsPath:=by simpa [raw,wip,wsy] using hraw0
                 have not_raw {t:ℕ} (ht:t<6):p.getVert t∉raw.support:=by
                  intro hmem
-                 have hmem':p.getVert t∈raw0.support:=by simpa [raw,Walk.support_copy] using hmem
-                 obtain ⟨m,hm,hmle⟩:=(Walk.mem_support_iff_exists_getVert).mp hmem'
+                 have hmem':p.getVert t∈raw0.support:=by simpa [raw,wsy] using hmem
+                 obtain ⟨m,hm,hmle⟩:=(wsg).mp hmem'
                  have hm6:m<=j-6:=by
-                  have hm0:m<=(j-6) ⊓ (p.drop 6).length:=by simpa [raw0,Walk.take_length] using hmle
+                  have hm0:m<=(j-6) ⊓ (p.drop 6).length:=by simpa [raw0,wtl] using hmle
                   exact le_trans hm0 (Nat.min_le_left _ _)
                  have hmin:(j-6) ⊓ m=m:=Nat.min_eq_right hm6
-                 have hget:p.getVert (6+m)=p.getVert t:=by simpa [raw0,Walk.take_getVert,Walk.drop_getVert,hmin] using hm
+                 have hget:p.getVert (6+m)=p.getVert t:=by simpa [raw0,Walk.take_getVert,wdg,hmin] using hm
                  exact absurd hget
                   (vert_ne (i:=6+m) (j:=t) (by omega) (by omega) (by omega))
                 have hu_raw:u∉raw.support:=by
                  intro hmem
                  exact not_raw (t:=0) (by decide)
-                  (by simpa [Walk.getVert_zero] using hmem)
+                  (by simpa [gv0] using hmem)
                 let wU:G.Walk u (p.getVert j):=Walk.cons h6 raw
                 have hwU:wU.IsPath:=hraw.cons hu_raw (h:=h6)
                 have hv5:p.getVert 5∉wU.support:=by
                  intro hmem
-                 simp only [wU,Walk.support_cons,List.mem_cons] at hmem
+                 simp only [wU,wsc,lmc] at hmem
                  rcases hmem with hmem|hmem
                  · exact vert_ne_u (i:=5) (by omega) (by decide)
-                    (by simpa [Walk.getVert_zero] using hmem)
+                    (by simpa [gv0] using hmem)
                  · exact not_raw (t:=5) (by decide) hmem
                 let w5:G.Walk (p.getVert 5) (p.getVert j):=Walk.cons h5.symm wU
                 have hw5:w5.IsPath:=hwU.cons hv5 (h:=h5.symm)
                 have hv4:p.getVert 4∉w5.support:=by
                  intro hmem
-                 simp only [w5,wU,Walk.support_cons,List.mem_cons] at hmem
+                 simp only [w5,wU,wsc,lmc] at hmem
                  rcases hmem with hmem|hmem|hmem
                  · exact vert_ne (i:=4) (j:=5) (by omega) (by omega) (by decide) hmem
                  · exact vert_ne_u (i:=4) (by omega) (by decide)
-                    (by simpa [Walk.getVert_zero] using hmem)
+                    (by simpa [gv0] using hmem)
                  · exact not_raw (t:=4) (by decide) hmem
                 let w4:G.Walk (p.getVert 4) (p.getVert j):=Walk.cons e45 w5
                 have hw4:w4.IsPath:=hw5.cons hv4 (h:=e45)
                 have hv3:p.getVert 3∉w4.support:=by
                  intro hmem
-                 simp only [w4,w5,wU,Walk.support_cons,List.mem_cons] at hmem
+                 simp only [w4,w5,wU,wsc,lmc] at hmem
                  rcases hmem with hmem|hmem|hmem|hmem
                  · exact vert_ne (i:=3) (j:=4) (by omega) (by omega) (by decide) hmem
                  · exact vert_ne (i:=3) (j:=5) (by omega) (by omega) (by decide) hmem
                  · exact vert_ne_u (i:=3) (by omega) (by decide)
-                    (by simpa [Walk.getVert_zero] using hmem)
+                    (by simpa [gv0] using hmem)
                  · exact not_raw (t:=3) (by decide) hmem
                 let w3:G.Walk (p.getVert 3) (p.getVert j):=Walk.cons e34 w4
                 have hw3:w3.IsPath:=hw4.cons hv3 (h:=e34)
@@ -6073,31 +6095,31 @@ theorem cyc7
                 have hw1:w1.IsPath:=by
                  have hv1:p.getVert 1∉w3.support:=by
                   intro hmem
-                  simp only [w3,w4,w5,wU,Walk.support_cons,List.mem_cons] at hmem
+                  simp only [w3,w4,w5,wU,wsc,lmc] at hmem
                   rcases hmem with hmem|hmem|hmem|hmem|hmem
                   · exact vert_ne (i:=1) (j:=3) (by omega) (by omega) (by decide) hmem
                   · exact vert_ne (i:=1) (j:=4) (by omega) (by omega) (by decide) hmem
                   · exact vert_ne (i:=1) (j:=5) (by omega) (by omega) (by decide) hmem
                   · exact vert_ne_u (i:=1) (by omega) (by decide)
-                     (by simpa [Walk.getVert_zero] using hmem)
+                     (by simpa [gv0] using hmem)
                   · exact not_raw (t:=1) (by decide) hmem
                  exact hw3.cons hv1 (h:=h13)
                 have hv2:p.getVert 2∉w1.support:=by
                  intro hmem
-                 simp only [w1,w3,w4,w5,wU,Walk.support_cons,List.mem_cons] at hmem
+                 simp only [w1,w3,w4,w5,wU,wsc,lmc] at hmem
                  rcases hmem with hmem|hmem|hmem|hmem|hmem|hmem
                  · exact vert_ne (i:=2) (j:=1) (by omega) (by omega) (by decide) hmem
                  · exact vert_ne (i:=2) (j:=3) (by omega) (by omega) (by decide) hmem
                  · exact vert_ne (i:=2) (j:=4) (by omega) (by omega) (by decide) hmem
                  · exact vert_ne (i:=2) (j:=5) (by omega) (by omega) (by decide) hmem
                  · exact vert_ne_u (i:=2) (by omega) (by decide)
-                    (by simpa [Walk.getVert_zero] using hmem)
+                    (by simpa [gv0] using hmem)
                  · exact not_raw (t:=2) (by decide) hmem
                 let w2:G.Walk (p.getVert 2) (p.getVert j):=Walk.cons e12.symm w1
                 have hw2:w2.IsPath:=hw1.cons hv2 (h:=e12.symm)
-                have hrawlen:raw.length=j-6:=by simpa [raw,Walk.length_copy] using hraw_len
+                have hrawlen:raw.length=j-6:=by simpa [raw,wly] using hraw_len
                 have hlenw:7<=w2.length:=by
-                 simp [w2,w1,w3,w4,w5,wU,Walk.length_cons,hrawlen]
+                 simp [w2,w1,w3,w4,w5,wU,wlc,hrawlen]
                  omega
                 exact false_of_path_back_long w2 hw2 hedge.symm hlenw hshort
                by_cases h20:G.Adj (p.getVert 2) u
@@ -6122,7 +6144,7 @@ theorem cyc7
                         have hxadj:G.Adj (p.getVert 2) x :=
                          (mNb G _ x).mp hx
                         obtain ⟨j,hj,hjle⟩ :=
-                         (Walk.mem_support_iff_exists_getVert).mp (hon2 x hxadj)
+                         (wsg).mp (hon2 x hxadj)
                         have hjne:j≠2:=by
                          intro hjeq
                          apply hxadj.ne
@@ -6133,7 +6155,7 @@ theorem cyc7
                         have hjc:j=0\/j=1\/j=3\/j=4\/j=5\/j=6:=by omega
                         rcases hjc with rfl|rfl|rfl|rfl|rfl|rfl
                         · have hadj0:G.Adj (p.getVert 2) (p.getVert 0):=hj.symm▸hxadj
-                          exact (h20 (by simpa [Walk.getVert_zero] using hadj0)).elim
+                          exact (h20 (by simpa [gv0] using hadj0)).elim
                         · exact Finset.mem_insert.mpr (Or.inl hj.symm)
                         · exact Finset.mem_insert.mpr
                            (Or.inr (Finset.mem_singleton.mpr hj.symm))
@@ -6147,7 +6169,7 @@ theorem cyc7
                 intro x hx
                 have hxadj:G.Adj (p.getVert 1) x:=(mNb G _ x).mp hx
                 obtain ⟨j,hj,hjle⟩ :=
-                 (Walk.mem_support_iff_exists_getVert).mp (hon1 x hxadj)
+                 (wsg).mp (hon1 x hxadj)
                 have hjne:j≠1:=by
                  intro hjeq
                  apply hxadj.ne
@@ -6158,7 +6180,7 @@ theorem cyc7
                 have hjc:j=0\/j=2\/j=3\/j=4\/j=5\/j=6:=by omega
                 rcases hjc with rfl|rfl|rfl|rfl|rfl|rfl
                 · exact Finset.mem_insert.mpr
-                   (Or.inl (by simpa [Walk.getVert_zero] using hj.symm))
+                   (Or.inl (by simpa [gv0] using hj.symm))
                 · exact Finset.mem_insert.mpr (Or.inr (Finset.mem_singleton.mpr hj.symm))
                 · exact (h13 (hj.symm▸hxadj)).elim
                 · exact (h14 (hj.symm▸hxadj)).elim
@@ -6187,7 +6209,7 @@ private lemma false_of_path_back_ge_ten
   (hback:G.Adj b a) (hge:10<=w.length)
   (hshort:∀ (x:V) (c:G.Walk x x),c.IsCycle->c.length<=10):False:=by
  have hc:=isCycle_of_path_edge w hw hback (by omega)
- have hlen:(w.append (Walk.cons hback Walk.nil)).length=w.length+1:=by simp [Walk.length_append,Walk.length_cons,Walk.length_nil]
+ have hlen:(w.append (Walk.cons hback Walk.nil)).length=w.length+1:=by simp [wla,wlc,wln]
  have:=hshort _ _ hc
  omega
 private lemma cycle_from_span
@@ -6195,25 +6217,25 @@ private lemma cycle_from_span
   (hback:G.Adj b a) (hlen:w.length=3\/w.length=7) :
   ∃ (k:ℕ) (v:V) (c:G.Walk v v),2<=k/\c.IsCycle/\c.length=2^k:=by
  have hc:=isCycle_of_path_edge w hw hback (by omega)
- have htot:(w.append (Walk.cons hback Walk.nil)).length=w.length+1:=by simp [Walk.length_append,Walk.length_cons,Walk.length_nil]
+ have htot:(w.append (Walk.cons hback Walk.nil)).length=w.length+1:=by simp [wla,wlc,wln]
  rcases hlen with hlen|hlen
  · exact ⟨2,a,w.append (Walk.cons hback Walk.nil),by decide,hc,by rw [htot,hlen]; decide⟩
  · exact ⟨3,a,w.append (Walk.cons hback Walk.nil),by decide,hc,by rw [htot,hlen]; decide⟩
 private lemma append_paths {V:Type} {G:SimpleGraph V} {a b c:V}
   {p:G.Walk a b} {q:G.Walk b c} (hp:p.IsPath) (hq:q.IsPath)
   (hdis:∀ x∈p.support,x∈q.support->x=b):(p.append q).IsPath:=by
- rw [Walk.isPath_def,Walk.support_append]
+ rw [wip,Walk.support_append]
  refine List.Nodup.append hp.support_nodup ?_ ?_
  · have hnod:=hq.support_nodup
    rw [<- Walk.cons_tail_support q] at hnod
-   exact (List.nodup_cons.mp hnod).2
+   exact (lnc.mp hnod).2
  · rw [List.disjoint_left]
    intro x hx hxt
    have hxq:x∈q.support:=List.mem_of_mem_tail hxt
    have hxeq:x=b:=hdis x hx hxq
    have hnod:=hq.support_nodup
    rw [<- Walk.cons_tail_support q] at hnod
-   exact (List.nodup_cons.mp hnod).1 (hxeq▸hxt)
+   exact (lnc.mp hnod).1 (hxeq▸hxt)
 private lemma extend_along {V:Type} {G:SimpleGraph V} {u v:V}
   (p:G.Walk u v) (hp:p.IsPath) {k j:ℕ} (hkj:k<=j) (hj:j<=p.length)
   {c:V} (pre:G.Walk c (p.getVert k)) (hpre:pre.IsPath)
@@ -6221,38 +6243,38 @@ private lemma extend_along {V:Type} {G:SimpleGraph V} {u v:V}
   (hon:∀ y∈pre.support,y∈p.support) :
   ∃ w:G.Walk c (p.getVert j),w.IsPath/\w.length=pre.length+(j-k) /\
    ∀ y∈w.support,y∈p.support:=by
- have htake:j-k<=(p.drop k).length:=by rw [Walk.drop_length]; omega
+ have htake:j-k<=(p.drop k).length:=by rw [wdl]; omega
  let raw0:=(p.drop k).take (j-k)
  have hraw0:raw0.IsPath:=(Walk.IsPath.drop hp k).take (j-k)
- have hraw_len:raw0.length=j-k:=by rw [Walk.take_length,Nat.min_eq_left htake]
+ have hraw_len:raw0.length=j-k:=by rw [wtl,Nat.min_eq_left htake]
  have hend:(p.drop k).getVert (j-k)=p.getVert j:=by
-  rw [Walk.drop_getVert]
+  rw [wdg]
   exact congr_arg p.getVert (by omega)
  let raw:G.Walk (p.getVert k) (p.getVert j):=raw0.copy rfl hend
- have hraw:raw.IsPath:=by simpa [raw,Walk.isPath_def,Walk.support_copy] using hraw0
+ have hraw:raw.IsPath:=by simpa [raw,wip,wsy] using hraw0
  have honly:∀ x∈pre.support,x∈raw.support->x=p.getVert k:=by
   intro x hx hmem
-  have hmem0:x∈raw0.support:=by simpa [raw,Walk.support_copy] using hmem
-  obtain ⟨m,hm,hmle⟩:=(Walk.mem_support_iff_exists_getVert).mp hmem0
+  have hmem0:x∈raw0.support:=by simpa [raw,wsy] using hmem
+  obtain ⟨m,hm,hmle⟩:=(wsg).mp hmem0
   have hmK:m<=j-k:=by
-   have hm0:m<=(j-k) ⊓ (p.drop k).length:=by simpa [raw0,Walk.take_length] using hmle
+   have hm0:m<=(j-k) ⊓ (p.drop k).length:=by simpa [raw0,wtl] using hmle
    exact le_trans hm0 (Nat.min_le_left _ _)
   have hmin:(j-k) ⊓ m=m:=Nat.min_eq_right hmK
-  have hget:p.getVert (k+m)=x:=by simpa [raw0,Walk.take_getVert,Walk.drop_getVert,hmin] using hm
+  have hget:p.getVert (k+m)=x:=by simpa [raw0,Walk.take_getVert,wdg,hmin] using hm
   exact hdis x hx m hmK hget.symm
  have hraw_on:∀ y∈raw.support,y∈p.support:=by
   intro y hy
-  have hy0:y∈raw0.support:=by simpa [raw,Walk.support_copy] using hy
-  obtain ⟨m,hm,hmle⟩:=(Walk.mem_support_iff_exists_getVert).mp hy0
+  have hy0:y∈raw0.support:=by simpa [raw,wsy] using hy
+  obtain ⟨m,hm,hmle⟩:=(wsg).mp hy0
   have hmK:m<=j-k:=by
-   have hm0:m<=(j-k) ⊓ (p.drop k).length:=by simpa [raw0,Walk.take_length] using hmle
+   have hm0:m<=(j-k) ⊓ (p.drop k).length:=by simpa [raw0,wtl] using hmle
    exact le_trans hm0 (Nat.min_le_left _ _)
   have hmin:(j-k) ⊓ m=m:=Nat.min_eq_right hmK
-  have hget:y=p.getVert (k+m):=by simpa [raw0,Walk.take_getVert,Walk.drop_getVert,hmin] using hm.symm
+  have hget:y=p.getVert (k+m):=by simpa [raw0,Walk.take_getVert,wdg,hmin] using hm.symm
   simpa [hget] using p.getVert_mem_support (k+m)
  refine ⟨pre.append raw,append_paths hpre hraw honly,?_,?_⟩
- · have hrawlen:raw.length=j-k:=by simpa [raw,Walk.length_copy] using hraw_len
-   simp [Walk.length_append,hrawlen]
+ · have hrawlen:raw.length=j-k:=by simpa [raw,wly] using hraw_len
+   simp [wla,hrawlen]
  · intro y hy
    rw [Walk.support_append] at hy
    simp only [List.mem_append] at hy
@@ -6272,14 +6294,14 @@ private lemma extend_indexed {V:Type} {G:SimpleGraph V} {u v:V}
    obtain ⟨i,hi,rfl⟩:=List.mem_map.mp hmem
    have hiN:i<=p.length:=by
     have hik:i<=k:=by
-     simp only [List.mem_append,List.mem_singleton] at hi
+     simp only [List.mem_append,lms] at hi
      rcases hi with hi|rfl
      · exact le_of_lt (hk i hi)
      · exact le_rfl
     exact le_trans hik (le_trans hkj hj)
    have hmN:k+m<=p.length:=by omega
    have heqi:i=k+m:=hp.getVert_injOn hiN hmN heq
-   simp only [List.mem_append,List.mem_singleton] at hi
+   simp only [List.mem_append,lms] at hi
    rcases hi with hi|rfl
    · have:i<k:=hk i hi
      omega
@@ -6301,9 +6323,9 @@ private lemma escape_indexed {V:Type} {G:SimpleGraph V} {u v:V}
  have hxw:x∉w.support:=fun h=>hnin (hon x h)
  have hv:p.getVert p.length=v:=p.getVert_length
  let wx:G.Walk x v:=(Walk.cons hx w).copy rfl hv
- have hwx:wx.IsPath:=by simpa [wx,Walk.isPath_def,Walk.support_copy] using (hw.cons hxw (h:=hx))
+ have hwx:wx.IsPath:=by simpa [wx,wip,wsy] using (hw.cons hxw (h:=hx))
  refine ⟨wx,hwx,?_⟩
- simp [wx,Walk.length_copy,Walk.length_cons,hlen,hlenpre]
+ simp [wx,wly,wlc,hlen,hlenpre]
  omega
 private lemma path_succ
   {V:Type} {G:SimpleGraph V} {u v:V}
@@ -6346,7 +6368,7 @@ private lemma p8
    List.Nodup.map_on
     (fun a ha b hb heq=>by
      have haN:a<=p.length:=by
-      simp only [List.mem_cons,List.mem_nil_iff,or_false] at ha
+      simp only [lmc,List.mem_nil_iff,or_false] at ha
       rcases ha with rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl
       · exact h0
       · exact h1
@@ -6357,7 +6379,7 @@ private lemma p8
       · exact h6
       · exact h7
      have hbN:b<=p.length:=by
-      simp only [List.mem_cons,List.mem_nil_iff,or_false] at hb
+      simp only [lmc,List.mem_nil_iff,or_false] at hb
       rcases hb with rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl
       · exact h0
       · exact h1
@@ -6390,7 +6412,7 @@ private lemma spine_of_nine
    pre.IsPath/\pre.length=9 /\
    pre.support=List.map p.getVert [i0,i1,i2,i3,i4,i5,i6,i7,i8,i9]:=by
  have le_of {a:ℕ} (ha:a∈[i0,i1,i2,i3,i4,i5,i6,i7,i8,i9]):a<=p.length:=by
-  simp only [List.mem_cons,List.mem_nil_iff,or_false] at ha
+  simp only [lmc,List.mem_nil_iff,or_false] at ha
   rcases ha with rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl <;> assumption
  have hnodup:(List.map p.getVert [i0,i1,i2,i3,i4,i5,i6,i7,i8,i9]).Nodup :=
   List.Nodup.map_on (fun a ha b hb heq=>hp.getVert_injOn (le_of ha) (le_of hb) heq) hidx
@@ -6405,10 +6427,10 @@ private lemma spine_of_nine
  let w0:G.Walk (p.getVert i0) (p.getVert i9):=Walk.cons e01 w1
  refine ⟨w0,?_,?_,?_⟩
  · apply Walk.IsPath.mk'
-   simpa [w0,w1,w2,w3,w4,w5,w6,w7,w8,Walk.support_cons,Walk.support_nil,
+   simpa [w0,w1,w2,w3,w4,w5,w6,w7,w8,wsc,wsn,
     List.map] using hnodup
- · simp [w0,w1,w2,w3,w4,w5,w6,w7,w8,Walk.length_cons,Walk.length_nil]
- · simp [w0,w1,w2,w3,w4,w5,w6,w7,w8,Walk.support_cons,Walk.support_nil,List.map]
+ · simp [w0,w1,w2,w3,w4,w5,w6,w7,w8,wlc,wln]
+ · simp [w0,w1,w2,w3,w4,w5,w6,w7,w8,wsc,wsn,List.map]
 private lemma false_off_of_spine
   {V:Type} {G:SimpleGraph V} {u v:V}
   (p:G.Walk u v) (hp:p.IsPath)
@@ -6461,7 +6483,7 @@ private lemma degH
    (hk:k=i0\/k=i1\/k=i2\/k=i3\/k=i4\/k=i5\/k=i6 \/
     k=i7\/k=i8\/k=i9) :
    k∈[i0,i1,i2,i3,i4,i5,i6,i7,i8,i9]:=by
-  simpa [List.mem_cons,List.mem_nil_iff,or_false] using hk
+  simpa [lmc,List.mem_nil_iff,or_false] using hk
  have b0:i0<=p.length:=bd i0 (mem (Or.inl rfl))
  have b1:i1<=p.length:=bd i1 (mem (Or.inr (Or.inl rfl)))
  have b2:i2<=p.length:=bd i2 (mem (Or.inr (Or.inr (Or.inl rfl))))
@@ -6491,7 +6513,7 @@ private lemma degH
  have hsub:nbh G (p.getVert i0)⊆({p.getVert a,p.getVert b}:Finset V):=by
   intro x hx
   have hxadj:G.Adj (p.getVert i0) x:=(mNb G _ x).mp hx
-  obtain ⟨j,hj,hjle⟩:=(Walk.mem_support_iff_exists_getVert).mp (hon x hxadj)
+  obtain ⟨j,hj,hjle⟩:=(wsg).mp (hon x hxadj)
   have hje:j<=9:=by
    by_contra hge
    exact false_far_of_spine p hp [i0,i1,i2,i3,i4,i5,i6,i7,i8] i9
@@ -6577,19 +6599,19 @@ theorem cyc10
     have hlonger:p.length<(Walk.cons hx.symm p).length:=by simp
     exact (hmax x v _ hq).not_gt hlonger
    have hdeg_u:3<=G.degree u:=hmin.trans (G.minDegree_le_degree u)
-   have hcard:3<=(nbh G u).card:=by simpa [SimpleGraph.card_neighborFinset_eq_degree] using hdeg_u
+   have hcard:3<=(nbh G u).card:=by simpa [cnd] using hdeg_u
    obtain ⟨n1,hn1⟩:=Finset.card_pos.mp (by omega:0<(nbh G u).card)
    have hx1:G.Adj u n1:=(mNb G u n1).mp hn1
    let s:Finset ℕ :=
     (Finset.range (p.length+1)).filter fun n=>1<=n/\G.Adj u (p.getVert n)
    have hsne:s.Nonempty:=by
     have hxmem:n1∈p.support:=hon n1 hx1
-    obtain ⟨n,hn,hle⟩:=(Walk.mem_support_iff_exists_getVert).mp hxmem
+    obtain ⟨n,hn,hle⟩:=(wsg).mp hxmem
     have hn1le:1<=n:=by
      by_contra h0
      have hn0:n=0:=by omega
      apply hx1.ne
-     simpa [hn0,Walk.getVert_zero] using hn
+     simpa [hn0,gv0] using hn
     refine ⟨n,Finset.mem_filter.mpr ⟨Finset.mem_range.mpr (by omega),hn1le,?_⟩⟩
     simpa [hn] using hx1
    let b:ℕ:=s.max' hsne
@@ -6599,12 +6621,12 @@ theorem cyc10
     omega
    have idx {x:V} (hx:G.Adj u x):∃ n,1<=n/\n<=b/\p.getVert n=x:=by
     have hxmem:x∈p.support:=hon x hx
-    obtain ⟨n,hn,hle⟩:=(Walk.mem_support_iff_exists_getVert).mp hxmem
+    obtain ⟨n,hn,hle⟩:=(wsg).mp hxmem
     have hn1le:1<=n:=by
      by_contra h0
      have hn0:n=0:=by omega
      apply hx.ne
-     simpa [hn0,Walk.getVert_zero] using hn
+     simpa [hn0,gv0] using hn
     have hns:n∈s :=
      Finset.mem_filter.mpr ⟨Finset.mem_range.mpr (by omega),hn1le,by simpa [hn] using hx⟩
     exact ⟨n,hn1le,s.le_max' n hns,hn⟩
@@ -6622,14 +6644,14 @@ theorem cyc10
     exact fewN hdeg_u hsub
    have hback:G.Adj (p.getVert b) u:=(Finset.mem_filter.mp hb_mem).2.2.symm
    have htake:(p.take b).IsPath:=hp.take b
-   have htake_len:(p.take b).length=b:=by simp [Walk.take_length,hb_le_len]
+   have htake_len:(p.take b).length=b:=by simp [wtl,hb_le_len]
    have hcB:((p.take b).append (Walk.cons hback Walk.nil)).IsCycle :=
     isCycle_of_path_edge (p.take b) htake hback (by rw [htake_len]; omega)
-   have hBlen:((p.take b).append (Walk.cons hback Walk.nil)).length=b+1:=by simp [Walk.length_append,Walk.length_cons,Walk.length_nil,htake_len]
+   have hBlen:((p.take b).append (Walk.cons hback Walk.nil)).length=b+1:=by simp [wla,wlc,wln,htake_len]
    have hb_le9:b<=9:=by
     have:=hshort _ _ hcB
     omega
-   have hadj1:G.Adj u (p.getVert 1):=by simpa [Walk.getVert_zero] using p.adj_getVert_succ (i:=0) (by omega)
+   have hadj1:G.Adj u (p.getVert 1):=by simpa [gv0] using p.adj_getVert_succ (i:=0) (by omega)
    have adjS {i:ℕ} (hi:i<p.length):G.Adj (p.getVert i) (p.getVert (i+1)) :=
     p.adj_getVert_succ (i:=i) hi
    have vert_ne {i j:ℕ} (hi:i<=p.length) (hj:j<=p.length) (hij:i≠j) :
@@ -6660,30 +6682,30 @@ theorem cyc10
         by_contra h0
         have:i=0:=by omega
         apply hai.ne
-        simpa [this,Walk.getVert_zero] using rfl
+        simpa [this,gv0] using rfl
        have htake_le:6<=(p.drop i).length:=by
-        rw [Walk.drop_length]
+        rw [wdl]
         omega
        let raw0:=(p.drop i).take 6
        have hraw0:raw0.IsPath:=(hp.drop i).take 6
-       have hraw_len:raw0.length=6:=by rw [Walk.take_length,Nat.min_eq_left htake_le]
-       have hend:(p.drop i).getVert 6=p.getVert (i+6):=by simp [Walk.drop_getVert]
+       have hraw_len:raw0.length=6:=by rw [wtl,Nat.min_eq_left htake_le]
+       have hend:(p.drop i).getVert 6=p.getVert (i+6):=by simp [wdg]
        let raw:G.Walk (p.getVert i) (p.getVert (i+6)):=raw0.copy rfl hend
-       have hraw:raw.IsPath:=by simpa [raw,Walk.isPath_def,Walk.support_copy] using hraw0
+       have hraw:raw.IsPath:=by simpa [raw,wip,wsy] using hraw0
        have hu_raw:u∉raw.support:=by
         intro hmem
-        have hmem':u∈raw0.support:=by simpa [raw,Walk.support_copy] using hmem
-        obtain ⟨m,hm,hmle⟩:=(Walk.mem_support_iff_exists_getVert).mp hmem'
+        have hmem':u∈raw0.support:=by simpa [raw,wsy] using hmem
+        obtain ⟨m,hm,hmle⟩:=(wsg).mp hmem'
         have hm6:m<=6:=by
-         have hm0:m<=6 ⊓ (p.drop i).length:=by simpa [raw0,Walk.take_length] using hmle
+         have hm0:m<=6 ⊓ (p.drop i).length:=by simpa [raw0,wtl] using hmle
          exact le_trans hm0 (Nat.min_le_left _ _)
         have hmin:6 ⊓ m=m:=Nat.min_eq_right hm6
-        have hget:p.getVert (i+m)=u:=by simpa [raw0,Walk.take_getVert,Walk.drop_getVert,hmin,Walk.getVert_zero] using hm
+        have hget:p.getVert (i+m)=u:=by simpa [raw0,Walk.take_getVert,wdg,hmin,gv0] using hm
         exact vert_ne_u (i:=i+m) (by omega) (by omega) hget
        let wU:G.Walk (p.getVert i) u:=raw.concat hai6.symm
        have hwU:wU.IsPath:=hraw.concat hu_raw (h:=hai6.symm)
        have hlen7:wU.length=7:=by
-        have hrawlen:raw.length=6:=by simpa [raw,Walk.length_copy] using hraw_len
+        have hrawlen:raw.length=6:=by simpa [raw,wly] using hraw_len
         simp [wU,Walk.length_concat,hrawlen]
        exact cycle_from_span wU hwU hai (Or.inr hlen7)
      · have hno3:¬ G.Adj u (p.getVert 3):=by
@@ -6695,10 +6717,10 @@ theorem cyc10
        have not_drop {k t:ℕ} (hk:k<=p.length) (ht:t<k) :
          p.getVert t∉(p.drop k).support:=by
         intro hmem
-        obtain ⟨m,hm,hmle⟩:=(Walk.mem_support_iff_exists_getVert).mp hmem
-        have hidx:p.getVert (k+m)=p.getVert t:=by simpa [Walk.drop_getVert] using hm
+        obtain ⟨m,hm,hmle⟩:=(wsg).mp hmem
+        have hidx:p.getVert (k+m)=p.getVert t:=by simpa [wdg] using hm
         have hmN:k+m<=p.length:=by
-         rw [Walk.drop_length] at hmle
+         rw [wdl] at hmle
          omega
         exact absurd hidx (vert_ne (i:=k+m) (j:=t) hmN (by omega) (by omega))
        have e12:G.Adj (p.getVert 1) (p.getVert 2):=adjS (i:=1) (by omega)
@@ -6719,134 +6741,134 @@ theorem cyc10
             by_contra hnin
             have hd2:(p.drop 2).IsPath:=hp.drop 2
             have hu_d:u∉(p.drop 2).support:=by
-             simpa [Walk.getVert_zero] using
+             simpa [gv0] using
               not_drop (k:=2) (t:=0) (by omega) (by decide:(0:ℕ)<2)
             let w0:G.Walk u v:=Walk.cons h2 (p.drop 2)
             have hw0:w0.IsPath:=hd2.cons hu_d (h:=h2)
             have hv1w:p.getVert 1∉w0.support:=by
              intro hmem
-             simp only [w0,Walk.support_cons,List.mem_cons] at hmem
+             simp only [w0,wsc,lmc] at hmem
              rcases hmem with hmem|hmem
              · exact vert_ne_u (i:=1) (by omega) (by decide)
-                (by simpa [Walk.getVert_zero] using hmem)
+                (by simpa [gv0] using hmem)
              · exact not_drop (k:=2) (t:=1) (by omega) (by decide:(1:ℕ)<2) hmem
             let w1:G.Walk (p.getVert 1) v:=Walk.cons hadj1.symm w0
             have hw1:w1.IsPath:=hw0.cons hv1w (h:=hadj1.symm)
             have hxw:x∉w1.support:=by
              intro hmem
-             simp only [w1,w0,Walk.support_cons,List.mem_cons] at hmem
+             simp only [w1,w0,wsc,lmc] at hmem
              rcases hmem with hmem|hmem|hmem
              · exact hnin (hmem.symm▸p.getVert_mem_support 1)
-             · have h0:x=p.getVert 0:=by simpa [Walk.getVert_zero] using hmem
+             · have h0:x=p.getVert 0:=by simpa [gv0] using hmem
                exact hnin (h0.symm▸p.getVert_mem_support 0)
-             · obtain ⟨m,hm,_⟩:=(Walk.mem_support_iff_exists_getVert).mp hmem
-               have hget:x=p.getVert (2+m):=by simpa [Walk.drop_getVert] using hm.symm
+             · obtain ⟨m,hm,_⟩:=(wsg).mp hmem
+               have hget:x=p.getVert (2+m):=by simpa [wdg] using hm.symm
                exact hnin (hget.symm▸p.getVert_mem_support (2+m))
             let wx:G.Walk x v:=Walk.cons hx.symm w1
             have hwx:wx.IsPath:=hw1.cons hxw (h:=hx.symm)
             have hlonger:p.length<wx.length:=by
-             simp [wx,w1,w0,Walk.length_cons,Walk.drop_length]
+             simp [wx,w1,w0,wlc,wdl]
              omega
             exact (hmax x v _ hwx).not_gt hlonger
           have far1 {j:ℕ} (hge:10<=j) (hjN:j<=p.length)
             (hedge:G.Adj (p.getVert 1) (p.getVert j)):False:=by
            have htake_le:j-2<=(p.drop 2).length:=by
-            rw [Walk.drop_length]
+            rw [wdl]
             omega
            let raw0:=(p.drop 2).take (j-2)
            have hraw0:raw0.IsPath:=(hp.drop 2).take (j-2)
-           have hraw_len:raw0.length=j-2:=by rw [Walk.take_length,Nat.min_eq_left htake_le]
+           have hraw_len:raw0.length=j-2:=by rw [wtl,Nat.min_eq_left htake_le]
            have hend:(p.drop 2).getVert (j-2)=p.getVert j:=by
-            rw [Walk.drop_getVert]
+            rw [wdg]
             exact congr_arg p.getVert (by omega)
            let raw:G.Walk (p.getVert 2) (p.getVert j):=raw0.copy rfl hend
-           have hraw:raw.IsPath:=by simpa [raw,Walk.isPath_def,Walk.support_copy] using hraw0
+           have hraw:raw.IsPath:=by simpa [raw,wip,wsy] using hraw0
            have not_raw {t:ℕ} (ht:t<2):p.getVert t∉raw.support:=by
             intro hmem
-            have hmem':p.getVert t∈raw0.support:=by simpa [raw,Walk.support_copy] using hmem
-            obtain ⟨m,hm,hmle⟩:=(Walk.mem_support_iff_exists_getVert).mp hmem'
+            have hmem':p.getVert t∈raw0.support:=by simpa [raw,wsy] using hmem
+            obtain ⟨m,hm,hmle⟩:=(wsg).mp hmem'
             have hm2:m<=j-2:=by
-             have hm0:m<=(j-2) ⊓ (p.drop 2).length:=by simpa [raw0,Walk.take_length] using hmle
+             have hm0:m<=(j-2) ⊓ (p.drop 2).length:=by simpa [raw0,wtl] using hmle
              exact le_trans hm0 (Nat.min_le_left _ _)
             have hmin:(j-2) ⊓ m=m:=Nat.min_eq_right hm2
-            have hget:p.getVert (2+m)=p.getVert t:=by simpa [raw0,Walk.take_getVert,Walk.drop_getVert,hmin] using hm
+            have hget:p.getVert (2+m)=p.getVert t:=by simpa [raw0,Walk.take_getVert,wdg,hmin] using hm
             exact absurd hget
              (vert_ne (i:=2+m) (j:=t) (by omega) (by omega) (by omega))
            have hu_raw:u∉raw.support:=by
             intro hmem
             exact not_raw (t:=0) (by decide)
-             (by simpa [Walk.getVert_zero] using hmem)
+             (by simpa [gv0] using hmem)
            let w0:G.Walk u (p.getVert j):=Walk.cons h2 raw
            have hw0:w0.IsPath:=hraw.cons hu_raw (h:=h2)
            have hv1w:p.getVert 1∉w0.support:=by
             intro hmem
-            simp only [w0,Walk.support_cons,List.mem_cons] at hmem
+            simp only [w0,wsc,lmc] at hmem
             rcases hmem with hmem|hmem
             · exact vert_ne_u (i:=1) (by omega) (by decide)
-               (by simpa [Walk.getVert_zero] using hmem)
+               (by simpa [gv0] using hmem)
             · exact not_raw (t:=1) (by decide) hmem
            let w1:G.Walk (p.getVert 1) (p.getVert j):=Walk.cons hadj1.symm w0
            have hw1:w1.IsPath:=hw0.cons hv1w (h:=hadj1.symm)
            have hlenw:10<=w1.length:=by
-            have hrawlen:raw.length=j-2:=by simpa [raw,Walk.length_copy] using hraw_len
-            simp [w1,w0,Walk.length_cons,hrawlen]
+            have hrawlen:raw.length=j-2:=by simpa [raw,wly] using hraw_len
+            simp [w1,w0,wlc,hrawlen]
             omega
            exact false_of_path_back_ge_ten w1 hw1 hedge.symm hlenw hshort
           have eight18 (hedge:G.Adj (p.getVert 8) (p.getVert 1)) :
             ∃ (k:ℕ) (w:V) (c:G.Walk w w),
              2<=k/\c.IsCycle/\c.length=2^k:=by
            have htake_le:7<=(p.drop 1).length:=by
-            rw [Walk.drop_length]
+            rw [wdl]
             omega
            let raw0:=(p.drop 1).take 7
            have hraw0:raw0.IsPath:=(hp.drop 1).take 7
-           have hraw_len:raw0.length=7:=by rw [Walk.take_length,Nat.min_eq_left htake_le]
-           have hend:(p.drop 1).getVert 7=p.getVert 8:=by simp [Walk.drop_getVert]
+           have hraw_len:raw0.length=7:=by rw [wtl,Nat.min_eq_left htake_le]
+           have hend:(p.drop 1).getVert 7=p.getVert 8:=by simp [wdg]
            let raw:G.Walk (p.getVert 1) (p.getVert 8):=raw0.copy rfl hend
-           have hraw:raw.IsPath:=by simpa [raw,Walk.isPath_def,Walk.support_copy] using hraw0
-           have hlen:raw.length=7:=by simpa [raw,Walk.length_copy] using hraw_len
+           have hraw:raw.IsPath:=by simpa [raw,wip,wsy] using hraw0
+           have hlen:raw.length=7:=by simpa [raw,wly] using hraw_len
            exact cycle_from_span raw hraw hedge (Or.inr hlen)
           have c8_17 (hedge:G.Adj (p.getVert 7) (p.getVert 1)) :
             ∃ (k:ℕ) (w:V) (c:G.Walk w w),
              2<=k/\c.IsCycle/\c.length=2^k:=by
            have htake_le:5<=(p.drop 2).length:=by
-            rw [Walk.drop_length]
+            rw [wdl]
             omega
            let raw0:=(p.drop 2).take 5
            have hraw0:raw0.IsPath:=(hp.drop 2).take 5
-           have hraw_len:raw0.length=5:=by rw [Walk.take_length,Nat.min_eq_left htake_le]
-           have hend:(p.drop 2).getVert 5=p.getVert 7:=by simp [Walk.drop_getVert]
+           have hraw_len:raw0.length=5:=by rw [wtl,Nat.min_eq_left htake_le]
+           have hend:(p.drop 2).getVert 5=p.getVert 7:=by simp [wdg]
            let raw:G.Walk (p.getVert 2) (p.getVert 7):=raw0.copy rfl hend
-           have hraw:raw.IsPath:=by simpa [raw,Walk.isPath_def,Walk.support_copy] using hraw0
+           have hraw:raw.IsPath:=by simpa [raw,wip,wsy] using hraw0
            have not_raw {t:ℕ} (ht:t<2):p.getVert t∉raw.support:=by
             intro hmem
-            have hmem':p.getVert t∈raw0.support:=by simpa [raw,Walk.support_copy] using hmem
-            obtain ⟨m,hm,hmle⟩:=(Walk.mem_support_iff_exists_getVert).mp hmem'
+            have hmem':p.getVert t∈raw0.support:=by simpa [raw,wsy] using hmem
+            obtain ⟨m,hm,hmle⟩:=(wsg).mp hmem'
             have hm2:m<=5:=by
-             have hm0:m<=5 ⊓ (p.drop 2).length:=by simpa [raw0,Walk.take_length] using hmle
+             have hm0:m<=5 ⊓ (p.drop 2).length:=by simpa [raw0,wtl] using hmle
              exact le_trans hm0 (Nat.min_le_left _ _)
             have hmin:5 ⊓ m=m:=Nat.min_eq_right hm2
-            have hget:p.getVert (2+m)=p.getVert t:=by simpa [raw0,Walk.take_getVert,Walk.drop_getVert,hmin] using hm
+            have hget:p.getVert (2+m)=p.getVert t:=by simpa [raw0,Walk.take_getVert,wdg,hmin] using hm
             exact absurd hget
              (vert_ne (i:=2+m) (j:=t) (by omega) (by omega) (by omega))
            have hu_raw:u∉raw.support:=by
             intro hmem
             exact not_raw (t:=0) (by decide)
-             (by simpa [Walk.getVert_zero] using hmem)
+             (by simpa [gv0] using hmem)
            let w0:G.Walk u (p.getVert 7):=Walk.cons h2 raw
            have hw0:w0.IsPath:=hraw.cons hu_raw (h:=h2)
            have hv1w:p.getVert 1∉w0.support:=by
             intro hmem
-            simp only [w0,Walk.support_cons,List.mem_cons] at hmem
+            simp only [w0,wsc,lmc] at hmem
             rcases hmem with hmem|hmem
             · exact vert_ne_u (i:=1) (by omega) (by decide)
-               (by simpa [Walk.getVert_zero] using hmem)
+               (by simpa [gv0] using hmem)
             · exact not_raw (t:=1) (by decide) hmem
            let w1:G.Walk (p.getVert 1) (p.getVert 7):=Walk.cons hadj1.symm w0
            have hw1:w1.IsPath:=hw0.cons hv1w (h:=hadj1.symm)
            have hlenw:w1.length=7:=by
-            have hrawlen:raw.length=5:=by simpa [raw,Walk.length_copy] using hraw_len
-            simp [w1,w0,Walk.length_cons,hrawlen]
+            have hrawlen:raw.length=5:=by simpa [raw,wly] using hraw_len
+            simp [w1,w0,wlc,hrawlen]
            exact cycle_from_span w1 hw1 hedge (Or.inr hlenw)
           have close1
             (h13:¬ G.Adj (p.getVert 1) (p.getVert 3))
@@ -6860,7 +6882,7 @@ theorem cyc10
             intro x hx
             have hxadj:G.Adj (p.getVert 1) x:=(mNb G _ x).mp hx
             obtain ⟨j,hj,hjle⟩ :=
-             (Walk.mem_support_iff_exists_getVert).mp (hon1 x hxadj)
+             (wsg).mp (hon1 x hxadj)
             have hjne:j≠1:=by
              intro hjeq
              apply hxadj.ne
@@ -6875,7 +6897,7 @@ theorem cyc10
              have hjc:j=0\/j=2\/j=3\/j=4\/j=5\/j=6\/j=7\/j=8:=by omega
              rcases hjc with rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl
              · exact Finset.mem_insert.mpr
-                (Or.inl (by simpa [Walk.getVert_zero] using hj.symm))
+                (Or.inl (by simpa [gv0] using hj.symm))
              · exact Finset.mem_insert.mpr (Or.inr (Finset.mem_singleton.mpr hj.symm))
              · exact (h13 (hj.symm▸hxadj)).elim
              · exact (h14 (hj.symm▸hxadj)).elim
@@ -6910,7 +6932,7 @@ theorem cyc10
                        by_cases qk:9<=p.length/\G.Adj (p.getVert 1) (p.getVert 9)
                        ·
                         obtain ⟨hP9,hedge⟩:=qk
-                        exact p8 p hp 0 2 1 9 8 7 6 5 (by simpa [Walk.getVert_zero] using h2) ((e 1).symm) (hedge) ((e 8).symm) ((e 7).symm) ((e 6).symm) ((e 5).symm) (by simpa [Walk.getVert_zero] using (h5).symm)
+                        exact p8 p hp 0 2 1 9 8 7 6 5 (by simpa [gv0] using h2) ((e 1).symm) (hedge) ((e 8).symm) ((e 7).symm) ((e 6).symm) ((e 5).symm) (by simpa [gv0] using (h5).symm)
                        ·
                         have hno9:9<=p.length->¬ G.Adj (p.getVert 1) (p.getVert 9):=by
                          intro hlen qh
@@ -6939,10 +6961,10 @@ theorem cyc10
                             · exact p4 p hp 1 2 8 9 (e 1) (q8_2.symm) (e 8) (hedge.symm)
                             ·
                              by_cases q8_3:G.Adj (p.getVert 8) (p.getVert 3)
-                             · exact p8 p hp 0 1 9 8 3 4 5 6 (e 0) (hedge) ((e 8).symm) ((q8_3.symm).symm) (e 3) (e 4) (e 5) (by simpa [Walk.getVert_zero] using (h6).symm)
+                             · exact p8 p hp 0 1 9 8 3 4 5 6 (e 0) (hedge) ((e 8).symm) ((q8_3.symm).symm) (e 3) (e 4) (e 5) (by simpa [gv0] using (h6).symm)
                              ·
                               by_cases q8_4:G.Adj (p.getVert 8) (p.getVert 4)
-                              · exact p8 p hp 0 1 2 3 4 8 7 6 (e 0) (e 1) (e 2) (e 3) (q8_4.symm) ((e 7).symm) ((e 6).symm) (by simpa [Walk.getVert_zero] using (h6).symm)
+                              · exact p8 p hp 0 1 2 3 4 8 7 6 (e 0) (e 1) (e 2) (e 3) (q8_4.symm) ((e 7).symm) ((e 6).symm) (by simpa [gv0] using (h6).symm)
                               ·
                                by_cases q8_5:G.Adj (p.getVert 8) (p.getVert 5)
                                · exact p4 p hp 5 6 7 8 (e 5) (e 6) (e 7) ((q8_5.symm).symm)
@@ -6951,7 +6973,7 @@ theorem cyc10
                                 · exact p8 p hp 1 2 3 4 5 6 8 9 (e 1) (e 2) (e 3) (e 4) (e 5) (q8_6.symm) (e 8) (hedge.symm)
                                 ·
                                  have hneg:=neg_assemble p 8 7 9 (Or.inl q8_0) (Or.inl q8_1) (Or.inl q8_2) (Or.inl q8_3) (Or.inl q8_4) (Or.inl q8_5) (Or.inl q8_6) (Or.inr (Or.inr (Or.inl rfl))) (Or.inr (Or.inl rfl)) (Or.inr (Or.inr (Or.inr rfl)))
-                                 exact (degH p hp hmax hmin hshort hP9 7 9 8 7 6 5 4 3 2 0 1 9 ((e 7).symm) ((e 6).symm) ((e 5).symm) ((e 4).symm) ((e 3).symm) ((e 2).symm) (by simpa [Walk.getVert_zero] using (h2).symm) (e 0) (hedge) hneg).elim
+                                 exact (degH p hp hmax hmin hshort hP9 7 9 8 7 6 5 4 3 2 0 1 9 ((e 7).symm) ((e 6).symm) ((e 5).symm) ((e 4).symm) ((e 3).symm) ((e 2).symm) (by simpa [gv0] using (h2).symm) (e 0) (hedge) hneg).elim
                          ·
                           have hno9:9<=p.length->¬ G.Adj (p.getVert 1) (p.getVert 9):=by
                            intro hlen qh
@@ -7005,15 +7027,15 @@ theorem cyc10
             ∃ (k:ℕ) (w:V) (c:G.Walk w w),
              2<=k/\c.IsCycle/\c.length=2^k:=by
            have htake_le:7<=(p.drop 1).length:=by
-            rw [Walk.drop_length]
+            rw [wdl]
             omega
            let raw0:=(p.drop 1).take 7
            have hraw0:raw0.IsPath:=(hp.drop 1).take 7
-           have hraw_len:raw0.length=7:=by rw [Walk.take_length,Nat.min_eq_left htake_le]
-           have hend:(p.drop 1).getVert 7=p.getVert 8:=by simp [Walk.drop_getVert]
+           have hraw_len:raw0.length=7:=by rw [wtl,Nat.min_eq_left htake_le]
+           have hend:(p.drop 1).getVert 7=p.getVert 8:=by simp [wdg]
            let raw:G.Walk (p.getVert 1) (p.getVert 8):=raw0.copy rfl hend
-           have hraw:raw.IsPath:=by simpa [raw,Walk.isPath_def,Walk.support_copy] using hraw0
-           have hlen:raw.length=7:=by simpa [raw,Walk.length_copy] using hraw_len
+           have hraw:raw.IsPath:=by simpa [raw,wip,wsy] using hraw0
+           have hlen:raw.length=7:=by simpa [raw,wly] using hraw_len
            exact cycle_from_span raw hraw hedge (Or.inr hlen)
           by_cases h4:G.Adj u (p.getVert 4)
           · have hno6:¬ G.Adj u (p.getVert 6):=by
@@ -7027,145 +7049,145 @@ theorem cyc10
                 have hd5:d5.IsPath:=hp.drop 5
                 have early {t:ℕ} (ht:t<5):p.getVert t∉d5.support :=
                  not_drop (k:=5) (by omega) ht
-                have hu:u∉d5.support:=by simpa [Walk.getVert_zero] using early (t:=0) (by decide:(0:ℕ)<5)
+                have hu:u∉d5.support:=by simpa [gv0] using early (t:=0) (by decide:(0:ℕ)<5)
                 let wU:G.Walk u v:=Walk.cons h5 d5
                 have hwU:wU.IsPath:=hd5.cons hu (h:=h5)
                 have hv4:p.getVert 4∉wU.support:=by
                  intro hmem
-                 simp only [wU,Walk.support_cons,List.mem_cons] at hmem
+                 simp only [wU,wsc,lmc] at hmem
                  rcases hmem with hmem|hmem
                  · exact vert_ne_u (i:=4) (by omega) (by decide)
-                    (by simpa [Walk.getVert_zero] using hmem)
+                    (by simpa [gv0] using hmem)
                  · exact early (t:=4) (by decide) hmem
                 let w4:G.Walk (p.getVert 4) v:=Walk.cons h4.symm wU
                 have hw4:w4.IsPath:=hwU.cons hv4 (h:=h4.symm)
                 have hv3:p.getVert 3∉w4.support:=by
                  intro hmem
-                 simp only [w4,wU,Walk.support_cons,List.mem_cons] at hmem
+                 simp only [w4,wU,wsc,lmc] at hmem
                  rcases hmem with hmem|hmem|hmem
                  · exact vert_ne (i:=3) (j:=4) (by omega) (by omega) (by decide) hmem
                  · exact vert_ne_u (i:=3) (by omega) (by decide)
-                    (by simpa [Walk.getVert_zero] using hmem)
+                    (by simpa [gv0] using hmem)
                  · exact early (t:=3) (by decide) hmem
                 let w3:G.Walk (p.getVert 3) v:=Walk.cons e34 w4
                 have hw3:w3.IsPath:=hw4.cons hv3 (h:=e34)
                 have hv2:p.getVert 2∉w3.support:=by
                  intro hmem
-                 simp only [w3,w4,wU,Walk.support_cons,List.mem_cons] at hmem
+                 simp only [w3,w4,wU,wsc,lmc] at hmem
                  rcases hmem with hmem|hmem|hmem|hmem
                  · exact vert_ne (i:=2) (j:=3) (by omega) (by omega) (by decide) hmem
                  · exact vert_ne (i:=2) (j:=4) (by omega) (by omega) (by decide) hmem
                  · exact vert_ne_u (i:=2) (by omega) (by decide)
-                    (by simpa [Walk.getVert_zero] using hmem)
+                    (by simpa [gv0] using hmem)
                  · exact early (t:=2) (by decide) hmem
                 let w2:G.Walk (p.getVert 2) v:=Walk.cons e23 w3
                 have hw2:w2.IsPath:=hw3.cons hv2 (h:=e23)
                 have hv1:p.getVert 1∉w2.support:=by
                  intro hmem
-                 simp only [w2,w3,w4,wU,Walk.support_cons,List.mem_cons] at hmem
+                 simp only [w2,w3,w4,wU,wsc,lmc] at hmem
                  rcases hmem with hmem|hmem|hmem|hmem|hmem
                  · exact vert_ne (i:=1) (j:=2) (by omega) (by omega) (by decide) hmem
                  · exact vert_ne (i:=1) (j:=3) (by omega) (by omega) (by decide) hmem
                  · exact vert_ne (i:=1) (j:=4) (by omega) (by omega) (by decide) hmem
                  · exact vert_ne_u (i:=1) (by omega) (by decide)
-                    (by simpa [Walk.getVert_zero] using hmem)
+                    (by simpa [gv0] using hmem)
                  · exact early (t:=1) (by decide) hmem
                 let w1:G.Walk (p.getVert 1) v:=Walk.cons e12 w2
                 have hw1:w1.IsPath:=hw2.cons hv1 (h:=e12)
                 have hxw:x∉w1.support:=by
                  intro hmem
-                 simp only [w1,w2,w3,w4,wU,Walk.support_cons,List.mem_cons] at hmem
+                 simp only [w1,w2,w3,w4,wU,wsc,lmc] at hmem
                  rcases hmem with hmem|hmem|hmem|hmem|hmem|hmem
                  · exact hnin (hmem.symm▸p.getVert_mem_support 1)
                  · exact hnin (hmem.symm▸p.getVert_mem_support 2)
                  · exact hnin (hmem.symm▸p.getVert_mem_support 3)
                  · exact hnin (hmem.symm▸p.getVert_mem_support 4)
-                 · have h0:x=p.getVert 0:=by simpa [Walk.getVert_zero] using hmem
+                 · have h0:x=p.getVert 0:=by simpa [gv0] using hmem
                    exact hnin (h0.symm▸p.getVert_mem_support 0)
-                 · obtain ⟨m,hm,_⟩:=(Walk.mem_support_iff_exists_getVert).mp hmem
-                   have hget:x=p.getVert (5+m):=by simpa [d5,Walk.drop_getVert] using hm.symm
+                 · obtain ⟨m,hm,_⟩:=(wsg).mp hmem
+                   have hget:x=p.getVert (5+m):=by simpa [d5,wdg] using hm.symm
                    exact hnin (hget.symm▸p.getVert_mem_support (5+m))
                 let wx:G.Walk x v:=Walk.cons hx.symm w1
                 have hwx:wx.IsPath:=hw1.cons hxw (h:=hx.symm)
                 have hlonger:p.length<wx.length:=by
-                 simp [wx,w1,w2,w3,w4,wU,d5,Walk.length_cons,Walk.drop_length]
+                 simp [wx,w1,w2,w3,w4,wU,d5,wlc,wdl]
                  omega
                 exact (hmax x v _ hwx).not_gt hlonger
               have build1 {j:ℕ} (hjK:5<=j) (hjN:j<=p.length) :
                 ∃ w:G.Walk (p.getVert 1) (p.getVert j),w.IsPath/\w.length=j:=by
                have htake_le:j-5<=(p.drop 5).length:=by
-                rw [Walk.drop_length]
+                rw [wdl]
                 omega
                let raw0:=(p.drop 5).take (j-5)
                have hraw0:raw0.IsPath:=(hp.drop 5).take (j-5)
-               have hraw_len:raw0.length=j-5:=by rw [Walk.take_length,Nat.min_eq_left htake_le]
+               have hraw_len:raw0.length=j-5:=by rw [wtl,Nat.min_eq_left htake_le]
                have hend:(p.drop 5).getVert (j-5)=p.getVert j:=by
-                rw [Walk.drop_getVert]
+                rw [wdg]
                 exact congr_arg p.getVert (by omega)
                let raw:G.Walk (p.getVert 5) (p.getVert j):=raw0.copy rfl hend
-               have hraw:raw.IsPath:=by simpa [raw,Walk.isPath_def,Walk.support_copy] using hraw0
+               have hraw:raw.IsPath:=by simpa [raw,wip,wsy] using hraw0
                have not_raw {t:ℕ} (ht:t<5):p.getVert t∉raw.support:=by
                 intro hmem
-                have hmem':p.getVert t∈raw0.support:=by simpa [raw,Walk.support_copy] using hmem
-                obtain ⟨m,hm,hmle⟩:=(Walk.mem_support_iff_exists_getVert).mp hmem'
+                have hmem':p.getVert t∈raw0.support:=by simpa [raw,wsy] using hmem
+                obtain ⟨m,hm,hmle⟩:=(wsg).mp hmem'
                 have hm5:m<=j-5:=by
-                 have hm0:m<=(j-5) ⊓ (p.drop 5).length:=by simpa [raw0,Walk.take_length] using hmle
+                 have hm0:m<=(j-5) ⊓ (p.drop 5).length:=by simpa [raw0,wtl] using hmle
                  exact le_trans hm0 (Nat.min_le_left _ _)
                 have hmin:(j-5) ⊓ m=m:=Nat.min_eq_right hm5
-                have hget:p.getVert (5+m)=p.getVert t:=by simpa [raw0,Walk.take_getVert,Walk.drop_getVert,hmin] using hm
+                have hget:p.getVert (5+m)=p.getVert t:=by simpa [raw0,Walk.take_getVert,wdg,hmin] using hm
                 exact absurd hget
                  (vert_ne (i:=5+m) (j:=t) (by omega) (by omega) (by omega))
                have hu_raw:u∉raw.support:=by
                 intro hmem
                 exact not_raw (t:=0) (by decide)
-                 (by simpa [Walk.getVert_zero] using hmem)
+                 (by simpa [gv0] using hmem)
                let wU:G.Walk u (p.getVert j):=Walk.cons h5 raw
                have hwU:wU.IsPath:=hraw.cons hu_raw (h:=h5)
                have hv4:p.getVert 4∉wU.support:=by
                 intro hmem
-                simp only [wU,Walk.support_cons,List.mem_cons] at hmem
+                simp only [wU,wsc,lmc] at hmem
                 rcases hmem with hmem|hmem
                 · exact vert_ne_u (i:=4) (by omega) (by decide)
-                   (by simpa [Walk.getVert_zero] using hmem)
+                   (by simpa [gv0] using hmem)
                 · exact not_raw (t:=4) (by decide) hmem
                let w4:G.Walk (p.getVert 4) (p.getVert j):=Walk.cons h4.symm wU
                have hw4:w4.IsPath:=hwU.cons hv4 (h:=h4.symm)
                have hv3:p.getVert 3∉w4.support:=by
                 intro hmem
-                simp only [w4,wU,Walk.support_cons,List.mem_cons] at hmem
+                simp only [w4,wU,wsc,lmc] at hmem
                 rcases hmem with hmem|hmem|hmem
                 · exact vert_ne (i:=3) (j:=4) (by omega) (by omega) (by decide) hmem
                 · exact vert_ne_u (i:=3) (by omega) (by decide)
-                   (by simpa [Walk.getVert_zero] using hmem)
+                   (by simpa [gv0] using hmem)
                 · exact not_raw (t:=3) (by decide) hmem
                let w3:G.Walk (p.getVert 3) (p.getVert j):=Walk.cons e34 w4
                have hw3:w3.IsPath:=hw4.cons hv3 (h:=e34)
                have hv2:p.getVert 2∉w3.support:=by
                 intro hmem
-                simp only [w3,w4,wU,Walk.support_cons,List.mem_cons] at hmem
+                simp only [w3,w4,wU,wsc,lmc] at hmem
                 rcases hmem with hmem|hmem|hmem|hmem
                 · exact vert_ne (i:=2) (j:=3) (by omega) (by omega) (by decide) hmem
                 · exact vert_ne (i:=2) (j:=4) (by omega) (by omega) (by decide) hmem
                 · exact vert_ne_u (i:=2) (by omega) (by decide)
-                   (by simpa [Walk.getVert_zero] using hmem)
+                   (by simpa [gv0] using hmem)
                 · exact not_raw (t:=2) (by decide) hmem
                let w2:G.Walk (p.getVert 2) (p.getVert j):=Walk.cons e23 w3
                have hw2:w2.IsPath:=hw3.cons hv2 (h:=e23)
                have hv1:p.getVert 1∉w2.support:=by
                 intro hmem
-                simp only [w2,w3,w4,wU,Walk.support_cons,List.mem_cons] at hmem
+                simp only [w2,w3,w4,wU,wsc,lmc] at hmem
                 rcases hmem with hmem|hmem|hmem|hmem|hmem
                 · exact vert_ne (i:=1) (j:=2) (by omega) (by omega) (by decide) hmem
                 · exact vert_ne (i:=1) (j:=3) (by omega) (by omega) (by decide) hmem
                 · exact vert_ne (i:=1) (j:=4) (by omega) (by omega) (by decide) hmem
                 · exact vert_ne_u (i:=1) (by omega) (by decide)
-                   (by simpa [Walk.getVert_zero] using hmem)
+                   (by simpa [gv0] using hmem)
                 · exact not_raw (t:=1) (by decide) hmem
                let w1:G.Walk (p.getVert 1) (p.getVert j):=Walk.cons e12 w2
                have hw1:w1.IsPath:=hw2.cons hv1 (h:=e12)
-               have hrawlen:raw.length=j-5:=by simpa [raw,Walk.length_copy] using hraw_len
+               have hrawlen:raw.length=j-5:=by simpa [raw,wly] using hraw_len
                have hlenw:w1.length=j:=by
-                simp [w1,w2,w3,w4,wU,Walk.length_cons,hrawlen]
+                simp [w1,w2,w3,w4,wU,wlc,hrawlen]
                 omega
                exact ⟨w1,hw1,hlenw⟩
               have far1 {j:ℕ} (hge:10<=j) (hjN:j<=p.length)
@@ -7197,7 +7219,7 @@ theorem cyc10
                          by_cases qk:9<=p.length/\G.Adj (p.getVert 1) (p.getVert 9)
                          ·
                           obtain ⟨hP9,hedge⟩:=qk
-                          exact p8 p hp 0 1 9 8 7 6 5 4 (e 0) (hedge) ((e 8).symm) ((e 7).symm) ((e 6).symm) ((e 5).symm) ((e 4).symm) (by simpa [Walk.getVert_zero] using (h4).symm)
+                          exact p8 p hp 0 1 9 8 7 6 5 4 (e 0) (hedge) ((e 8).symm) ((e 7).symm) ((e 6).symm) ((e 5).symm) ((e 4).symm) (by simpa [gv0] using (h4).symm)
                          ·
                           have hno9:9<=p.length->¬ G.Adj (p.getVert 1) (p.getVert 9):=by
                            intro hlen qh
@@ -7206,7 +7228,7 @@ theorem cyc10
                             intro x hx
                             have hxadj:G.Adj (p.getVert 1) x:=(mNb G _ x).mp hx
                             obtain ⟨j,hj,hjle⟩ :=
-                             (Walk.mem_support_iff_exists_getVert).mp (hon1 x hxadj)
+                             (wsg).mp (hon1 x hxadj)
                             have hjne:j≠1:=by
                              intro hjeq
                              apply hxadj.ne
@@ -7220,7 +7242,7 @@ theorem cyc10
                              have hj8:j<=8:=by omega
                              have hjc:j=0\/j=2\/j=3\/j=4\/j=5\/j=6\/j=7\/j=8:=by omega
                              rcases hjc with rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl
-                             · exact Finset.mem_insert.mpr (Or.inl (by simpa [Walk.getVert_zero] using hj.symm))
+                             · exact Finset.mem_insert.mpr (Or.inl (by simpa [gv0] using hj.symm))
                              · exact Finset.mem_insert.mpr (Or.inr (Finset.mem_singleton.mpr hj.symm))
                              · exact (h13 (hj.symm▸hxadj)).elim
                              · exact (h14 (hj.symm▸hxadj)).elim
@@ -7237,11 +7259,11 @@ theorem cyc10
                   let honF2:G.Walk (p.getVert 1) (p.getVert 4):=Walk.cons hadj1.symm honF3
                   let honF1:G.Walk (p.getVert 2) (p.getVert 4):=Walk.cons e12.symm honF2
                   let honF0:G.Walk (p.getVert 3) (p.getVert 4):=Walk.cons e23.symm honF1
-                  have honFsup:honF0.support=List.map p.getVert [3,2,1,0,4]:=by simp [honF0,honF1,honF2,honF3,Walk.support_cons,Walk.support_nil,Walk.getVert_zero]
+                  have honFsup:honF0.support=List.map p.getVert [3,2,1,0,4]:=by simp [honF0,honF1,honF2,honF3,wsc,wsn,gv0]
                   have honFpath:honF0.IsPath:=Walk.IsPath.mk' <| by
                    rw [honFsup]
                    exact path_of_idx [3,2,1,0,4]
-                  have honFlen:honF0.length=4:=by simp [honF0,honF1,honF2,honF3,Walk.length_cons,Walk.length_nil]
+                  have honFlen:honF0.length=4:=by simp [honF0,honF1,honF2,honF3,wlc,wln]
                   obtain ⟨wx,hwx,hlonger⟩ :=
                    escape_indexed p hp [3,2,1,0] 4 (by decide) (by omega) honF0 honFpath honFsup honFlen hx.symm hnin
                   exact (hmax x v _ hwx).not_gt hlonger
@@ -7251,11 +7273,11 @@ theorem cyc10
                  let buildF2:G.Walk (p.getVert 1) (p.getVert 4):=Walk.cons hadj1.symm buildF3
                  let buildF1:G.Walk (p.getVert 2) (p.getVert 4):=Walk.cons e12.symm buildF2
                  let buildF0:G.Walk (p.getVert 3) (p.getVert 4):=Walk.cons e23.symm buildF1
-                 have buildFsup:buildF0.support=List.map p.getVert [3,2,1,0,4]:=by simp [buildF0,buildF1,buildF2,buildF3,Walk.support_cons,Walk.support_nil,Walk.getVert_zero]
+                 have buildFsup:buildF0.support=List.map p.getVert [3,2,1,0,4]:=by simp [buildF0,buildF1,buildF2,buildF3,wsc,wsn,gv0]
                  have buildFpath:buildF0.IsPath:=Walk.IsPath.mk' <| by
                   rw [buildFsup]
                   exact path_of_idx [3,2,1,0,4]
-                 have buildFlen:buildF0.length=4:=by simp [buildF0,buildF1,buildF2,buildF3,Walk.length_cons,Walk.length_nil]
+                 have buildFlen:buildF0.length=4:=by simp [buildF0,buildF1,buildF2,buildF3,wlc,wln]
                  obtain ⟨w0,hw0,hlen0,_⟩ :=
                   extend_indexed p hp [3,2,1,0] 4 j (by decide) hjK hjN buildF0 buildFpath buildFsup
                  refine ⟨w0,hw0,?_⟩
@@ -7279,11 +7301,11 @@ theorem cyc10
                     let w2:G.Walk (p.getVert 2) (p.getVert 8):=Walk.cons e23 w3
                     let w1:G.Walk (p.getVert 1) (p.getVert 8):=Walk.cons e12 w2
                     let w0:G.Walk u (p.getVert 8):=Walk.cons hadj1 w1
-                    have hsup:w0.support=List.map p.getVert [0,1,2,3,5,6,7,8]:=by simp [w0,w1,w2,w3,w4,w5,w6,Walk.support_cons,Walk.support_nil,Walk.getVert_zero]
+                    have hsup:w0.support=List.map p.getVert [0,1,2,3,5,6,7,8]:=by simp [w0,w1,w2,w3,w4,w5,w6,wsc,wsn,gv0]
                     have hw0:w0.IsPath:=Walk.IsPath.mk' <| by
                      rw [hsup]
                      exact path_of_idx [0,1,2,3,5,6,7,8]
-                    have hlen:w0.length=7:=by simp [w0,w1,w2,w3,w4,w5,w6,Walk.length_cons,Walk.length_nil]
+                    have hlen:w0.length=7:=by simp [w0,w1,w2,w3,w4,w5,w6,wlc,wln]
                     exact cycle_from_span w0 hw0 h8.symm (Or.inr hlen)
                   · by_cases h36:G.Adj (p.getVert 3) (p.getVert 6)
                     · exact cyc4 h36 e56.symm e45.symm e34.symm
@@ -7297,11 +7319,11 @@ theorem cyc10
                         let w2:G.Walk (p.getVert 5) (p.getVert 1):=Walk.cons e56 w3
                         let w1:G.Walk (p.getVert 4) (p.getVert 1):=Walk.cons e45 w2
                         let w0:G.Walk u (p.getVert 1):=Walk.cons h4 w1
-                        have hsup:w0.support=List.map p.getVert [0,4,5,6,7,3,2,1]:=by simp [w0,w1,w2,w3,w4,w5,w6,Walk.support_cons,Walk.support_nil,Walk.getVert_zero]
+                        have hsup:w0.support=List.map p.getVert [0,4,5,6,7,3,2,1]:=by simp [w0,w1,w2,w3,w4,w5,w6,wsc,wsn,gv0]
                         have hw0:w0.IsPath:=Walk.IsPath.mk' <| by
                          rw [hsup]
                          exact path_of_idx [0,4,5,6,7,3,2,1]
-                        have hlen:w0.length=7:=by simp [w0,w1,w2,w3,w4,w5,w6,Walk.length_cons,Walk.length_nil]
+                        have hlen:w0.length=7:=by simp [w0,w1,w2,w3,w4,w5,w6,wlc,wln]
                         exact cycle_from_span w0 hw0 hadj1.symm (Or.inr hlen)
                       · by_cases h38:G.Adj (p.getVert 3) (p.getVert 8)
                         · exact cyc4 h4 e34.symm h38 h8.symm
@@ -7312,25 +7334,25 @@ theorem cyc10
                          ·
                           obtain ⟨hP9,hedge⟩:=qk
                           by_cases q2_4:G.Adj (p.getVert 2) (p.getVert 4)
-                          · exact p4 p hp 0 1 2 4 (e 0) (e 1) (q2_4) (by simpa [Walk.getVert_zero] using (h4).symm)
+                          · exact p4 p hp 0 1 2 4 (e 0) (e 1) (q2_4) (by simpa [gv0] using (h4).symm)
                           ·
                            by_cases q2_5:G.Adj (p.getVert 2) (p.getVert 5)
                            · exact p4 p hp 2 3 4 5 (e 2) (e 3) (e 4) (q2_5.symm)
                            ·
                             by_cases q2_6:G.Adj (p.getVert 2) (p.getVert 6)
-                            · exact p8 p hp 0 4 5 6 2 3 9 8 (by simpa [Walk.getVert_zero] using h4) (e 4) (e 5) (q2_6.symm) (e 2) (hedge) ((e 8).symm) (by simpa [Walk.getVert_zero] using (h8).symm)
+                            · exact p8 p hp 0 4 5 6 2 3 9 8 (by simpa [gv0] using h4) (e 4) (e 5) (q2_6.symm) (e 2) (hedge) ((e 8).symm) (by simpa [gv0] using (h8).symm)
                             ·
                              by_cases q2_7:G.Adj (p.getVert 2) (p.getVert 7)
-                             · exact p8 p hp 0 1 2 7 8 9 3 4 (e 0) (e 1) (q2_7) (e 7) (e 8) (hedge.symm) (e 3) (by simpa [Walk.getVert_zero] using (h4).symm)
+                             · exact p8 p hp 0 1 2 7 8 9 3 4 (e 0) (e 1) (q2_7) (e 7) (e 8) (hedge.symm) (e 3) (by simpa [gv0] using (h4).symm)
                              ·
                               by_cases q2_8:G.Adj (p.getVert 2) (p.getVert 8)
-                              · exact p4 p hp 0 1 2 8 (e 0) (e 1) (q2_8) (by simpa [Walk.getVert_zero] using (h8).symm)
+                              · exact p4 p hp 0 1 2 8 (e 0) (e 1) (q2_8) (by simpa [gv0] using (h8).symm)
                               ·
                                by_cases q2_9:G.Adj (p.getVert 2) (p.getVert 9)
                                · exact p8 p hp 2 3 4 5 6 7 8 9 (e 2) (e 3) (e 4) (e 5) (e 6) (e 7) (e 8) (q2_9.symm)
                                ·
-                                have hneg:=neg_assemble p 2 1 3 (Or.inl (fun h=>h2 (by simpa [Walk.getVert_zero] using h.symm))) (Or.inr (Or.inr (Or.inl rfl))) (Or.inr (Or.inl rfl)) (Or.inr (Or.inr (Or.inr rfl))) (Or.inl q2_4) (Or.inl q2_5) (Or.inl q2_6) (Or.inl q2_7) (Or.inl q2_8) (Or.inl q2_9)
-                                exact (degH p hp hmax hmin hshort hP9 1 3 2 1 0 8 7 6 5 4 3 9 ((e 1).symm) ((e 0).symm) (by simpa [Walk.getVert_zero] using h8) ((e 7).symm) ((e 6).symm) ((e 5).symm) ((e 4).symm) ((e 3).symm) (hedge) hneg).elim
+                                have hneg:=neg_assemble p 2 1 3 (Or.inl (fun h=>h2 (by simpa [gv0] using h.symm))) (Or.inr (Or.inr (Or.inl rfl))) (Or.inr (Or.inl rfl)) (Or.inr (Or.inr (Or.inr rfl))) (Or.inl q2_4) (Or.inl q2_5) (Or.inl q2_6) (Or.inl q2_7) (Or.inl q2_8) (Or.inl q2_9)
+                                exact (degH p hp hmax hmin hshort hP9 1 3 2 1 0 8 7 6 5 4 3 9 ((e 1).symm) ((e 0).symm) (by simpa [gv0] using h8) ((e 7).symm) ((e 6).symm) ((e 5).symm) ((e 4).symm) ((e 3).symm) (hedge) hneg).elim
                          ·
                           have hno9:9<=p.length->¬ G.Adj (p.getVert 3) (p.getVert 9):=by
                            intro hlen qh
@@ -7339,7 +7361,7 @@ theorem cyc10
                             intro x hx
                             have hxadj:G.Adj (p.getVert 3) x:=(mNb G _ x).mp hx
                             obtain ⟨j,hj,hjle⟩ :=
-                             (Walk.mem_support_iff_exists_getVert).mp (honF x hxadj)
+                             (wsg).mp (honF x hxadj)
                             have hjne:j≠3:=by
                              intro hjeq
                              apply hxadj.ne
@@ -7354,7 +7376,7 @@ theorem cyc10
                              have hjc:j=0\/j=1\/j=2\/j=4\/j=5\/j=6\/j=7\/j=8:=by omega
                              rcases hjc with rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl
                              · have hadj0:G.Adj (p.getVert 3) (p.getVert 0):=hj.symm▸hxadj
-                               have hadjU:G.Adj (p.getVert 3) u:=by simpa [Walk.getVert_zero] using hadj0
+                               have hadjU:G.Adj (p.getVert 3) u:=by simpa [gv0] using hadj0
                                exact (hno3 hadjU.symm).elim
                              · exact (h31 (hj.symm▸hxadj)).elim
                              · exact Finset.mem_insert.mpr (Or.inl hj.symm)
@@ -7406,11 +7428,11 @@ theorem cyc10
                  let honE2:G.Walk (p.getVert 3) (p.getVert 6):=Walk.cons e34 honE3
                  let honE1:G.Walk (p.getVert 2) (p.getVert 6):=Walk.cons e23 honE2
                  let honE0:G.Walk (p.getVert 1) (p.getVert 6):=Walk.cons e12 honE1
-                 have honEsup:honE0.support=List.map p.getVert [1,2,3,4,5,0,6]:=by simp [honE0,honE1,honE2,honE3,honE4,honE5,Walk.support_cons,Walk.support_nil,Walk.getVert_zero]
+                 have honEsup:honE0.support=List.map p.getVert [1,2,3,4,5,0,6]:=by simp [honE0,honE1,honE2,honE3,honE4,honE5,wsc,wsn,gv0]
                  have honEpath:honE0.IsPath:=Walk.IsPath.mk' <| by
                   rw [honEsup]
                   exact path_of_idx [1,2,3,4,5,0,6]
-                 have honElen:honE0.length=6:=by simp [honE0,honE1,honE2,honE3,honE4,honE5,Walk.length_cons,Walk.length_nil]
+                 have honElen:honE0.length=6:=by simp [honE0,honE1,honE2,honE3,honE4,honE5,wlc,wln]
                  obtain ⟨wx,hwx,hlonger⟩ :=
                   escape_indexed p hp [1,2,3,4,5,0] 6 (by decide) (by omega) honE0 honEpath honEsup honElen hx.symm hnin
                  exact (hmax x v _ hwx).not_gt hlonger
@@ -7422,11 +7444,11 @@ theorem cyc10
                  let buildE2:G.Walk (p.getVert 3) (p.getVert 6):=Walk.cons e34 buildE3
                  let buildE1:G.Walk (p.getVert 2) (p.getVert 6):=Walk.cons e23 buildE2
                  let buildE0:G.Walk (p.getVert 1) (p.getVert 6):=Walk.cons e12 buildE1
-                 have buildEsup:buildE0.support=List.map p.getVert [1,2,3,4,5,0,6]:=by simp [buildE0,buildE1,buildE2,buildE3,buildE4,buildE5,Walk.support_cons,Walk.support_nil,Walk.getVert_zero]
+                 have buildEsup:buildE0.support=List.map p.getVert [1,2,3,4,5,0,6]:=by simp [buildE0,buildE1,buildE2,buildE3,buildE4,buildE5,wsc,wsn,gv0]
                  have buildEpath:buildE0.IsPath:=Walk.IsPath.mk' <| by
                   rw [buildEsup]
                   exact path_of_idx [1,2,3,4,5,0,6]
-                 have buildElen:buildE0.length=6:=by simp [buildE0,buildE1,buildE2,buildE3,buildE4,buildE5,Walk.length_cons,Walk.length_nil]
+                 have buildElen:buildE0.length=6:=by simp [buildE0,buildE1,buildE2,buildE3,buildE4,buildE5,wlc,wln]
                  obtain ⟨w0,hw0,hlen0,_⟩ :=
                   extend_indexed p hp [1,2,3,4,5,0] 6 j (by decide) hjK hjN buildE0 buildEpath buildEsup
                  refine ⟨w0,hw0,?_⟩
@@ -7466,11 +7488,11 @@ theorem cyc10
                               let hon22:G.Walk (p.getVert 3) (p.getVert 6):=Walk.cons e34 hon23
                               let hon21:G.Walk (p.getVert 1) (p.getVert 6):=Walk.cons h13 hon22
                               let hon20:G.Walk (p.getVert 2) (p.getVert 6):=Walk.cons e12.symm hon21
-                              have hon2sup:hon20.support=List.map p.getVert [2,1,3,4,5,0,6]:=by simp [hon20,hon21,hon22,hon23,hon24,hon25,Walk.support_cons,Walk.support_nil,Walk.getVert_zero]
+                              have hon2sup:hon20.support=List.map p.getVert [2,1,3,4,5,0,6]:=by simp [hon20,hon21,hon22,hon23,hon24,hon25,wsc,wsn,gv0]
                               have hon2path:hon20.IsPath:=Walk.IsPath.mk' <| by
                                rw [hon2sup]
                                exact path_of_idx [2,1,3,4,5,0,6]
-                              have hon2len:hon20.length=6:=by simp [hon20,hon21,hon22,hon23,hon24,hon25,Walk.length_cons,Walk.length_nil]
+                              have hon2len:hon20.length=6:=by simp [hon20,hon21,hon22,hon23,hon24,hon25,wlc,wln]
                               obtain ⟨wx,hwx,hlonger⟩ :=
                                escape_indexed p hp [2,1,3,4,5,0] 6 (by decide) (by omega) hon20 hon2path hon2sup hon2len hx.symm hnin
                               exact (hmax x v _ hwx).not_gt hlonger
@@ -7482,11 +7504,11 @@ theorem cyc10
                              let build22:G.Walk (p.getVert 3) (p.getVert 6):=Walk.cons e34 build23
                              let build21:G.Walk (p.getVert 1) (p.getVert 6):=Walk.cons h13 build22
                              let build20:G.Walk (p.getVert 2) (p.getVert 6):=Walk.cons e12.symm build21
-                             have build2sup:build20.support=List.map p.getVert [2,1,3,4,5,0,6]:=by simp [build20,build21,build22,build23,build24,build25,Walk.support_cons,Walk.support_nil,Walk.getVert_zero]
+                             have build2sup:build20.support=List.map p.getVert [2,1,3,4,5,0,6]:=by simp [build20,build21,build22,build23,build24,build25,wsc,wsn,gv0]
                              have build2path:build20.IsPath:=Walk.IsPath.mk' <| by
                               rw [build2sup]
                               exact path_of_idx [2,1,3,4,5,0,6]
-                             have build2len:build20.length=6:=by simp [build20,build21,build22,build23,build24,build25,Walk.length_cons,Walk.length_nil]
+                             have build2len:build20.length=6:=by simp [build20,build21,build22,build23,build24,build25,wlc,wln]
                              obtain ⟨w0,hw0,hlen0,_⟩ :=
                               extend_indexed p hp [2,1,3,4,5,0] 6 j (by decide) hjK hjN build20 build2path build2sup
                              refine ⟨w0,hw0,?_⟩
@@ -7522,11 +7544,11 @@ theorem cyc10
                                       let w2:G.Walk (p.getVert 3) (p.getVert 7):=Walk.cons e34 w3
                                       let w1:G.Walk (p.getVert 1) (p.getVert 7):=Walk.cons h13 w2
                                       let w0:G.Walk (p.getVert 2) (p.getVert 7):=Walk.cons e12.symm w1
-                                      have hsup:w0.support=List.map p.getVert [2,1,3,4,5,0,6,7]:=by simp [w0,w1,w2,w3,w4,w5,w6,Walk.support_cons,Walk.support_nil,Walk.getVert_zero]
+                                      have hsup:w0.support=List.map p.getVert [2,1,3,4,5,0,6,7]:=by simp [w0,w1,w2,w3,w4,w5,w6,wsc,wsn,gv0]
                                       have hw0:w0.IsPath:=Walk.IsPath.mk' <| by
                                        rw [hsup]
                                        exact path_of_idx [2,1,3,4,5,0,6,7]
-                                      have hlen:w0.length=7:=by simp [w0,w1,w2,w3,w4,w5,w6,Walk.length_cons,Walk.length_nil]
+                                      have hlen:w0.length=7:=by simp [w0,w1,w2,w3,w4,w5,w6,wlc,wln]
                                       exact cycle_from_span w0 hw0 h27.symm (Or.inr hlen)
                                     · by_cases h28:G.Adj (p.getVert 2) (p.getVert 8)
                                       · let w6:G.Walk (p.getVert 7) (p.getVert 8):=Walk.cons e78 Walk.nil
@@ -7536,11 +7558,11 @@ theorem cyc10
                                         let w2:G.Walk (p.getVert 4) (p.getVert 8):=Walk.cons e45 w3
                                         let w1:G.Walk (p.getVert 3) (p.getVert 8):=Walk.cons e34 w2
                                         let w0:G.Walk (p.getVert 2) (p.getVert 8):=Walk.cons e23 w1
-                                        have hsup:w0.support=List.map p.getVert [2,3,4,5,0,6,7,8]:=by simp [w0,w1,w2,w3,w4,w5,w6,Walk.support_cons,Walk.support_nil,Walk.getVert_zero]
+                                        have hsup:w0.support=List.map p.getVert [2,3,4,5,0,6,7,8]:=by simp [w0,w1,w2,w3,w4,w5,w6,wsc,wsn,gv0]
                                         have hw0:w0.IsPath:=Walk.IsPath.mk' <| by
                                          rw [hsup]
                                          exact path_of_idx [2,3,4,5,0,6,7,8]
-                                        have hlen:w0.length=7:=by simp [w0,w1,w2,w3,w4,w5,w6,Walk.length_cons,Walk.length_nil]
+                                        have hlen:w0.length=7:=by simp [w0,w1,w2,w3,w4,w5,w6,wlc,wln]
                                         exact cycle_from_span w0 hw0 h28.symm (Or.inr hlen)
                                       ·
                                        by_cases qk:9<=p.length/\G.Adj (p.getVert 2) (p.getVert 9)
@@ -7555,7 +7577,7 @@ theorem cyc10
                                           intro x hx
                                           have hxadj:G.Adj (p.getVert 2) x:=(mNb G _ x).mp hx
                                           obtain ⟨j,hj,hjle⟩ :=
-                                           (Walk.mem_support_iff_exists_getVert).mp (hon2 x hxadj)
+                                           (wsg).mp (hon2 x hxadj)
                                           have hjne:j≠2:=by
                                            intro hjeq
                                            apply hxadj.ne
@@ -7570,7 +7592,7 @@ theorem cyc10
                                            have hjc:j=0\/j=1\/j=3\/j=4\/j=5\/j=6\/j=7\/j=8:=by omega
                                            rcases hjc with rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl
                                            · have hadj0:G.Adj (p.getVert 2) (p.getVert 0):=hj.symm▸hxadj
-                                             have hadjU:G.Adj (p.getVert 2) u:=by simpa [Walk.getVert_zero] using hadj0
+                                             have hadjU:G.Adj (p.getVert 2) u:=by simpa [gv0] using hadj0
                                              exact (h20 hadjU).elim
                                            · exact Finset.mem_insert.mpr (Or.inl hj.symm)
                                            · exact Finset.mem_insert.mpr (Or.inr (Finset.mem_singleton.mpr hj.symm))
@@ -7594,10 +7616,10 @@ theorem cyc10
                               · exact p4 p hp 1 2 8 9 (e 1) (q8_2.symm) (e 8) (hedge.symm)
                               ·
                                by_cases q8_3:G.Adj (p.getVert 8) (p.getVert 3)
-                               · exact p8 p hp 0 1 2 3 8 7 6 5 (e 0) (e 1) (e 2) (q8_3.symm) ((e 7).symm) ((e 6).symm) ((e 5).symm) (by simpa [Walk.getVert_zero] using (h5).symm)
+                               · exact p8 p hp 0 1 2 3 8 7 6 5 (e 0) (e 1) (e 2) (q8_3.symm) ((e 7).symm) ((e 6).symm) ((e 5).symm) (by simpa [gv0] using (h5).symm)
                                ·
                                 by_cases q8_4:G.Adj (p.getVert 8) (p.getVert 4)
-                                · exact p8 p hp 0 1 2 3 4 8 7 6 (e 0) (e 1) (e 2) (e 3) (q8_4.symm) ((e 7).symm) ((e 6).symm) (by simpa [Walk.getVert_zero] using (h6).symm)
+                                · exact p8 p hp 0 1 2 3 4 8 7 6 (e 0) (e 1) (e 2) (e 3) (q8_4.symm) ((e 7).symm) ((e 6).symm) (by simpa [gv0] using (h6).symm)
                                 ·
                                  by_cases q8_5:G.Adj (p.getVert 8) (p.getVert 5)
                                  · exact p4 p hp 5 6 7 8 (e 5) (e 6) (e 7) ((q8_5.symm).symm)
@@ -7606,7 +7628,7 @@ theorem cyc10
                                   · exact p8 p hp 1 2 3 4 5 6 8 9 (e 1) (e 2) (e 3) (e 4) (e 5) (q8_6.symm) (e 8) (hedge.symm)
                                   ·
                                    have hneg:=neg_assemble p 8 7 9 (Or.inl q8_0) (Or.inl q8_1) (Or.inl q8_2) (Or.inl q8_3) (Or.inl q8_4) (Or.inl q8_5) (Or.inl q8_6) (Or.inr (Or.inr (Or.inl rfl))) (Or.inr (Or.inl rfl)) (Or.inr (Or.inr (Or.inr rfl)))
-                                   exact (degH p hp hmax hmin hshort hP9 7 9 8 7 6 0 5 4 3 2 1 9 ((e 7).symm) ((e 6).symm) (by simpa [Walk.getVert_zero] using (h6).symm) (by simpa [Walk.getVert_zero] using h5) ((e 4).symm) ((e 3).symm) ((e 2).symm) ((e 1).symm) (hedge) hneg).elim
+                                   exact (degH p hp hmax hmin hshort hP9 7 9 8 7 6 0 5 4 3 2 1 9 ((e 7).symm) ((e 6).symm) (by simpa [gv0] using (h6).symm) (by simpa [gv0] using h5) ((e 4).symm) ((e 3).symm) ((e 2).symm) ((e 1).symm) (hedge) hneg).elim
                            ·
                             have hno9:9<=p.length->¬ G.Adj (p.getVert 1) (p.getVert 9):=by
                              intro hlen qh
@@ -7615,7 +7637,7 @@ theorem cyc10
                               intro x hx
                               have hxadj:G.Adj (p.getVert 1) x:=(mNb G _ x).mp hx
                               obtain ⟨j,hj,hjle⟩ :=
-                               (Walk.mem_support_iff_exists_getVert).mp (honE x hxadj)
+                               (wsg).mp (honE x hxadj)
                               have hjne:j≠1:=by
                                intro hjeq
                                apply hxadj.ne
@@ -7629,7 +7651,7 @@ theorem cyc10
                                have hj8:j<=8:=by omega
                                have hjc:j=0\/j=2\/j=3\/j=4\/j=5\/j=6\/j=7\/j=8:=by omega
                                rcases hjc with rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl
-                               · exact Finset.mem_insert.mpr (Or.inl (by simpa [Walk.getVert_zero] using hj.symm))
+                               · exact Finset.mem_insert.mpr (Or.inl (by simpa [gv0] using hj.symm))
                                · exact Finset.mem_insert.mpr (Or.inr (Finset.mem_singleton.mpr hj.symm))
                                · exact (h13 (hj.symm▸hxadj)).elim
                                · exact (h14 (hj.symm▸hxadj)).elim
@@ -7647,11 +7669,11 @@ theorem cyc10
                     let honG2:G.Walk (p.getVert 2) (p.getVert 5):=Walk.cons e12.symm honG3
                     let honG1:G.Walk (p.getVert 3) (p.getVert 5):=Walk.cons e23.symm honG2
                     let honG0:G.Walk (p.getVert 4) (p.getVert 5):=Walk.cons e34.symm honG1
-                    have honGsup:honG0.support=List.map p.getVert [4,3,2,1,0,5]:=by simp [honG0,honG1,honG2,honG3,honG4,Walk.support_cons,Walk.support_nil,Walk.getVert_zero]
+                    have honGsup:honG0.support=List.map p.getVert [4,3,2,1,0,5]:=by simp [honG0,honG1,honG2,honG3,honG4,wsc,wsn,gv0]
                     have honGpath:honG0.IsPath:=Walk.IsPath.mk' <| by
                      rw [honGsup]
                      exact path_of_idx [4,3,2,1,0,5]
-                    have honGlen:honG0.length=5:=by simp [honG0,honG1,honG2,honG3,honG4,Walk.length_cons,Walk.length_nil]
+                    have honGlen:honG0.length=5:=by simp [honG0,honG1,honG2,honG3,honG4,wlc,wln]
                     obtain ⟨wx,hwx,hlonger⟩ :=
                      escape_indexed p hp [4,3,2,1,0] 5 (by decide) (by omega) honG0 honGpath honGsup honGlen hx.symm hnin
                     exact (hmax x v _ hwx).not_gt hlonger
@@ -7662,11 +7684,11 @@ theorem cyc10
                    let buildG2:G.Walk (p.getVert 2) (p.getVert 5):=Walk.cons e12.symm buildG3
                    let buildG1:G.Walk (p.getVert 3) (p.getVert 5):=Walk.cons e23.symm buildG2
                    let buildG0:G.Walk (p.getVert 4) (p.getVert 5):=Walk.cons e34.symm buildG1
-                   have buildGsup:buildG0.support=List.map p.getVert [4,3,2,1,0,5]:=by simp [buildG0,buildG1,buildG2,buildG3,buildG4,Walk.support_cons,Walk.support_nil,Walk.getVert_zero]
+                   have buildGsup:buildG0.support=List.map p.getVert [4,3,2,1,0,5]:=by simp [buildG0,buildG1,buildG2,buildG3,buildG4,wsc,wsn,gv0]
                    have buildGpath:buildG0.IsPath:=Walk.IsPath.mk' <| by
                     rw [buildGsup]
                     exact path_of_idx [4,3,2,1,0,5]
-                   have buildGlen:buildG0.length=5:=by simp [buildG0,buildG1,buildG2,buildG3,buildG4,Walk.length_cons,Walk.length_nil]
+                   have buildGlen:buildG0.length=5:=by simp [buildG0,buildG1,buildG2,buildG3,buildG4,wlc,wln]
                    obtain ⟨w0,hw0,hlen0,_⟩ :=
                     extend_indexed p hp [4,3,2,1,0] 5 j (by decide) hjK hjN buildG0 buildGpath buildGsup
                    refine ⟨w0,hw0,?_⟩
@@ -7690,11 +7712,11 @@ theorem cyc10
                       let w2:G.Walk (p.getVert 2) (p.getVert 8):=Walk.cons h42.symm w3
                       let w1:G.Walk (p.getVert 1) (p.getVert 8):=Walk.cons e12 w2
                       let w0:G.Walk u (p.getVert 8):=Walk.cons hadj1 w1
-                      have hsup:w0.support=List.map p.getVert [0,1,2,4,5,6,7,8]:=by simp [w0,w1,w2,w3,w4,w5,w6,Walk.support_cons,Walk.support_nil,Walk.getVert_zero]
+                      have hsup:w0.support=List.map p.getVert [0,1,2,4,5,6,7,8]:=by simp [w0,w1,w2,w3,w4,w5,w6,wsc,wsn,gv0]
                       have hw0:w0.IsPath:=Walk.IsPath.mk' <| by
                        rw [hsup]
                        exact path_of_idx [0,1,2,4,5,6,7,8]
-                      have hlen:w0.length=7:=by simp [w0,w1,w2,w3,w4,w5,w6,Walk.length_cons,Walk.length_nil]
+                      have hlen:w0.length=7:=by simp [w0,w1,w2,w3,w4,w5,w6,wlc,wln]
                       exact cycle_from_span w0 hw0 h8.symm (Or.inr hlen)
                     · by_cases h46:G.Adj (p.getVert 4) (p.getVert 6)
                       · let w6:G.Walk (p.getVert 7) (p.getVert 8):=Walk.cons e78 Walk.nil
@@ -7704,11 +7726,11 @@ theorem cyc10
                         let w2:G.Walk (p.getVert 2) (p.getVert 8):=Walk.cons e23 w3
                         let w1:G.Walk (p.getVert 1) (p.getVert 8):=Walk.cons e12 w2
                         let w0:G.Walk u (p.getVert 8):=Walk.cons hadj1 w1
-                        have hsup:w0.support=List.map p.getVert [0,1,2,3,4,6,7,8]:=by simp [w0,w1,w2,w3,w4,w5,w6,Walk.support_cons,Walk.support_nil,Walk.getVert_zero]
+                        have hsup:w0.support=List.map p.getVert [0,1,2,3,4,6,7,8]:=by simp [w0,w1,w2,w3,w4,w5,w6,wsc,wsn,gv0]
                         have hw0:w0.IsPath:=Walk.IsPath.mk' <| by
                          rw [hsup]
                          exact path_of_idx [0,1,2,3,4,6,7,8]
-                        have hlen:w0.length=7:=by simp [w0,w1,w2,w3,w4,w5,w6,Walk.length_cons,Walk.length_nil]
+                        have hlen:w0.length=7:=by simp [w0,w1,w2,w3,w4,w5,w6,wlc,wln]
                         exact cycle_from_span w0 hw0 h8.symm (Or.inr hlen)
                       · by_cases h47:G.Adj (p.getVert 4) (p.getVert 7)
                         · let w6:G.Walk (p.getVert 2) (p.getVert 1):=Walk.cons e12.symm Walk.nil
@@ -7718,11 +7740,11 @@ theorem cyc10
                           let w2:G.Walk (p.getVert 6) (p.getVert 1):=Walk.cons e67 w3
                           let w1:G.Walk (p.getVert 5) (p.getVert 1):=Walk.cons e56 w2
                           let w0:G.Walk u (p.getVert 1):=Walk.cons h5 w1
-                          have hsup:w0.support=List.map p.getVert [0,5,6,7,4,3,2,1]:=by simp [w0,w1,w2,w3,w4,w5,w6,Walk.support_cons,Walk.support_nil,Walk.getVert_zero]
+                          have hsup:w0.support=List.map p.getVert [0,5,6,7,4,3,2,1]:=by simp [w0,w1,w2,w3,w4,w5,w6,wsc,wsn,gv0]
                           have hw0:w0.IsPath:=Walk.IsPath.mk' <| by
                            rw [hsup]
                            exact path_of_idx [0,5,6,7,4,3,2,1]
-                          have hlen:w0.length=7:=by simp [w0,w1,w2,w3,w4,w5,w6,Walk.length_cons,Walk.length_nil]
+                          have hlen:w0.length=7:=by simp [w0,w1,w2,w3,w4,w5,w6,wlc,wln]
                           exact cycle_from_span w0 hw0 hadj1.symm (Or.inr hlen)
                         · by_cases h48:G.Adj (p.getVert 4) (p.getVert 8)
                           · exact cyc4 h5 e45.symm h48 h8.symm
@@ -7733,25 +7755,25 @@ theorem cyc10
                            ·
                             obtain ⟨hP9,hedge⟩:=qk
                             by_cases q7_1:G.Adj (p.getVert 7) (p.getVert 1)
-                            · exact p4 p hp 0 1 7 8 (e 0) (q7_1.symm) (e 7) (by simpa [Walk.getVert_zero] using (h8).symm)
+                            · exact p4 p hp 0 1 7 8 (e 0) (q7_1.symm) (e 7) (by simpa [gv0] using (h8).symm)
                             ·
                              by_cases q7_2:G.Adj (p.getVert 7) (p.getVert 2)
-                             · exact p8 p hp 0 1 2 7 8 9 4 5 (e 0) (e 1) (q7_2.symm) (e 7) (e 8) (hedge.symm) (e 4) (by simpa [Walk.getVert_zero] using (h5).symm)
+                             · exact p8 p hp 0 1 2 7 8 9 4 5 (e 0) (e 1) (q7_2.symm) (e 7) (e 8) (hedge.symm) (e 4) (by simpa [gv0] using (h5).symm)
                              ·
                               by_cases q7_3:G.Adj (p.getVert 7) (p.getVert 3)
-                              · exact p8 p hp 0 5 6 7 3 4 9 8 (by simpa [Walk.getVert_zero] using h5) (e 5) (e 6) ((q7_3.symm).symm) (e 3) (hedge) ((e 8).symm) (by simpa [Walk.getVert_zero] using (h8).symm)
+                              · exact p8 p hp 0 5 6 7 3 4 9 8 (by simpa [gv0] using h5) (e 5) (e 6) ((q7_3.symm).symm) (e 3) (hedge) ((e 8).symm) (by simpa [gv0] using (h8).symm)
                               ·
                                by_cases q7_4:G.Adj (p.getVert 7) (p.getVert 4)
                                · exact p4 p hp 4 5 6 7 (e 4) (e 5) (e 6) ((q7_4.symm).symm)
                                ·
                                 by_cases q7_5:G.Adj (p.getVert 7) (p.getVert 5)
-                                · exact p4 p hp 0 5 7 8 (by simpa [Walk.getVert_zero] using h5) (q7_5.symm) (e 7) (by simpa [Walk.getVert_zero] using (h8).symm)
+                                · exact p4 p hp 0 5 7 8 (by simpa [gv0] using h5) (q7_5.symm) (e 7) (by simpa [gv0] using (h8).symm)
                                 ·
                                  by_cases q7_9:G.Adj (p.getVert 7) (p.getVert 9)
-                                 · exact p8 p hp 0 1 2 3 4 9 7 8 (e 0) (e 1) (e 2) (e 3) (hedge) (q7_9.symm) (e 7) (by simpa [Walk.getVert_zero] using (h8).symm)
+                                 · exact p8 p hp 0 1 2 3 4 9 7 8 (e 0) (e 1) (e 2) (e 3) (hedge) (q7_9.symm) (e 7) (by simpa [gv0] using (h8).symm)
                                  ·
-                                  have hneg:=neg_assemble p 7 6 8 (Or.inl (fun h=>hno7 (by simpa [Walk.getVert_zero] using h.symm))) (Or.inl q7_1) (Or.inl q7_2) (Or.inl q7_3) (Or.inl q7_4) (Or.inl q7_5) (Or.inr (Or.inr (Or.inl rfl))) (Or.inr (Or.inl rfl)) (Or.inr (Or.inr (Or.inr rfl))) (Or.inl q7_9)
-                                  exact (degH p hp hmax hmin hshort hP9 6 8 7 6 5 4 3 2 1 0 8 9 ((e 6).symm) ((e 5).symm) ((e 4).symm) ((e 3).symm) ((e 2).symm) ((e 1).symm) ((e 0).symm) (by simpa [Walk.getVert_zero] using h8) (e 8) hneg).elim
+                                  have hneg:=neg_assemble p 7 6 8 (Or.inl (fun h=>hno7 (by simpa [gv0] using h.symm))) (Or.inl q7_1) (Or.inl q7_2) (Or.inl q7_3) (Or.inl q7_4) (Or.inl q7_5) (Or.inr (Or.inr (Or.inl rfl))) (Or.inr (Or.inl rfl)) (Or.inr (Or.inr (Or.inr rfl))) (Or.inl q7_9)
+                                  exact (degH p hp hmax hmin hshort hP9 6 8 7 6 5 4 3 2 1 0 8 9 ((e 6).symm) ((e 5).symm) ((e 4).symm) ((e 3).symm) ((e 2).symm) ((e 1).symm) ((e 0).symm) (by simpa [gv0] using h8) (e 8) hneg).elim
                            ·
                             have hno9:9<=p.length->¬ G.Adj (p.getVert 4) (p.getVert 9):=by
                              intro hlen qh
@@ -7760,7 +7782,7 @@ theorem cyc10
                               intro x hx
                               have hxadj:G.Adj (p.getVert 4) x:=(mNb G _ x).mp hx
                               obtain ⟨j,hj,hjle⟩ :=
-                               (Walk.mem_support_iff_exists_getVert).mp (honG x hxadj)
+                               (wsg).mp (honG x hxadj)
                               have hjne:j≠4:=by
                                intro hjeq
                                apply hxadj.ne
@@ -7775,7 +7797,7 @@ theorem cyc10
                                have hjc:j=0\/j=1\/j=2\/j=3\/j=5\/j=6\/j=7\/j=8:=by omega
                                rcases hjc with rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl
                                · have hadj0:G.Adj (p.getVert 4) (p.getVert 0):=hj.symm▸hxadj
-                                 have hadjU:G.Adj (p.getVert 4) u:=by simpa [Walk.getVert_zero] using hadj0
+                                 have hadjU:G.Adj (p.getVert 4) u:=by simpa [gv0] using hadj0
                                  exact (h4 hadjU.symm).elim
                                · exact (h41 (hj.symm▸hxadj)).elim
                                · exact (h42 (hj.symm▸hxadj)).elim
@@ -7908,10 +7930,10 @@ theorem cyc10
         have hb_eq:b=9:=by omega
         have hP9:9<=p.length:=by omega
         have h9:G.Adj u (p.getVert 9):=by simpa [hb_eq] using hback.symm
-        have h9v:G.Adj (p.getVert 0) (p.getVert 9):=by simpa [Walk.getVert_zero] using h9
+        have h9v:G.Adj (p.getVert 0) (p.getVert 9):=by simpa [gv0] using h9
         by_cases h2:G.Adj u (p.getVert 2)
         ·
-         have h2v:G.Adj (p.getVert 0) (p.getVert 2):=by simpa [Walk.getVert_zero] using h2
+         have h2v:G.Adj (p.getVert 0) (p.getVert 2):=by simpa [gv0] using h2
          by_cases h4:G.Adj u (p.getVert 4)
          · exact (hdiff2 ⟨2,by omega,h2,by simpa [show (2+2)=4 by decide] using h4⟩).elim
          ·
@@ -7920,10 +7942,10 @@ theorem cyc10
           ·
            by_cases h5:G.Adj u (p.getVert 5)
            ·
-            have h5v:G.Adj (p.getVert 0) (p.getVert 5):=by simpa [Walk.getVert_zero] using h5
+            have h5v:G.Adj (p.getVert 0) (p.getVert 5):=by simpa [gv0] using h5
             by_cases h6:G.Adj u (p.getVert 6)
             ·
-             have h6v:G.Adj (p.getVert 0) (p.getVert 6):=by simpa [Walk.getVert_zero] using h6
+             have h6v:G.Adj (p.getVert 0) (p.getVert 6):=by simpa [gv0] using h6
              by_cases q1_3:G.Adj (p.getVert 1) (p.getVert 3)
              · exact p4 p hp 0 1 3 2 (e 0) (q1_3) ((e 2).symm) (h2v.symm)
              ·
@@ -7974,7 +7996,7 @@ theorem cyc10
            ·
             by_cases h6:G.Adj u (p.getVert 6)
             ·
-             have h6v:G.Adj (p.getVert 0) (p.getVert 6):=by simpa [Walk.getVert_zero] using h6
+             have h6v:G.Adj (p.getVert 0) (p.getVert 6):=by simpa [gv0] using h6
              by_cases q1_3:G.Adj (p.getVert 1) (p.getVert 3)
              · exact p4 p hp 0 1 3 2 (e 0) (q1_3) ((e 2).symm) (h2v.symm)
              ·
@@ -8037,7 +8059,7 @@ theorem cyc10
                          by_cases q8_6:G.Adj (p.getVert 8) (p.getVert 6)
                          · exact p8 p hp 0 2 3 4 5 6 8 9 (h2v) (e 2) (e 3) (e 4) (e 5) (q8_6.symm) (e 8) (h9v.symm)
                          ·
-                          have hneg:=neg_assemble p 8 7 9 (Or.inl (fun h=>h8 (by simpa [Walk.getVert_zero] using h.symm))) (Or.inl q8_1) (Or.inl q8_2) (Or.inl q8_3) (Or.inl q8_4) (Or.inl q8_5) (Or.inl q8_6) (Or.inr (Or.inr (Or.inl rfl))) (Or.inr (Or.inl rfl)) (Or.inr (Or.inr (Or.inr rfl)))
+                          have hneg:=neg_assemble p 8 7 9 (Or.inl (fun h=>h8 (by simpa [gv0] using h.symm))) (Or.inl q8_1) (Or.inl q8_2) (Or.inl q8_3) (Or.inl q8_4) (Or.inl q8_5) (Or.inl q8_6) (Or.inr (Or.inr (Or.inl rfl))) (Or.inr (Or.inl rfl)) (Or.inr (Or.inr (Or.inr rfl)))
                           exact (degH p hp hmax hmin hshort hP9 7 9 8 7 6 5 4 3 2 1 0 9 ((e 7).symm) ((e 6).symm) ((e 5).symm) ((e 4).symm) ((e 3).symm) ((e 2).symm) ((e 1).symm) ((e 0).symm) (h9v) hneg).elim
                    ·
                     have hneg:=neg_assemble p 1 0 2 (Or.inr (Or.inr (Or.inl rfl))) (Or.inr (Or.inl rfl)) (Or.inr (Or.inr (Or.inr rfl))) (Or.inl q1_3) (Or.inl q1_4) (Or.inl q1_5) (Or.inl q1_6) (Or.inl q1_7) (Or.inl q1_8) (Or.inl q1_9)
@@ -8045,16 +8067,16 @@ theorem cyc10
         ·
          by_cases h4:G.Adj u (p.getVert 4)
          ·
-          have h4v:G.Adj (p.getVert 0) (p.getVert 4):=by simpa [Walk.getVert_zero] using h4
+          have h4v:G.Adj (p.getVert 0) (p.getVert 4):=by simpa [gv0] using h4
           by_cases h6:G.Adj u (p.getVert 6)
           · exact (hdiff2 ⟨4,by omega,h4,by simpa [show (4+2)=6 by decide] using h6⟩).elim
           ·
            by_cases h5:G.Adj u (p.getVert 5)
            ·
-            have h5v:G.Adj (p.getVert 0) (p.getVert 5):=by simpa [Walk.getVert_zero] using h5
+            have h5v:G.Adj (p.getVert 0) (p.getVert 5):=by simpa [gv0] using h5
             by_cases h8:G.Adj u (p.getVert 8)
             ·
-             have h8v:G.Adj (p.getVert 0) (p.getVert 8):=by simpa [Walk.getVert_zero] using h8
+             have h8v:G.Adj (p.getVert 0) (p.getVert 8):=by simpa [gv0] using h8
              by_cases q1_3:G.Adj (p.getVert 1) (p.getVert 3)
              · exact p4 p hp 0 1 3 4 (e 0) (q1_3) (e 3) (h4v.symm)
              ·
@@ -8105,7 +8127,7 @@ theorem cyc10
            ·
             by_cases h8:G.Adj u (p.getVert 8)
             ·
-             have h8v:G.Adj (p.getVert 0) (p.getVert 8):=by simpa [Walk.getVert_zero] using h8
+             have h8v:G.Adj (p.getVert 0) (p.getVert 8):=by simpa [gv0] using h8
              by_cases q1_3:G.Adj (p.getVert 1) (p.getVert 3)
              · exact p4 p hp 0 1 3 4 (e 0) (q1_3) (e 3) (h4v.symm)
              ·
@@ -8171,15 +8193,15 @@ theorem cyc10
                           have hneg:=neg_assemble p 1 0 2 (Or.inr (Or.inr (Or.inl rfl))) (Or.inr (Or.inl rfl)) (Or.inr (Or.inr (Or.inr rfl))) (Or.inl q1_3) (Or.inl q1_4) (Or.inl q1_5) (Or.inl q1_6) (Or.inl q1_7) (Or.inl q1_8) (Or.inl q1_9)
                           exact (degH p hp hmax hmin hshort hP9 0 2 1 2 3 8 7 6 5 4 0 9 (e 1) (e 2) (q3_8) ((e 7).symm) ((e 6).symm) ((e 5).symm) ((e 4).symm) (h4v.symm) (h9v) hneg).elim
                   ·
-                   have hneg:=neg_assemble p 3 2 4 (Or.inl (fun h=>hno3 (by simpa [Walk.getVert_zero] using h.symm))) (Or.inl q3_1) (Or.inr (Or.inr (Or.inl rfl))) (Or.inr (Or.inl rfl)) (Or.inr (Or.inr (Or.inr rfl))) (Or.inl q3_5) (Or.inl q3_6) (Or.inl q3_7) (Or.inl q3_8) (Or.inl q3_9)
+                   have hneg:=neg_assemble p 3 2 4 (Or.inl (fun h=>hno3 (by simpa [gv0] using h.symm))) (Or.inl q3_1) (Or.inr (Or.inr (Or.inl rfl))) (Or.inr (Or.inl rfl)) (Or.inr (Or.inr (Or.inr rfl))) (Or.inl q3_5) (Or.inl q3_6) (Or.inl q3_7) (Or.inl q3_8) (Or.inl q3_9)
                    exact (degH p hp hmax hmin hshort hP9 2 4 3 2 1 0 4 5 6 7 8 9 ((e 2).symm) ((e 1).symm) ((e 0).symm) (h4v) (e 4) (e 5) (e 6) (e 7) (e 8) hneg).elim
          ·
           by_cases h5:G.Adj u (p.getVert 5)
           ·
-           have h5v:G.Adj (p.getVert 0) (p.getVert 5):=by simpa [Walk.getVert_zero] using h5
+           have h5v:G.Adj (p.getVert 0) (p.getVert 5):=by simpa [gv0] using h5
            by_cases h6:G.Adj u (p.getVert 6)
            ·
-            have h6v:G.Adj (p.getVert 0) (p.getVert 6):=by simpa [Walk.getVert_zero] using h6
+            have h6v:G.Adj (p.getVert 0) (p.getVert 6):=by simpa [gv0] using h6
             by_cases h8:G.Adj u (p.getVert 8)
             · exact (hdiff2 ⟨6,by omega,h6,by simpa [show (6+2)=8 by decide] using h8⟩).elim
             ·
@@ -8201,12 +8223,12 @@ theorem cyc10
                   by_cases q8_6:G.Adj (p.getVert 8) (p.getVert 6)
                   · exact p4 p hp 0 6 8 9 (h6v) (q8_6.symm) (e 8) (h9v.symm)
                   ·
-                   have hneg:=neg_assemble p 8 7 9 (Or.inl (fun h=>h8 (by simpa [Walk.getVert_zero] using h.symm))) (Or.inl q8_1) (Or.inl q8_2) (Or.inl q8_3) (Or.inl q8_4) (Or.inl q8_5) (Or.inl q8_6) (Or.inr (Or.inr (Or.inl rfl))) (Or.inr (Or.inl rfl)) (Or.inr (Or.inr (Or.inr rfl)))
+                   have hneg:=neg_assemble p 8 7 9 (Or.inl (fun h=>h8 (by simpa [gv0] using h.symm))) (Or.inl q8_1) (Or.inl q8_2) (Or.inl q8_3) (Or.inl q8_4) (Or.inl q8_5) (Or.inl q8_6) (Or.inr (Or.inr (Or.inl rfl))) (Or.inr (Or.inl rfl)) (Or.inr (Or.inr (Or.inr rfl)))
                    exact (degH p hp hmax hmin hshort hP9 7 9 8 7 6 5 4 3 2 1 0 9 ((e 7).symm) ((e 6).symm) ((e 5).symm) ((e 4).symm) ((e 3).symm) ((e 2).symm) ((e 1).symm) ((e 0).symm) (h9v) hneg).elim
            ·
             by_cases h8:G.Adj u (p.getVert 8)
             ·
-             have h8v:G.Adj (p.getVert 0) (p.getVert 8):=by simpa [Walk.getVert_zero] using h8
+             have h8v:G.Adj (p.getVert 0) (p.getVert 8):=by simpa [gv0] using h8
              by_cases q4_1:G.Adj (p.getVert 4) (p.getVert 1)
              · exact p4 p hp 0 1 4 5 (e 0) (q4_1.symm) (e 4) (h5v.symm)
              ·
@@ -8225,7 +8247,7 @@ theorem cyc10
                   by_cases q4_9:G.Adj (p.getVert 4) (p.getVert 9)
                   · exact p4 p hp 0 5 4 9 (h5v) ((e 4).symm) (q4_9) (h9v.symm)
                   ·
-                   have hneg:=neg_assemble p 4 3 5 (Or.inl (fun h=>h4 (by simpa [Walk.getVert_zero] using h.symm))) (Or.inl q4_1) (Or.inl q4_2) (Or.inr (Or.inr (Or.inl rfl))) (Or.inr (Or.inl rfl)) (Or.inr (Or.inr (Or.inr rfl))) (Or.inl q4_6) (Or.inl q4_7) (Or.inl q4_8) (Or.inl q4_9)
+                   have hneg:=neg_assemble p 4 3 5 (Or.inl (fun h=>h4 (by simpa [gv0] using h.symm))) (Or.inl q4_1) (Or.inl q4_2) (Or.inr (Or.inr (Or.inl rfl))) (Or.inr (Or.inl rfl)) (Or.inr (Or.inr (Or.inr rfl))) (Or.inl q4_6) (Or.inl q4_7) (Or.inl q4_8) (Or.inl q4_9)
                    exact (degH p hp hmax hmin hshort hP9 3 5 4 3 2 1 0 5 6 7 8 9 ((e 3).symm) ((e 2).symm) ((e 1).symm) ((e 0).symm) (h5v) (e 5) (e 6) (e 7) (e 8) hneg).elim
             ·
              by_cases q4_1:G.Adj (p.getVert 4) (p.getVert 1)
@@ -8257,7 +8279,7 @@ theorem cyc10
                       by_cases q3_9:G.Adj (p.getVert 3) (p.getVert 9)
                       · exact p8 p hp 2 3 9 8 7 6 5 4 (e 2) (q3_9) ((e 8).symm) ((e 7).symm) ((e 6).symm) ((e 5).symm) ((e 4).symm) ((q4_2.symm).symm)
                       ·
-                       have hneg:=neg_assemble p 3 2 4 (Or.inl (fun h=>hno3 (by simpa [Walk.getVert_zero] using h.symm))) (Or.inl q3_1) (Or.inr (Or.inr (Or.inl rfl))) (Or.inr (Or.inl rfl)) (Or.inr (Or.inr (Or.inr rfl))) (Or.inl q3_5) (Or.inl q3_6) (Or.inl q3_7) (Or.inl q3_8) (Or.inl q3_9)
+                       have hneg:=neg_assemble p 3 2 4 (Or.inl (fun h=>hno3 (by simpa [gv0] using h.symm))) (Or.inl q3_1) (Or.inr (Or.inr (Or.inl rfl))) (Or.inr (Or.inl rfl)) (Or.inr (Or.inr (Or.inr rfl))) (Or.inl q3_5) (Or.inl q3_6) (Or.inl q3_7) (Or.inl q3_8) (Or.inl q3_9)
                        exact (degH p hp hmax hmin hshort hP9 2 4 3 4 2 1 0 5 6 7 8 9 (e 3) ((q4_2.symm).symm) ((e 1).symm) ((e 0).symm) (h5v) (e 5) (e 6) (e 7) (e 8) hneg).elim
                 ·
                  by_cases q4_6:G.Adj (p.getVert 4) (p.getVert 6)
@@ -8280,7 +8302,7 @@ theorem cyc10
                        by_cases q8_6:G.Adj (p.getVert 8) (p.getVert 6)
                        · exact p8 p hp 0 1 2 3 4 6 8 9 (e 0) (e 1) (e 2) (e 3) (q4_6) (q8_6.symm) (e 8) (h9v.symm)
                        ·
-                        have hneg:=neg_assemble p 8 7 9 (Or.inl (fun h=>h8 (by simpa [Walk.getVert_zero] using h.symm))) (Or.inl q8_1) (Or.inl q8_2) (Or.inl q8_3) (Or.inl q8_4) (Or.inl q8_5) (Or.inl q8_6) (Or.inr (Or.inr (Or.inl rfl))) (Or.inr (Or.inl rfl)) (Or.inr (Or.inr (Or.inr rfl)))
+                        have hneg:=neg_assemble p 8 7 9 (Or.inl (fun h=>h8 (by simpa [gv0] using h.symm))) (Or.inl q8_1) (Or.inl q8_2) (Or.inl q8_3) (Or.inl q8_4) (Or.inl q8_5) (Or.inl q8_6) (Or.inr (Or.inr (Or.inl rfl))) (Or.inr (Or.inl rfl)) (Or.inr (Or.inr (Or.inr rfl)))
                         exact (degH p hp hmax hmin hshort hP9 7 9 8 7 6 5 4 3 2 1 0 9 ((e 7).symm) ((e 6).symm) ((e 5).symm) ((e 4).symm) ((e 3).symm) ((e 2).symm) ((e 1).symm) ((e 0).symm) (h9v) hneg).elim
                  ·
                   by_cases q4_8:G.Adj (p.getVert 4) (p.getVert 8)
@@ -8303,15 +8325,15 @@ theorem cyc10
                         by_cases q7_9:G.Adj (p.getVert 7) (p.getVert 9)
                         · exact p8 p hp 0 1 2 3 4 8 7 9 (e 0) (e 1) (e 2) (e 3) (q4_8) ((e 7).symm) (q7_9) (h9v.symm)
                         ·
-                         have hneg:=neg_assemble p 7 6 8 (Or.inl (fun h=>hno7 (by simpa [Walk.getVert_zero] using h.symm))) (Or.inl q7_1) (Or.inl q7_2) (Or.inl q7_3) (Or.inl q7_4) (Or.inl q7_5) (Or.inr (Or.inr (Or.inl rfl))) (Or.inr (Or.inl rfl)) (Or.inr (Or.inr (Or.inr rfl))) (Or.inl q7_9)
+                         have hneg:=neg_assemble p 7 6 8 (Or.inl (fun h=>hno7 (by simpa [gv0] using h.symm))) (Or.inl q7_1) (Or.inl q7_2) (Or.inl q7_3) (Or.inl q7_4) (Or.inl q7_5) (Or.inr (Or.inr (Or.inl rfl))) (Or.inr (Or.inl rfl)) (Or.inr (Or.inr (Or.inr rfl))) (Or.inl q7_9)
                          exact (degH p hp hmax hmin hshort hP9 6 8 7 6 5 0 1 2 3 4 8 9 ((e 6).symm) ((e 5).symm) (h5v.symm) (e 0) (e 1) (e 2) (e 3) (q4_8) (e 8) hneg).elim
                   ·
-                   have hneg:=neg_assemble p 4 3 5 (Or.inl (fun h=>h4 (by simpa [Walk.getVert_zero] using h.symm))) (Or.inl q4_1) (Or.inl q4_2) (Or.inr (Or.inr (Or.inl rfl))) (Or.inr (Or.inl rfl)) (Or.inr (Or.inr (Or.inr rfl))) (Or.inl q4_6) (Or.inl q4_7) (Or.inl q4_8) (Or.inl q4_9)
+                   have hneg:=neg_assemble p 4 3 5 (Or.inl (fun h=>h4 (by simpa [gv0] using h.symm))) (Or.inl q4_1) (Or.inl q4_2) (Or.inr (Or.inr (Or.inl rfl))) (Or.inr (Or.inl rfl)) (Or.inr (Or.inr (Or.inr rfl))) (Or.inl q4_6) (Or.inl q4_7) (Or.inl q4_8) (Or.inl q4_9)
                    exact (degH p hp hmax hmin hshort hP9 3 5 4 3 2 1 0 5 6 7 8 9 ((e 3).symm) ((e 2).symm) ((e 1).symm) ((e 0).symm) (h5v) (e 5) (e 6) (e 7) (e 8) hneg).elim
           ·
            by_cases h6:G.Adj u (p.getVert 6)
            ·
-            have h6v:G.Adj (p.getVert 0) (p.getVert 6):=by simpa [Walk.getVert_zero] using h6
+            have h6v:G.Adj (p.getVert 0) (p.getVert 6):=by simpa [gv0] using h6
             by_cases h8:G.Adj u (p.getVert 8)
             · exact (hdiff2 ⟨6,by omega,h6,by simpa [show (6+2)=8 by decide] using h8⟩).elim
             ·
@@ -8367,18 +8389,18 @@ theorem cyc10
                               by_cases q8_6:G.Adj (p.getVert 8) (p.getVert 6)
                               · exact p4 p hp 0 6 8 9 (h6v) (q8_6.symm) (e 8) (h9v.symm)
                               ·
-                               have hneg:=neg_assemble p 8 7 9 (Or.inl (fun h=>h8 (by simpa [Walk.getVert_zero] using h.symm))) (Or.inl q8_1) (Or.inl q8_2) (Or.inl q8_3) (Or.inl q8_4) (Or.inl q8_5) (Or.inl q8_6) (Or.inr (Or.inr (Or.inl rfl))) (Or.inr (Or.inl rfl)) (Or.inr (Or.inr (Or.inr rfl)))
+                               have hneg:=neg_assemble p 8 7 9 (Or.inl (fun h=>h8 (by simpa [gv0] using h.symm))) (Or.inl q8_1) (Or.inl q8_2) (Or.inl q8_3) (Or.inl q8_4) (Or.inl q8_5) (Or.inl q8_6) (Or.inr (Or.inr (Or.inl rfl))) (Or.inr (Or.inl rfl)) (Or.inr (Or.inr (Or.inr rfl)))
                                exact (degH p hp hmax hmin hshort hP9 7 9 8 7 6 0 1 2 3 5 4 9 ((e 7).symm) ((e 6).symm) (h6v.symm) (e 0) (e 1) (e 2) (q5_3.symm) ((e 4).symm) (q4_9) hneg).elim
                         ·
-                         have hneg:=neg_assemble p 4 3 5 (Or.inl (fun h=>h4 (by simpa [Walk.getVert_zero] using h.symm))) (Or.inl q4_1) (Or.inl q4_2) (Or.inr (Or.inr (Or.inl rfl))) (Or.inr (Or.inl rfl)) (Or.inr (Or.inr (Or.inr rfl))) (Or.inl q4_6) (Or.inl q4_7) (Or.inl q4_8) (Or.inl q4_9)
+                         have hneg:=neg_assemble p 4 3 5 (Or.inl (fun h=>h4 (by simpa [gv0] using h.symm))) (Or.inl q4_1) (Or.inl q4_2) (Or.inr (Or.inr (Or.inl rfl))) (Or.inr (Or.inl rfl)) (Or.inr (Or.inr (Or.inr rfl))) (Or.inl q4_6) (Or.inl q4_7) (Or.inl q4_8) (Or.inl q4_9)
                          exact (degH p hp hmax hmin hshort hP9 3 5 4 5 3 2 1 0 6 7 8 9 (e 4) ((q5_3.symm).symm) ((e 2).symm) ((e 1).symm) ((e 0).symm) (h6v) (e 6) (e 7) (e 8) hneg).elim
                   ·
-                   have hneg:=neg_assemble p 5 4 6 (Or.inl (fun h=>h5 (by simpa [Walk.getVert_zero] using h.symm))) (Or.inl q5_1) (Or.inl q5_2) (Or.inl q5_3) (Or.inr (Or.inr (Or.inl rfl))) (Or.inr (Or.inl rfl)) (Or.inr (Or.inr (Or.inr rfl))) (Or.inl q5_7) (Or.inl q5_8) (Or.inl q5_9)
+                   have hneg:=neg_assemble p 5 4 6 (Or.inl (fun h=>h5 (by simpa [gv0] using h.symm))) (Or.inl q5_1) (Or.inl q5_2) (Or.inl q5_3) (Or.inr (Or.inr (Or.inl rfl))) (Or.inr (Or.inl rfl)) (Or.inr (Or.inr (Or.inr rfl))) (Or.inl q5_7) (Or.inl q5_8) (Or.inl q5_9)
                    exact (degH p hp hmax hmin hshort hP9 4 6 5 4 3 2 1 0 6 7 8 9 ((e 4).symm) ((e 3).symm) ((e 2).symm) ((e 1).symm) ((e 0).symm) (h6v) (e 6) (e 7) (e 8) hneg).elim
            ·
             by_cases h8:G.Adj u (p.getVert 8)
             ·
-             have h8v:G.Adj (p.getVert 0) (p.getVert 8):=by simpa [Walk.getVert_zero] using h8
+             have h8v:G.Adj (p.getVert 0) (p.getVert 8):=by simpa [gv0] using h8
              by_cases q1_3:G.Adj (p.getVert 1) (p.getVert 3)
              · exact p8 p hp 0 1 3 4 5 6 7 8 (e 0) (q1_3) (e 3) (e 4) (e 5) (e 6) (e 7) (h8v.symm)
              ·
@@ -8414,7 +8436,7 @@ theorem cyc10
                         by_cases q7_9:G.Adj (p.getVert 7) (p.getVert 9)
                         · exact p4 p hp 0 8 7 9 (h8v) ((e 7).symm) (q7_9) (h9v.symm)
                         ·
-                         have hneg:=neg_assemble p 7 6 8 (Or.inl (fun h=>hno7 (by simpa [Walk.getVert_zero] using h.symm))) (Or.inl q7_1) (Or.inl q7_2) (Or.inl q7_3) (Or.inl q7_4) (Or.inl q7_5) (Or.inr (Or.inr (Or.inl rfl))) (Or.inr (Or.inl rfl)) (Or.inr (Or.inr (Or.inr rfl))) (Or.inl q7_9)
+                         have hneg:=neg_assemble p 7 6 8 (Or.inl (fun h=>hno7 (by simpa [gv0] using h.symm))) (Or.inl q7_1) (Or.inl q7_2) (Or.inl q7_3) (Or.inl q7_4) (Or.inl q7_5) (Or.inr (Or.inr (Or.inl rfl))) (Or.inr (Or.inl rfl)) (Or.inr (Or.inr (Or.inr rfl))) (Or.inl q7_9)
                          exact (degH p hp hmax hmin hshort hP9 6 8 7 6 5 4 3 2 1 0 8 9 ((e 6).symm) ((e 5).symm) ((e 4).symm) ((e 3).symm) ((e 2).symm) ((e 1).symm) ((e 0).symm) (h8v) (e 8) hneg).elim
                   ·
                    by_cases q1_6:G.Adj (p.getVert 1) (p.getVert 6)
@@ -8437,7 +8459,7 @@ theorem cyc10
                          by_cases q7_9:G.Adj (p.getVert 7) (p.getVert 9)
                          · exact p4 p hp 0 8 7 9 (h8v) ((e 7).symm) (q7_9) (h9v.symm)
                          ·
-                          have hneg:=neg_assemble p 7 6 8 (Or.inl (fun h=>hno7 (by simpa [Walk.getVert_zero] using h.symm))) (Or.inl q7_1) (Or.inl q7_2) (Or.inl q7_3) (Or.inl q7_4) (Or.inl q7_5) (Or.inr (Or.inr (Or.inl rfl))) (Or.inr (Or.inl rfl)) (Or.inr (Or.inr (Or.inr rfl))) (Or.inl q7_9)
+                          have hneg:=neg_assemble p 7 6 8 (Or.inl (fun h=>hno7 (by simpa [gv0] using h.symm))) (Or.inl q7_1) (Or.inl q7_2) (Or.inl q7_3) (Or.inl q7_4) (Or.inl q7_5) (Or.inr (Or.inr (Or.inl rfl))) (Or.inr (Or.inl rfl)) (Or.inr (Or.inr (Or.inr rfl))) (Or.inl q7_9)
                           exact (degH p hp hmax hmin hshort hP9 6 8 7 6 5 4 3 2 1 0 8 9 ((e 6).symm) ((e 5).symm) ((e 4).symm) ((e 3).symm) ((e 2).symm) ((e 1).symm) ((e 0).symm) (h8v) (e 8) hneg).elim
                    ·
                     have hneg:=neg_assemble p 1 0 2 (Or.inr (Or.inr (Or.inl rfl))) (Or.inr (Or.inl rfl)) (Or.inr (Or.inr (Or.inr rfl))) (Or.inl q1_3) (Or.inl q1_4) (Or.inl q1_5) (Or.inl q1_6) (Or.inl q1_7) (Or.inl q1_8) (Or.inl q1_9)
@@ -8553,7 +8575,7 @@ theorem cyc11 {V:Type} (G:SimpleGraph V) [Fintype V] [DecidableRel G.Adj]
    have hcard11:Fintype.card V=11:=by omega
    let p:=c.take 10
    have hp:p.IsPath:=hc.isPath_take (by omega)
-   have hplen:p.length=10:=by simp [p,Walk.take_length,hlen]
+   have hplen:p.length=10:=by simp [p,wtl,hlen]
    let vert (i:Fin 11):V:=p.getVert i.val
    have hclose:G.Adj (p.getVert 10) (p.getVert 0):=by
     have h11:c.getVert 11=c.getVert 0:=by rw [show (11:ℕ)=c.length from hlen.symm,c.getVert_length,c.getVert_zero]
@@ -8702,7 +8724,7 @@ theorem cyc11 {V:Type} (G:SimpleGraph V) [Fintype V] [DecidableRel G.Adj]
               have hne10:i+10≠i+1:=fun h=>hpair (h.trans hs.symm)
               have h2:({vert (i+10),vert (i+1)}:Finset V).card=2:=by
                have hnmem:vert (i+10)∉({vert (i+1)}:Finset V):=by simpa using vne hne10
-               simp [Finset.card_insert_of_notMem hnmem,Finset.card_singleton]
+               simp [Finset.card_insert_of_notMem hnmem,fcs]
               have:∃ x∈nbh G (vert i),x∉({vert (i+10),vert (i+1)}:Finset V):=by
                by_contra hnone
                have hsub:nbh G (vert i)⊆{vert (i+10),vert (i+1)}:=by
@@ -9090,7 +9112,7 @@ private lemma ham12 {V:Type} (G:SimpleGraph V) [Fintype V] [DecidableRel G.Adj]
   haveI:DecidableEq V:=Classical.typeDecidableEq V
   let p:=c.take 11
   have hp:p.IsPath:=hc.isPath_take (by omega)
-  have hplen:p.length=11:=by simp [p,Walk.take_length,hlen]
+  have hplen:p.length=11:=by simp [p,wtl,hlen]
   let vert (i:Fin 12):V:=p.getVert i.val
   have hclose:G.Adj (p.getVert 11) (p.getVert 0):=by
     have h12:c.getVert 12=c.getVert 0:=by
@@ -9651,7 +9673,7 @@ private lemma apex12 {V:Type} (G:SimpleGraph V) [Fintype V] [DecidableRel G.Adj]
   haveI:DecidableEq V:=Classical.typeDecidableEq V
   let p:=c.take 10
   have hp:p.IsPath:=hc.isPath_take (by omega)
-  have hplen:p.length=10:=by simp [p,Walk.take_length,hlen]
+  have hplen:p.length=10:=by simp [p,wtl,hlen]
   let vert (i:Fin 11):V:=p.getVert i.val
   have hclose:G.Adj (p.getVert 10) (p.getVert 0):=by
     have h11:c.getVert 11=c.getVert 0:=by
@@ -9717,7 +9739,7 @@ private lemma apex12 {V:Type} (G:SimpleGraph V) [Fintype V] [DecidableRel G.Adj]
     refine List.Nodup.append (ndShift i o ho) (by simp) ?_
     rw [List.disjoint_left]
     intro x hx hxu
-    simp only [List.mem_singleton] at hxu
+    simp only [lms] at hxu
     simp only [List.mem_map] at hx
     obtain ⟨a,_,ha⟩:=hx
     exact ufresh a (ha.trans hxu)
@@ -9753,7 +9775,7 @@ private lemma apex12 {V:Type} (G:SimpleGraph V) [Fintype V] [DecidableRel G.Adj]
     exact Finset.mem_filter.mpr ⟨Finset.mem_univ _,by simpa [hi] using hxadj⟩
   have hS3:3≤S.card:=by
     have hdeg:3≤(nbh G u).card:=by
-      simpa [SimpleGraph.card_neighborFinset_eq_degree] using hmin.trans (G.minDegree_le_degree u)
+      simpa [cnd] using hmin.trans (G.minDegree_le_degree u)
     have himg:((S.image fun i=>vert i).card)=S.card :=
       Finset.card_image_of_injective _ (fun _ _ h=>vert_inj h)
     have hsub:nbh G u⊆S.image (fun i=>vert i):=by
@@ -9956,6 +9978,103 @@ private lemma cyc12 {V:Type} (G:SimpleGraph V) [Fintype V] [DecidableRel G.Adj]
      by_cases hlen:c.length=12
      · exact ham12 G hmin h12 hc hlen feOf
      · exact apex12 G hmin h12 hc (by omega)
+private def confAt : Nat → Nat
+| 0 => 223414995210
+| 1 => 140123311193
+| 2 => 291137431584
+| 3 => 138052520019
+| 4 => 21474861770
+| 5 => 130076197124
+| 6 => 4908532378
+| 7 => 171798894160
+| 8 => 490853763105
+| 9 => 39268259024
+| 10 => 274879525506
+| 11 => 78539407631
+| 12 => 314146072192
+| 13 => 12948500
+| 14 => 78559447161
+| 15 => 314145321988
+| 16 => 103588000
+| 17 => 78719763401
+| 18 => 314139320356
+| 19 => 828704000
+| 20 => 80002293321
+| 21 => 314091307300
+| 22 => 6629632000
+| 23 => 90262532681
+| 24 => 313707202852
+| 25 => 53037056000
+| 26 => 172344447561
+| 27 => 310634367268
+| 28 => 424296448000
+| 29 => 279243952714
+| 30 => 286051682596
+| 31 => 95836700678
+| 32 => 34928366164
+| 33 => 89390205220
+| 34 => 216937791537
+| 35 => 279426929312
+| 36 => 165365827873
+| 37 => 86234890635
+| 38 => 36392178948
+| _ => 0
+private def endAt : Nat → Nat × Nat
+| 0 => (0, 2)
+| 1 => (0, 4)
+| 2 => (0, 5)
+| 3 => (1, 3)
+| 4 => (1, 5)
+| 5 => (1, 6)
+| 6 => (2, 4)
+| 7 => (2, 6)
+| 8 => (2, 7)
+| 9 => (3, 5)
+| 10 => (3, 7)
+| 11 => (3, 8)
+| 12 => (4, 6)
+| 13 => (4, 8)
+| 14 => (4, 9)
+| 15 => (5, 7)
+| 16 => (5, 9)
+| 17 => (5, 10)
+| 18 => (6, 8)
+| 19 => (6, 10)
+| 20 => (6, 11)
+| 21 => (7, 9)
+| 22 => (7, 11)
+| 23 => (7, 12)
+| 24 => (8, 10)
+| 25 => (8, 12)
+| 26 => (8, 0)
+| 27 => (9, 11)
+| 28 => (9, 0)
+| 29 => (9, 1)
+| 30 => (10, 12)
+| 31 => (10, 1)
+| 32 => (10, 2)
+| 33 => (11, 0)
+| 34 => (11, 2)
+| 35 => (11, 3)
+| 36 => (12, 1)
+| 37 => (12, 3)
+| 38 => (12, 4)
+| _ => (0, 0)
+private def onB (cov i : Nat) : Bool := Nat.beq (Nat.land cov (Nat.shiftLeft 1 i)) 0 = false
+private def go13 : Nat → Nat → Nat → Nat → Bool
+| 0, _, _, cnt => Nat.ble cnt 11
+| fuel+1, used, cov, cnt =>
+    let i := 39 - (fuel + 1)
+    let skip := go13 fuel used cov cnt
+    if Nat.beq (Nat.land used (confAt i)) 0 then
+      let (a, b) := endAt i
+      let add := (if onB cov a then 0 else 1) + (if onB cov b then 0 else 1)
+      skip && go13 fuel (Nat.lor used (Nat.shiftLeft 1 i))
+        (Nat.lor cov (Nat.lor (Nat.shiftLeft 1 a) (Nat.shiftLeft 1 b))) (cnt + add)
+    else skip
+set_option maxHeartbeats 0 in
+set_option maxRecDepth 100000 in
+private theorem cov13 : go13 39 0 0 0 = true := by decide
 def H1 : Prop :=
  ∀ (V:Type) (G:SimpleGraph V) [Fintype V] [DecidableRel G.Adj],3≤G.minDegree → ((∀ u v:V,G.edist u v≤3)∨(∃ v:V,((nbh G v).filter (fun a=>2≤((nbh G v).filter (fun b=>G.Adj a b)).card)).card > 0)∨(4≤G.minDegree∧∀ v a b c:V,G.Adj v a → G.Adj v b → G.Adj v c → a≠b → a≠c → b≠c → G.Adj a b∨G.Adj a c∨G.Adj b c)∨((∀ v a b c:V,G.Adj v a → G.Adj v b → G.Adj v c → a≠b → a≠c → b≠c → G.Adj a b∨G.Adj a c∨G.Adj b c)∧(∃ (w:V) (c:G.Walk w w) (k:ℕ),c.IsCycle∧4≤c.length∧2≤k∧c.length≤2^k∧2^k≤c.length+(c.length+1)/2∧∀ (w':V) (c':G.Walk w' w'),c'.IsCycle → 4≤c'.length → c.length≤c'.length))∨(∃ (w:V) (c:G.Walk w w) (k:ℕ) (U:Finset ℕ) (z:ℕ → V),c.IsCycle∧2≤k∧c.length<2^k∧2^k < 2*c.length∧U.card=2^k-c.length∧(∀ i∈U,i < c.length)∧(∀ i∈U,∀ j∈U,z i=z j → i=j)∧(∀ i∈U,(∀ n,n≤c.length → z i≠c.getVert n)∧G.Adj (c.getVert i) (z i)∧G.Adj (z i) (c.getVert ((i+1)%c.length))))∨(∃ (w:V) (c:G.Walk w w) (k i:ℕ) (q:G.Walk (c.getVert i) w),c.IsCycle∧q.IsPath∧2≤k∧i < c.length∧i+q.length=2^k∧(2^k < c.length∨1 < q.length)∧∀ n,0 < n → n < q.length → q.getVert n∉c.support)∨(∃v:V,((nbh G v×ˢFinset.univ).filter (fun p=>G.Adj p.1 p.2)).card-((nbh G v×ˢnbh G v).filter (fun p=>G.Adj p.1 p.2)).card>Fintype.card V-1)∨(∀ (w:V) (c:G.Walk w w),c.IsCycle → c.length≤10)∨(Fintype.card V≤12)) → ∃ (k:ℕ) (v:V) (c:G.Walk v v),2≤k∧c.IsCycle∧c.length=2^k
 def H2 : Prop :=
