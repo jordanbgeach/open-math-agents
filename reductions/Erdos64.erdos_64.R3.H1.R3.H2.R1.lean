@@ -23,7 +23,8 @@ that meets a cycle only
 at its endpoints, with one arc between those endpoints plus the path having
 length a power of two, closes to a cycle of that length. The path is a
 shortcut: it has an interior vertex, or the cycle is longer than that power
-of two. A vertex whose
+of two. On a 4-cycle, any path between two of its vertices whose
+interior misses the cycle is such a shortcut. A vertex whose
 neighbors send more edges outside its closed neighborhood than there are
 vertices outside that neighborhood lies on a 4-cycle. The same
 4-cycle or 8-cycle conclusion holds for any triangle-free edge when every
@@ -5415,6 +5416,108 @@ theorem cycle_of_one_ear
   have htot : ((path.copy h0 rfl).append q).length = 2 ^ k := by
     rw [Walk.length_append, Walk.length_copy, hplen, Nat.sub_zero, hlen]
   exact ⟨k, w0, (path.copy h0 rfl).append q, hk, hcycle, htot⟩
+
+/-- A path of length at least 2 between adjacent vertices of a 4-cycle,
+with interior off the cycle, is a strict ear: the base steps across the
+cycle edge and returns along the path, and the other three cycle edges
+close an ear of length 4. -/
+theorem ear_of_c4_adjacent_detour
+    {V : Type} {G : SimpleGraph V} [DecidableRel G.Adj]
+    {a b c d : V}
+    (hab : G.Adj a b) (hbc : G.Adj b c) (hcd : G.Adj c d) (hda : G.Adj d a)
+    (hac : a ≠ c) (hbd : b ≠ d)
+    (p : G.Walk a b) (hp : p.IsPath) (hplen : 2 ≤ p.length)
+    (hoff : ∀ n, 0 < n → n < p.length →
+      p.getVert n ≠ a ∧ p.getVert n ≠ b ∧ p.getVert n ≠ c ∧ p.getVert n ≠ d) :
+    ∃ (k : ℕ) (v : V) (w : G.Walk v v), 2 ≤ k ∧ w.IsCycle ∧ w.length = 2 ^ k := by
+  have hba : G.Adj b a := hab.symm
+  let base0 : G.Walk a a := p.append (Walk.cons hba Walk.nil)
+  have hbase0 : base0.IsCycle :=
+    isCycle_of_path_edge p hp hba (by omega : 1 < p.length)
+  let base : G.Walk a a := base0.reverse
+  have hbase : base.IsCycle := hbase0.reverse
+  have hblen : base.length = p.length + 1 := by
+    simp [base, base0, Walk.length_reverse, Walk.length_cons, Walk.length_nil]
+  have hget1 : base.getVert 1 = b := by
+    have hidx : base0.length - 1 = p.length := by
+      simp [base0, Walk.length_append, Walk.length_cons, Walk.length_nil]
+    have hle : p.length ≤ p.length := le_rfl
+    have hlast : base0.getVert p.length = b := by
+      simp [base0, Walk.getVert_append, hle, Walk.getVert_length]
+    have hrev : base.getVert 1 = base0.getVert (base0.length - 1) := by
+      simp [base, Walk.getVert_reverse]
+    rw [hrev, hidx]
+    exact hlast
+  have hi : 1 < base.length := by
+    rw [hblen]
+    omega
+  let q0 : G.Walk b a :=
+    Walk.cons hbc (Walk.cons hcd (Walk.cons hda Walk.nil))
+  have hq0len : q0.length = 3 := by
+    simp [q0, Walk.length_cons, Walk.length_nil]
+  have hq0path : q0.IsPath := by
+    rw [Walk.isPath_def]
+    simp [q0, Walk.support_cons, Walk.support_nil, List.nodup_cons, List.mem_cons,
+      List.not_mem_nil, hab.ne, hab.ne.symm, hbc.ne, hbc.ne.symm, hcd.ne, hcd.ne.symm,
+      hda.ne, hda.ne.symm, hac, hac.symm, hbd, hbd.symm]
+  have hpin : ∀ {x}, x ∈ p.support → x = a ∨ x = b ∨
+      ∃ n, 0 < n ∧ n < p.length ∧ x = p.getVert n := by
+    intro x hx
+    rw [Walk.mem_support_iff_exists_getVert] at hx
+    obtain ⟨t, ht, htle⟩ := hx
+    rcases Nat.eq_zero_or_pos t with ht0 | htpos
+    · left
+      rw [ht0, Walk.getVert_zero] at ht
+      exact ht.symm
+    · rcases eq_or_ne t p.length with htL | htm
+      · right; left
+        rw [htL, Walk.getVert_length] at ht
+        exact ht.symm
+      · right; right
+        exact ⟨t, htpos, by omega, ht.symm⟩
+  have hbase_in_p : ∀ {x}, x ∈ base.support → x ∈ p.support := by
+    intro x hx
+    have hx0 : x ∈ base0.support := by
+      simpa [base, Walk.support_reverse, List.mem_reverse] using hx
+    simp only [base0, Walk.support_append, Walk.support_cons, Walk.support_nil, List.tail_cons,
+      List.mem_append, List.mem_singleton] at hx0
+    rcases hx0 with hx0 | rfl
+    · exact hx0
+    · exact (Walk.mem_support_iff_exists_getVert).2 ⟨0, Walk.getVert_zero p, by omega⟩
+  have hfresh : c ∉ base.support ∧ d ∉ base.support := by
+    constructor
+    · intro hmem
+      rcases hpin (hbase_in_p hmem) with hxa | hxb | ⟨n, hn0, hnlt, hn⟩
+      · exact hac.symm hxa
+      · exact hbc.ne hxb.symm
+      · exact (hoff n hn0 hnlt).2.2.1 hn.symm
+    · intro hmem
+      rcases hpin (hbase_in_p hmem) with hxa | hxb | ⟨n, hn0, hnlt, hn⟩
+      · exact hda.ne hxa
+      · exact hbd.symm hxb
+      · exact (hoff n hn0 hnlt).2.2.2 hn.symm
+  let q : G.Walk (base.getVert 1) a := q0.copy hget1.symm rfl
+  have hcast {u u' : V} (hu : u = u') (w : G.Walk u a) (n : ℕ) :
+      (w.copy hu rfl).getVert n = w.getVert n := by
+    subst hu
+    rfl
+  have hgv : ∀ n, q.getVert n = q0.getVert n := by
+    intro n
+    simpa [q] using hcast hget1.symm q0 n
+  have hq : q.IsPath := by
+    rw [Walk.isPath_def, Walk.support_copy]
+    simpa [q, Walk.isPath_def] using hq0path
+  have hlenq : q.length = 3 := by
+    simpa [q, Walk.length_copy] using hq0len
+  exact cycle_of_one_ear base hbase 2 1 (by decide) hi q hq (by rw [hlenq]; decide)
+    (Or.inr (by rw [hlenq]; decide))
+    (by
+      intro n hn0 hnlt
+      rw [hlenq] at hnlt
+      rw [hgv]
+      rcases (show n = 1 ∨ n = 2 by omega) with rfl | rfl
+      · simpa [q0, Walk.getVert_cons] using hfresh.1
+      · simpa [q0, Walk.getVert_cons] using hfresh.2)
 
 /-- More incidences from the neighborhood to the complement of the closed
 neighborhood than there are vertices in that complement force two neighbors
