@@ -10168,6 +10168,75 @@ private theorem follow (fuel used cov cnt want : Nat) (hf : fuel ≤ 39)
           change ((used ||| (1 <<< i)) ||| (want &&& ((1 <<< j) - 1))) &&& confAt j = 0
           rw [Nat.or_assoc, Nat.or_comm (1 <<< i), lowBit hlt hwant]
           exact hok j (by omega) hj2 hjw)
+@[simp] private lemma addF13 (i n m:Fin 13):(i+n)+m=i+(n+m):=by revert i n m; decide
+private lemma ne13 (i n:Fin 13) (hn:n≠0):i≠i+n:=by revert i n hn; decide
+private lemma addCancel13 (i x y:Fin 13) (h:i+x=i+y):x=y:=by revert i x y h; decide
+
+@[simp] private def s1t:Nat→Fin 13|0=>2|1=>2|2=>2|3=>2|4=>2|5=>2|6=>2|7=>4|8=>4|9=>4|10=>4|11=>4|12=>5|13=>5|14=>5|15=>5|16=>5|_=>0
+@[simp] private def gt:Nat→Fin 13|0=>1|1=>0|2=>2|3=>3|4=>4|5=>5|6=>6|7=>1|8=>2|9=>1|10=>3|11=>3|12=>5|13=>6|14=>4|15=>1|16=>3|_=>0
+@[simp] private def s2t:Nat→Fin 13|0=>2|1=>4|2=>5|3=>5|4=>5|5=>5|6=>5|7=>2|8=>2|9=>4|10=>4|11=>5|12=>2|13=>2|14=>4|15=>5|16=>5|_=>0
+private lemma cfg13 {V:Type} (G:SimpleGraph V) [Fintype V] [DecidableRel G.Adj]
+    {w:V} {c:G.Walk w w} (hc:c.IsCycle) (hlen:c.length=13) (t:Fin 17) (i:Fin 13)
+    (h1:G.Adj (c.getVert i.val) (c.getVert (i+s1t t.val).val))
+    (h2:G.Adj (c.getVert (i+gt t.val).val) (c.getVert ((i+gt t.val)+s2t t.val).val)) :
+    ∃ (k:ℕ) (v:V) (c:G.Walk v v), 2≤k ∧ c.IsCycle ∧ c.length=2^k := by
+  let Goal:Prop:=∃ (k:ℕ) (v:V) (c:G.Walk v v), 2≤k ∧ c.IsCycle ∧ c.length=2^k
+  let p:=c.take 12
+  have hp:p.IsPath:=hc.isPath_take (by omega)
+  have hplen:p.length=12:=by simp [p,Walk.take_length,hlen]
+  let vert (j:Fin 13):V:=p.getVert j.val
+  have hclose:G.Adj (p.getVert 12) (p.getVert 0):=by
+    have h13:c.getVert 13=c.getVert 0:=by
+      rw [show (13:ℕ)=c.length from hlen.symm,c.getVert_length,c.getVert_zero]
+    simpa [p,Walk.take_getVert,h13] using c.adj_getVert_succ (i:=12) (by omega)
+  have edge1 (j:Fin 13):G.Adj (vert j) (vert (j+1)):=by
+    by_cases hj:j=12
+    · simpa [vert,hj,show (12:Fin 13)+1=0 by decide] using hclose
+    · have hs:(j+1).val=j.val+1:=by rw [Fin.val_add]; have:=j.isLt; omega
+      simpa [vert,hs] using p.adj_getVert_succ (i:=j.val) (by have:=j.isLt; simp [hplen]; omega)
+  have vert_inj {a b:Fin 13} (h:vert a=vert b):a=b:=by
+    apply Fin.ext
+    exact hp.getVert_injOn (by simp [hplen]; omega) (by simp [hplen]; omega) h
+  have vne {a b:Fin 13} (h:a≠b):vert a≠vert b:=fun e=>h (vert_inj e)
+  have C4 {v0 v1 v2 v3:V} (h01:G.Adj v0 v1) (h12:G.Adj v1 v2) (h23:G.Adj v2 v3)
+      (h30:G.Adj v3 v0) (h02:v0≠v2) (h13:v1≠v3):Goal:=by
+    obtain ⟨v,w,hw,hl⟩:=e4 h01 h12 h23 h30 h02 h13
+    exact ⟨2,v,w,by decide,hw,by rw [hl]; decide⟩
+  have C8 {v0 v1 v2 v3 v4 v5 v6 v7:V} (h01:G.Adj v0 v1) (h12:G.Adj v1 v2)
+      (h23:G.Adj v2 v3) (h34:G.Adj v3 v4) (h45:G.Adj v4 v5) (h56:G.Adj v5 v6)
+      (h67:G.Adj v6 v7) (h70:G.Adj v7 v0)
+      (hn:([v0,v1,v2,v3,v4,v5,v6,v7]:List V).Nodup):Goal:=by
+    obtain ⟨v,w,hw,hl⟩:=e8 h01 h12 h23 h34 h45 h56 h67 h70 hn
+    exact ⟨3,v,w,by decide,hw,by rw [hl]; decide⟩
+  have D (j:Fin 13) (o:List (Fin 13)) (ho:o.Nodup:=by decide):
+      ((o.map (fun s=>j+s)).map vert).Nodup:=
+    List.Nodup.map_on (fun _ _ _ _ h=>vert_inj h) (List.Nodup.map_on (fun x _ y _ h=>addCancel13 j x y h) ho)
+  have N (j n:Fin 13) (hn:n≠0:=by decide):vert j≠vert (j+n):=vne (ne13 j n hn)
+  have e (a b:Fin 13) (h:a+1=b:=by simpa):G.Adj (vert a) (vert b):=by
+    simpa [h] using edge1 a
+  have hv (j:Fin 13):c.getVert j.val=vert j:=by
+    simpa [vert,p,Walk.take_getVert,show 12 ⊓ j.val=j.val by have:=j.isLt; omega]
+  simp [hv] at h1 h2
+  have b (a c:Fin 13) (h:a+1=c:=by simpa):G.Adj (vert c) (vert a):=(e a c).symm
+  match t with
+  | 0 => simp at h1 h2; exact C4 (e i (i+1)) h2 (b (i+2) (i+3)) h1.symm (by simpa using N i 3) (by simpa using N (i+1) 1)
+  | 1 => simp at h1 h2; exact C4 h1 (e (i+2) (i+3)) (e (i+3) (i+4)) h2.symm (by simpa using N i 3) (by simpa using N (i+2) 2)
+  | 2 => simp at h1 h2; exact C8 (b (i+12) i) (b (i+11) (i+12)) (b (i+10) (i+11)) (b (i+9) (i+10)) (b (i+8) (i+9)) (b (i+7) (i+8)) h2.symm h1.symm (by simpa using D i [0,12,11,10,9,8,7,2])
+  | 3 => simp at h1 h2; exact C8 (b (i+12) i) (b (i+11) (i+12)) (b (i+10) (i+11)) (b (i+9) (i+10)) (b (i+8) (i+9)) h2.symm (b (i+2) (i+3)) h1.symm (by simpa using D i [0,12,11,10,9,8,3,2])
+  | 4 => simp at h1 h2; exact C8 (b (i+12) i) (b (i+11) (i+12)) (b (i+10) (i+11)) (b (i+9) (i+10)) h2.symm (b (i+3) (i+4)) (b (i+2) (i+3)) h1.symm (by simpa using D i [0,12,11,10,9,4,3,2])
+  | 5 => simp at h1 h2; exact C8 (b (i+12) i) (b (i+11) (i+12)) (b (i+10) (i+11)) h2.symm (b (i+4) (i+5)) (b (i+3) (i+4)) (b (i+2) (i+3)) h1.symm (by simpa using D i [0,12,11,10,5,4,3,2])
+  | 6 => simp at h1 h2; exact C8 (b (i+12) i) (b (i+11) (i+12)) h2.symm (b (i+5) (i+6)) (b (i+4) (i+5)) (b (i+3) (i+4)) (b (i+2) (i+3)) h1.symm (by simpa using D i [0,12,11,6,5,4,3,2])
+  | 7 => simp at h1 h2; exact C4 (e i (i+1)) h2 (e (i+3) (i+4)) h1.symm (by simpa using N i 3) (by simpa using N (i+1) 3)
+  | 8 => simp at h1 h2; exact C4 (e i (i+1)) (e (i+1) (i+2)) h2 h1.symm (by simpa using N i 2) (by simpa using N (i+1) 3)
+  | 9 => simp at h1 h2; exact C4 (e i (i+1)) h2 (b (i+4) (i+5)) h1.symm (by simpa using N i 5) (by simpa using N (i+1) 3)
+  | 10 => simp at h1 h2; exact C8 (e i (i+1)) (e (i+1) (i+2)) (e (i+2) (i+3)) h2 (b (i+6) (i+7)) (b (i+5) (i+6)) (b (i+4) (i+5)) h1.symm (by simpa using D i [0,1,2,3,7,6,5,4])
+  | 11 => simp at h1 h2; exact C8 (b (i+12) i) (b (i+11) (i+12)) (b (i+10) (i+11)) (b (i+9) (i+10)) (b (i+8) (i+9)) h2.symm (e (i+3) (i+4)) h1.symm (by simpa using D i [0,12,11,10,9,8,3,4])
+  | 12 => simp at h1 h2; exact C8 (b (i+12) i) (b (i+11) (i+12)) (b (i+10) (i+11)) (b (i+9) (i+10)) (b (i+8) (i+9)) (b (i+7) (i+8)) h2.symm h1.symm (by simpa using D i [0,12,11,10,9,8,7,5])
+  | 13 => simp at h1 h2; exact C8 (b (i+12) i) (b (i+11) (i+12)) (b (i+10) (i+11)) (b (i+9) (i+10)) (b (i+8) (i+9)) h2.symm (b (i+5) (i+6)) h1.symm (by simpa using D i [0,12,11,10,9,8,6,5])
+  | 14 => simp at h1 h2; exact C8 (b (i+12) i) (b (i+11) (i+12)) (b (i+10) (i+11)) (b (i+9) (i+10)) (b (i+8) (i+9)) h2.symm (e (i+4) (i+5)) h1.symm (by simpa using D i [0,12,11,10,9,8,4,5])
+  | 15 => simp at h1 h2; exact C4 (e i (i+1)) h2 (b (i+5) (i+6)) h1.symm (by simpa using N i 6) (by simpa using N (i+1) 4)
+  | 16 => simp at h1 h2; exact C8 (e i (i+1)) (e (i+1) (i+2)) (e (i+2) (i+3)) h2 (b (i+7) (i+8)) (b (i+6) (i+7)) (b (i+5) (i+6)) h1.symm (by simpa using D i [0,1,2,3,8,7,6,5])
+  | ⟨n+17, h⟩ => exact absurd h (by omega)
 def H1 : Prop :=
  ∀ (V:Type) (G:SimpleGraph V) [Fintype V] [DecidableRel G.Adj],3≤G.minDegree → ((∀ u v:V,G.edist u v≤3)∨(∃ v:V,((nbh G v).filter (fun a=>2≤((nbh G v).filter (fun b=>G.Adj a b)).card)).card > 0)∨(4≤G.minDegree∧∀ v a b c:V,G.Adj v a → G.Adj v b → G.Adj v c → a≠b → a≠c → b≠c → G.Adj a b∨G.Adj a c∨G.Adj b c)∨((∀ v a b c:V,G.Adj v a → G.Adj v b → G.Adj v c → a≠b → a≠c → b≠c → G.Adj a b∨G.Adj a c∨G.Adj b c)∧(∃ (w:V) (c:G.Walk w w) (k:ℕ),c.IsCycle∧4≤c.length∧2≤k∧c.length≤2^k∧2^k≤c.length+(c.length+1)/2∧∀ (w':V) (c':G.Walk w' w'),c'.IsCycle → 4≤c'.length → c.length≤c'.length))∨(∃ (w:V) (c:G.Walk w w) (k:ℕ) (U:Finset ℕ) (z:ℕ → V),c.IsCycle∧2≤k∧c.length<2^k∧2^k < 2*c.length∧U.card=2^k-c.length∧(∀ i∈U,i < c.length)∧(∀ i∈U,∀ j∈U,z i=z j → i=j)∧(∀ i∈U,(∀ n,n≤c.length → z i≠c.getVert n)∧G.Adj (c.getVert i) (z i)∧G.Adj (z i) (c.getVert ((i+1)%c.length))))∨(∃ (w:V) (c:G.Walk w w) (k i:ℕ) (q:G.Walk (c.getVert i) w),c.IsCycle∧q.IsPath∧2≤k∧i < c.length∧i+q.length=2^k∧(2^k < c.length∨1 < q.length)∧∀ n,0 < n → n < q.length → q.getVert n∉c.support)∨(∃v:V,((nbh G v×ˢFinset.univ).filter (fun p=>G.Adj p.1 p.2)).card-((nbh G v×ˢnbh G v).filter (fun p=>G.Adj p.1 p.2)).card>Fintype.card V-1)∨(∀ (w:V) (c:G.Walk w w),c.IsCycle → c.length≤10)∨(Fintype.card V≤12)) → ∃ (k:ℕ) (v:V) (c:G.Walk v v),2≤k∧c.IsCycle∧c.length=2^k
 def H2 : Prop :=
