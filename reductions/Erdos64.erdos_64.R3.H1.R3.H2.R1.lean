@@ -10075,6 +10075,99 @@ private def go13 : Nat → Nat → Nat → Nat → Bool
 set_option maxHeartbeats 0 in
 set_option maxRecDepth 100000 in
 private theorem cov13 : go13 39 0 0 0 = true := by decide
+private theorem sub_land {a b c : Nat} (h : (a ||| b) &&& c = 0) : a &&& c = 0 := by
+  apply Nat.eq_of_testBit_eq
+  intro k
+  have h1 := congrArg (fun n => n.testBit k) h
+  simp only [Nat.testBit_and, Nat.testBit_or, Nat.zero_testBit] at h1 ⊢
+  cases ha : a.testBit k <;> simp_all
+private theorem onB_bit {w i : Nat} (hw : onB w i = true) : w.testBit i = true := by
+  have hne : w &&& 2 ^ i ≠ 0 := by
+    intro h0
+    have : ((w &&& 2 ^ i).beq 0) = true := by simp [h0]
+    simp [onB, Nat.shiftLeft_eq, this] at hw
+  cases hb : w.testBit i with
+  | true => rfl
+  | false =>
+    exfalso
+    apply hne
+    apply Nat.eq_of_testBit_eq
+    intro k
+    rw [Nat.zero_testBit, Nat.testBit_and, Nat.testBit_two_pow]
+    by_cases hk : i = k
+    · subst hk
+      simpa using hb
+    · simp [show decide (i = k) = false by simp [hk]]
+private theorem lowBit {w i j : Nat} (hij : i < j) (hw : onB w i = true) :
+    (w &&& ((1 <<< j) - 1)) ||| (1 <<< i) = w &&& ((1 <<< j) - 1) := by
+  apply Nat.eq_of_testBit_eq
+  intro k
+  simp only [Nat.testBit_or, Nat.testBit_and]
+  rw [Nat.shiftLeft_eq, Nat.one_mul, Nat.testBit_two_pow_sub_one, Nat.shiftLeft_eq, Nat.one_mul,
+    Nat.testBit_two_pow]
+  by_cases hk : k = i
+  · subst hk
+    simp [onB_bit hw, hij]
+  · have hk2 : decide (i = k) = false := by
+      have : ¬ i = k := fun h => hk h.symm
+      simp [this]
+    simp [hk2]
+private def run13 : Nat → Nat → Nat → Nat → Nat → Nat
+| 0, _, _, cnt, _ => cnt
+| fuel+1, used, cov, cnt, want =>
+    let i := 39 - (fuel + 1)
+    if onB want i && Nat.beq (Nat.land (Nat.lor used (Nat.land want ((Nat.shiftLeft 1 i) - 1))) (confAt i)) 0 then
+      let (a, b) := endAt i
+      let add := (if onB cov a then 0 else 1) + (if onB cov b then 0 else 1)
+      run13 fuel (Nat.lor used (Nat.shiftLeft 1 i))
+        (Nat.lor cov (Nat.lor (Nat.shiftLeft 1 a) (Nat.shiftLeft 1 b))) (cnt + add) want
+    else run13 fuel used cov cnt want
+private theorem follow (fuel used cov cnt want : Nat) (hf : fuel ≤ 39)
+    (hgo : go13 fuel used cov cnt = true)
+    (hok : ∀ i, 39 - fuel ≤ i → i < 39 → onB want i = true →
+      (used ||| (want &&& ((1 <<< i) - 1))) &&& confAt i = 0) :
+    Nat.ble (run13 fuel used cov cnt want) 11 = true := by
+  induction fuel generalizing used cov cnt want with
+  | zero => simpa [go13, run13] using hgo
+  | succ fuel ih =>
+    let i := 39 - (fuel + 1)
+    have hi39 : i < 39 := by omega
+    simp only [go13] at hgo
+    simp only [run13]
+    rw [show 39 - (fuel + 1) = i from rfl] at hgo ⊢
+    cases hwant : onB want i with
+    | false =>
+      have hgo1 : go13 fuel used cov cnt = true := by
+        by_cases hc : Nat.beq (Nat.land used (confAt i)) 0 = true
+        · simp only [hc] at hgo
+          rw [if_true] at hgo
+          simp only [Bool.and_eq_true] at hgo
+          exact hgo.1
+        · simp only [hc] at hgo
+          simp only [show ((false : Bool) = true) = False by decide] at hgo
+          rw [if_false] at hgo
+          exact hgo
+      simp only [Bool.false_and]
+      exact ih used cov cnt want (by omega) hgo1 (fun j _ hj2 hjw => hok j (by omega) hj2 hjw)
+    | true =>
+      have hcomp := hok i (by omega) hi39 hwant
+      have hused : Nat.land used (confAt i) = 0 := sub_land hcomp
+      have hbeq : Nat.beq (Nat.land used (confAt i)) 0 = true := by
+        rw [hused]; rfl
+      simp only [hbeq] at hgo
+      rw [if_true] at hgo
+      simp only [Bool.and_eq_true] at hgo
+      have hsub : Nat.land (Nat.lor used (Nat.land want ((Nat.shiftLeft 1 i) - 1))) (confAt i) = 0 := hcomp
+      rw [hsub]
+      simp only [Nat.beq_refl, Bool.true_and, if_true]
+      exact ih (Nat.lor used (Nat.shiftLeft 1 i))
+        (Nat.lor cov (Nat.lor (Nat.shiftLeft 1 (endAt i).1) (Nat.shiftLeft 1 (endAt i).2)))
+        (cnt + ((if onB cov (endAt i).1 then 0 else 1) + (if onB cov (endAt i).2 then 0 else 1)))
+        want (by omega) hgo.2 (fun j _ hj2 hjw => by
+          have hlt : i < j := by omega
+          change ((used ||| (1 <<< i)) ||| (want &&& ((1 <<< j) - 1))) &&& confAt j = 0
+          rw [Nat.or_assoc, Nat.or_comm (1 <<< i), lowBit hlt hwant]
+          exact hok j (by omega) hj2 hjw)
 def H1 : Prop :=
  ∀ (V:Type) (G:SimpleGraph V) [Fintype V] [DecidableRel G.Adj],3≤G.minDegree → ((∀ u v:V,G.edist u v≤3)∨(∃ v:V,((nbh G v).filter (fun a=>2≤((nbh G v).filter (fun b=>G.Adj a b)).card)).card > 0)∨(4≤G.minDegree∧∀ v a b c:V,G.Adj v a → G.Adj v b → G.Adj v c → a≠b → a≠c → b≠c → G.Adj a b∨G.Adj a c∨G.Adj b c)∨((∀ v a b c:V,G.Adj v a → G.Adj v b → G.Adj v c → a≠b → a≠c → b≠c → G.Adj a b∨G.Adj a c∨G.Adj b c)∧(∃ (w:V) (c:G.Walk w w) (k:ℕ),c.IsCycle∧4≤c.length∧2≤k∧c.length≤2^k∧2^k≤c.length+(c.length+1)/2∧∀ (w':V) (c':G.Walk w' w'),c'.IsCycle → 4≤c'.length → c.length≤c'.length))∨(∃ (w:V) (c:G.Walk w w) (k:ℕ) (U:Finset ℕ) (z:ℕ → V),c.IsCycle∧2≤k∧c.length<2^k∧2^k < 2*c.length∧U.card=2^k-c.length∧(∀ i∈U,i < c.length)∧(∀ i∈U,∀ j∈U,z i=z j → i=j)∧(∀ i∈U,(∀ n,n≤c.length → z i≠c.getVert n)∧G.Adj (c.getVert i) (z i)∧G.Adj (z i) (c.getVert ((i+1)%c.length))))∨(∃ (w:V) (c:G.Walk w w) (k i:ℕ) (q:G.Walk (c.getVert i) w),c.IsCycle∧q.IsPath∧2≤k∧i < c.length∧i+q.length=2^k∧(2^k < c.length∨1 < q.length)∧∀ n,0 < n → n < q.length → q.getVert n∉c.support)∨(∃v:V,((nbh G v×ˢFinset.univ).filter (fun p=>G.Adj p.1 p.2)).card-((nbh G v×ˢnbh G v).filter (fun p=>G.Adj p.1 p.2)).card>Fintype.card V-1)∨(∀ (w:V) (c:G.Walk w w),c.IsCycle → c.length≤10)∨(Fintype.card V≤12)) → ∃ (k:ℕ) (v:V) (c:G.Walk v v),2≤k∧c.IsCycle∧c.length=2^k
 def H2 : Prop :=
