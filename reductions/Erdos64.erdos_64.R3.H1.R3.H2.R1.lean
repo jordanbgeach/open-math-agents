@@ -23,7 +23,9 @@ least 3 whose neighbors are pairwise adjacent lies on a 4-cycle. A vertex
 with a neighbor adjacent to two further neighbors lies on a 4-cycle. A path
 that meets a cycle only
 at its endpoints, with one arc between those endpoints plus the path having
-length a power of two, closes to a cycle of that length. A vertex whose
+length a power of two, closes to a cycle of that length. The path is a
+shortcut: it has an interior vertex, or the cycle is longer than that power
+of two. A vertex whose
 neighbors send more edges outside its closed neighborhood than there are
 vertices outside that neighborhood lies on a 4-cycle. The same
 4-cycle or 8-cycle conclusion holds for any triangle-free edge when every
@@ -5320,15 +5322,25 @@ theorem c4_of_neighborhood_wedge
   exact exists_cycle_four_of_nodup hbA.symm hcA hvc.symm hvb hbc.symm hva.ne.symm
 
 /-- One arc of a cycle, closed by a path that meets the cycle only at that
-arc's endpoints, is a cycle. The two lengths are assumed to sum to `2 ^ k`. -/
+arc's endpoints, is a cycle. The two lengths are assumed to sum to `2 ^ k`.
+A path of length one is admitted only when the cycle is longer than `2 ^ k`,
+so the closing edge of a cycle that already has length `2 ^ k` is not a witness. -/
 theorem cycle_of_one_ear
     {V : Type} {G : SimpleGraph V} [DecidableRel G.Adj]
     {w0 : V} (c : G.Walk w0 w0) (hc : c.IsCycle) (k i : ℕ)
     (hk : 2 ≤ k) (hi : i < c.length)
     (q : G.Walk (c.getVert i) w0) (hq : q.IsPath)
     (hlen : i + q.length = 2 ^ k)
+    (hproper : 2 ^ k < c.length ∨ 1 < q.length)
     (hoff : ∀ n, 0 < n → n < q.length → q.getVert n ∉ c.support) :
     ∃ (k : ℕ) (v : V) (w : G.Walk v v), 2 ≤ k ∧ w.IsCycle ∧ w.length = 2 ^ k := by
+  have hshortcut : q.length < c.length - i ∨ 1 < q.length := by
+    rcases hproper with hlt | hq1
+    · left
+      have hsum : i + q.length < c.length := by simpa [hlen] using hlt
+      omega
+    · right
+      exact hq1
   have hs3 : 3 ≤ c.length := hc.three_le_length
   have h4 : 4 ≤ 2 ^ k := by
     calc
@@ -5388,9 +5400,12 @@ theorem cycle_of_one_ear
       exact hfresh (hn ▸ hxin)
   have hlong : 1 < path.length ∨ 1 < q.length := by
     rw [hplen]
-    by_contra hshort
-    simp only [not_or, not_lt] at hshort
-    omega
+    rcases hshortcut with hcut | hq1
+    · by_contra hshort
+      simp only [not_or, not_lt] at hshort
+      have : q.length < c.length - i := hcut
+      omega
+    · exact Or.inr hq1
   have h0 : c.getVert 0 = w0 := Walk.getVert_zero c
   have hpath0 : (path.copy h0 rfl).IsPath := by
     rw [Walk.isPath_def, Walk.support_copy]
@@ -5542,10 +5557,10 @@ theorem c4_of_outside_pigeon
   exact exists_cycle_four_of_nodup hpA.2 hwq.symm hvd.symm hvb hne hwn
 
 def H1 : Prop :=
-  ∀ (V : Type) (G : SimpleGraph V) [Fintype V] [DecidableRel G.Adj], 3 ≤ G.minDegree → ((∀ u v : V, G.edist u v ≤ 3) ∨ (∃ x a b : V, G.degree x = 3 ∧ G.Adj x a ∧ G.Adj x b ∧ a ≠ b ∧ (∃ t : V, t ≠ b ∧ G.Adj x t ∧ G.Adj a t) ∧ (∃ s : V, s ≠ a ∧ G.Adj x s ∧ G.Adj b s)) ∨ (∃ v : V, 3 ≤ G.degree v ∧ ∀ a b : V, G.Adj v a → G.Adj v b → a ≠ b → G.Adj a b) ∨ (∃ v : V, ((G.neighborFinset v).filter (fun a => 2 ≤ ((G.neighborFinset v).filter (fun b => G.Adj a b)).card)).card > 0) ∨ (4 ≤ G.minDegree ∧ ∀ v a b c : V, G.Adj v a → G.Adj v b → G.Adj v c → a ≠ b → a ≠ c → b ≠ c → G.Adj a b ∨ G.Adj a c ∨ G.Adj b c) ∨ (∃ (v : V) (m : ℕ), 3 ≤ m ∧ 2 * m - 1 ≤ G.degree v ∧ ∀ f : Fin m → V, (∀ i, G.Adj v (f i)) → (∀ i j, f i = f j → i = j) → ∃ i j, i ≠ j ∧ G.Adj (f i) (f j)) ∨ ((∀ v a b c : V, G.Adj v a → G.Adj v b → G.Adj v c → a ≠ b → a ≠ c → b ≠ c → G.Adj a b ∨ G.Adj a c ∨ G.Adj b c) ∧ (∃ (w : V) (c : G.Walk w w) (k : ℕ), c.IsCycle ∧ 4 ≤ c.length ∧ 2 ≤ k ∧ c.length ≤ 2 ^ k ∧ 2 ^ k ≤ c.length + (c.length + 1) / 2 ∧ ∀ (w' : V) (c' : G.Walk w' w'), c'.IsCycle → 4 ≤ c'.length → c.length ≤ c'.length)) ∨ (∃ (w : V) (c : G.Walk w w) (k : ℕ) (U : Finset ℕ) (z : ℕ → V), c.IsCycle ∧ 2 ≤ k ∧ c.length < 2 ^ k ∧ 2 ^ k < 2 * c.length ∧ U.card = 2 ^ k - c.length ∧ (∀ i ∈ U, i < c.length) ∧ (∀ i ∈ U, ∀ j ∈ U, z i = z j → i = j) ∧ (∀ i ∈ U, (∀ n, n ≤ c.length → z i ≠ c.getVert n) ∧ G.Adj (c.getVert i) (z i) ∧ G.Adj (z i) (c.getVert ((i + 1) % c.length)))) ∨ (∃ (w : V) (c : G.Walk w w) (k i : ℕ) (q : G.Walk (c.getVert i) w), c.IsCycle ∧ q.IsPath ∧ 2 ≤ k ∧ i < c.length ∧ i + q.length = 2 ^ k ∧ ∀ n, 0 < n → n < q.length → q.getVert n ∉ c.support) ∨ (∃v:V,((G.neighborFinset v×ˢFinset.univ).filter (fun p=>G.Adj p.1 p.2)).card-((G.neighborFinset v×ˢG.neighborFinset v).filter (fun p=>G.Adj p.1 p.2)).card>Fintype.card V-1)) → ∃ (k : ℕ) (v : V) (c : G.Walk v v), 2 ≤ k ∧ c.IsCycle ∧ c.length = 2 ^ k
+  ∀ (V : Type) (G : SimpleGraph V) [Fintype V] [DecidableRel G.Adj], 3 ≤ G.minDegree → ((∀ u v : V, G.edist u v ≤ 3) ∨ (∃ x a b : V, G.degree x = 3 ∧ G.Adj x a ∧ G.Adj x b ∧ a ≠ b ∧ (∃ t : V, t ≠ b ∧ G.Adj x t ∧ G.Adj a t) ∧ (∃ s : V, s ≠ a ∧ G.Adj x s ∧ G.Adj b s)) ∨ (∃ v : V, 3 ≤ G.degree v ∧ ∀ a b : V, G.Adj v a → G.Adj v b → a ≠ b → G.Adj a b) ∨ (∃ v : V, ((G.neighborFinset v).filter (fun a => 2 ≤ ((G.neighborFinset v).filter (fun b => G.Adj a b)).card)).card > 0) ∨ (4 ≤ G.minDegree ∧ ∀ v a b c : V, G.Adj v a → G.Adj v b → G.Adj v c → a ≠ b → a ≠ c → b ≠ c → G.Adj a b ∨ G.Adj a c ∨ G.Adj b c) ∨ (∃ (v : V) (m : ℕ), 3 ≤ m ∧ 2 * m - 1 ≤ G.degree v ∧ ∀ f : Fin m → V, (∀ i, G.Adj v (f i)) → (∀ i j, f i = f j → i = j) → ∃ i j, i ≠ j ∧ G.Adj (f i) (f j)) ∨ ((∀ v a b c : V, G.Adj v a → G.Adj v b → G.Adj v c → a ≠ b → a ≠ c → b ≠ c → G.Adj a b ∨ G.Adj a c ∨ G.Adj b c) ∧ (∃ (w : V) (c : G.Walk w w) (k : ℕ), c.IsCycle ∧ 4 ≤ c.length ∧ 2 ≤ k ∧ c.length ≤ 2 ^ k ∧ 2 ^ k ≤ c.length + (c.length + 1) / 2 ∧ ∀ (w' : V) (c' : G.Walk w' w'), c'.IsCycle → 4 ≤ c'.length → c.length ≤ c'.length)) ∨ (∃ (w : V) (c : G.Walk w w) (k : ℕ) (U : Finset ℕ) (z : ℕ → V), c.IsCycle ∧ 2 ≤ k ∧ c.length < 2 ^ k ∧ 2 ^ k < 2 * c.length ∧ U.card = 2 ^ k - c.length ∧ (∀ i ∈ U, i < c.length) ∧ (∀ i ∈ U, ∀ j ∈ U, z i = z j → i = j) ∧ (∀ i ∈ U, (∀ n, n ≤ c.length → z i ≠ c.getVert n) ∧ G.Adj (c.getVert i) (z i) ∧ G.Adj (z i) (c.getVert ((i + 1) % c.length)))) ∨ (∃ (w : V) (c : G.Walk w w) (k i : ℕ) (q : G.Walk (c.getVert i) w), c.IsCycle ∧ q.IsPath ∧ 2 ≤ k ∧ i < c.length ∧ i + q.length = 2 ^ k ∧ (2 ^ k < c.length ∨ 1 < q.length) ∧ ∀ n, 0 < n → n < q.length → q.getVert n ∉ c.support) ∨ (∃v:V,((G.neighborFinset v×ˢFinset.univ).filter (fun p=>G.Adj p.1 p.2)).card-((G.neighborFinset v×ˢG.neighborFinset v).filter (fun p=>G.Adj p.1 p.2)).card>Fintype.card V-1)) → ∃ (k : ℕ) (v : V) (c : G.Walk v v), 2 ≤ k ∧ c.IsCycle ∧ c.length = 2 ^ k
 
 def H2 : Prop :=
- ∀ (V:Type) (G:SimpleGraph V) [Fintype V] [DecidableRel G.Adj],3 ≤ G.minDegree→(∀ (a:V) (S:Set V),a ∈ S→(∃ x ∈ S,x ≠ a)→(∃ y:V,y ∉ S)→∃ x ∈ S,x ≠ a ∧ ∃ y ∉ S,G.Adj x y)→¬ (∀ u v:V,∃ p:G.Walk u v,p.length ≤ 2)→¬ ((∀ u v:V,G.edist u v ≤ 3) ∨ (∃ x a b:V,G.degree x=3 ∧ G.Adj x a ∧ G.Adj x b ∧ a ≠ b ∧ (∃ t:V,t ≠ b ∧ G.Adj x t ∧ G.Adj a t) ∧ (∃ s:V,s ≠ a ∧ G.Adj x s ∧ G.Adj b s)) ∨ (∃ v:V,3 ≤ G.degree v ∧ ∀ a b:V,G.Adj v a→G.Adj v b→a ≠ b→G.Adj a b) ∨ (∃ v : V, ((G.neighborFinset v).filter (fun a => 2 ≤ ((G.neighborFinset v).filter (fun b => G.Adj a b)).card)).card > 0) ∨ (4 ≤ G.minDegree ∧ ∀ v a b c:V,G.Adj v a→G.Adj v b→G.Adj v c→a ≠ b→a ≠ c→b ≠ c→G.Adj a b ∨ G.Adj a c ∨ G.Adj b c) ∨ (∃ (v:V) (m:ℕ),3 ≤ m ∧ 2 * m - 1 ≤ G.degree v ∧ ∀ f:Fin m→V,(∀ i,G.Adj v (f i))→(∀ i j,f i=f j→i=j)→∃ i j,i ≠ j ∧ G.Adj (f i) (f j)) ∨ ((∀ v a b c:V,G.Adj v a→G.Adj v b→G.Adj v c→a ≠ b→a ≠ c→b ≠ c→G.Adj a b ∨ G.Adj a c ∨ G.Adj b c) ∧ (∃ (w:V) (c:G.Walk w w) (k:ℕ),c.IsCycle ∧ 4 ≤ c.length ∧ 2 ≤ k ∧ c.length ≤ 2 ^ k ∧ 2 ^ k ≤ c.length + (c.length + 1) / 2 ∧ ∀ (w':V) (c':G.Walk w' w'),c'.IsCycle→4 ≤ c'.length→c.length ≤ c'.length)) ∨ (∃ (w:V) (c:G.Walk w w) (k:ℕ) (U:Finset ℕ) (z:ℕ→V),c.IsCycle ∧ 2 ≤ k ∧ c.length < 2 ^ k ∧ 2 ^ k < 2 * c.length ∧ U.card=2 ^ k - c.length ∧ (∀ i ∈ U,i < c.length) ∧ (∀ i ∈ U,∀ j ∈ U,z i=z j→i=j) ∧ (∀ i ∈ U,(∀ n,n ≤ c.length→z i ≠ c.getVert n) ∧ G.Adj (c.getVert i) (z i) ∧ G.Adj (z i) (c.getVert ((i + 1) % c.length)))) ∨ (∃ (w:V) (c:G.Walk w w) (k i:ℕ) (q:G.Walk (c.getVert i) w),c.IsCycle ∧ q.IsPath ∧ 2 ≤ k ∧ i < c.length ∧ i + q.length=2 ^ k ∧ ∀ n,0 < n→n < q.length→q.getVert n ∉ c.support) ∨ (∃v:V,((G.neighborFinset v×ˢFinset.univ).filter (fun p=>G.Adj p.1 p.2)).card-((G.neighborFinset v×ˢG.neighborFinset v).filter (fun p=>G.Adj p.1 p.2)).card>Fintype.card V-1))→∃ (k:ℕ) (v:V) (c:G.Walk v v),2 ≤ k ∧ c.IsCycle ∧ c.length=2 ^ k
+ ∀ (V:Type) (G:SimpleGraph V) [Fintype V] [DecidableRel G.Adj],3 ≤ G.minDegree→(∀ (a:V) (S:Set V),a ∈ S→(∃ x ∈ S,x ≠ a)→(∃ y:V,y ∉ S)→∃ x ∈ S,x ≠ a ∧ ∃ y ∉ S,G.Adj x y)→¬ (∀ u v:V,∃ p:G.Walk u v,p.length ≤ 2)→¬ ((∀ u v:V,G.edist u v ≤ 3) ∨ (∃ x a b:V,G.degree x=3 ∧ G.Adj x a ∧ G.Adj x b ∧ a ≠ b ∧ (∃ t:V,t ≠ b ∧ G.Adj x t ∧ G.Adj a t) ∧ (∃ s:V,s ≠ a ∧ G.Adj x s ∧ G.Adj b s)) ∨ (∃ v:V,3 ≤ G.degree v ∧ ∀ a b:V,G.Adj v a→G.Adj v b→a ≠ b→G.Adj a b) ∨ (∃ v : V, ((G.neighborFinset v).filter (fun a => 2 ≤ ((G.neighborFinset v).filter (fun b => G.Adj a b)).card)).card > 0) ∨ (4 ≤ G.minDegree ∧ ∀ v a b c:V,G.Adj v a→G.Adj v b→G.Adj v c→a ≠ b→a ≠ c→b ≠ c→G.Adj a b ∨ G.Adj a c ∨ G.Adj b c) ∨ (∃ (v:V) (m:ℕ),3 ≤ m ∧ 2 * m - 1 ≤ G.degree v ∧ ∀ f:Fin m→V,(∀ i,G.Adj v (f i))→(∀ i j,f i=f j→i=j)→∃ i j,i ≠ j ∧ G.Adj (f i) (f j)) ∨ ((∀ v a b c:V,G.Adj v a→G.Adj v b→G.Adj v c→a ≠ b→a ≠ c→b ≠ c→G.Adj a b ∨ G.Adj a c ∨ G.Adj b c) ∧ (∃ (w:V) (c:G.Walk w w) (k:ℕ),c.IsCycle ∧ 4 ≤ c.length ∧ 2 ≤ k ∧ c.length ≤ 2 ^ k ∧ 2 ^ k ≤ c.length + (c.length + 1) / 2 ∧ ∀ (w':V) (c':G.Walk w' w'),c'.IsCycle→4 ≤ c'.length→c.length ≤ c'.length)) ∨ (∃ (w:V) (c:G.Walk w w) (k:ℕ) (U:Finset ℕ) (z:ℕ→V),c.IsCycle ∧ 2 ≤ k ∧ c.length < 2 ^ k ∧ 2 ^ k < 2 * c.length ∧ U.card=2 ^ k - c.length ∧ (∀ i ∈ U,i < c.length) ∧ (∀ i ∈ U,∀ j ∈ U,z i=z j→i=j) ∧ (∀ i ∈ U,(∀ n,n ≤ c.length→z i ≠ c.getVert n) ∧ G.Adj (c.getVert i) (z i) ∧ G.Adj (z i) (c.getVert ((i + 1) % c.length)))) ∨ (∃ (w:V) (c:G.Walk w w) (k i:ℕ) (q:G.Walk (c.getVert i) w),c.IsCycle ∧ q.IsPath ∧ 2 ≤ k ∧ i < c.length ∧ i + q.length=2 ^ k∧(2 ^ k<c.length∨1<q.length)∧∀ n,0 < n→n < q.length→q.getVert n ∉ c.support) ∨ (∃v:V,((G.neighborFinset v×ˢFinset.univ).filter (fun p=>G.Adj p.1 p.2)).card-((G.neighborFinset v×ˢG.neighborFinset v).filter (fun p=>G.Adj p.1 p.2)).card>Fintype.card V-1))→∃ (k:ℕ) (v:V) (c:G.Walk v v),2 ≤ k ∧ c.IsCycle ∧ c.length=2 ^ k
 
 theorem degree_four_diameter_three
     {V : Type} (G : SimpleGraph V) [Fintype V] [DecidableRel G.Adj]
@@ -5605,7 +5620,7 @@ theorem degree_or_triangles : H1 := by
       ⟨v, hv, hclique⟩ | ⟨v, hfork⟩ | ⟨h4, hclaw⟩ | ⟨v, m, hm, hdegv, hdense⟩ |
       ⟨hclaw, w, c, k, hc, hs4, hk, hle, hwindow, hshortest⟩ |
       ⟨w, c, k, U, z, hc, hk, hle, hroom, hcard, hU, hzinj, hz⟩ |
-      ⟨w, c, k, i, q, hc, hq, hk, hi, hlen, hoff⟩ | ⟨v, hpigeon⟩
+      ⟨w, c, k, i, q, hc, hq, hk, hi, hlen, hproper, hoff⟩ | ⟨v, hpigeon⟩
   · exact edist_le_three G hmin hdist
   · obtain ⟨w, c, hc, hlen⟩ :=
       c4_of_degree_three_two_triangles hx hxa hxb hab ht hs
@@ -5619,7 +5634,7 @@ theorem degree_or_triangles : H1 := by
     exact ⟨2, w, c, by decide, hc, by rw [hlen]; decide⟩
   · exact cycle_of_claw_free_short_cycle hmin hclaw c hc k hk hs4 hle hwindow hshortest
   · exact cycle_of_private_apexes c hc k hk (le_of_lt hle) hroom U z hcard hU hzinj hz
-  · exact cycle_of_one_ear c hc k i hk hi q hq hlen hoff
+  · exact cycle_of_one_ear c hc k i hk hi q hq hlen hproper hoff
   · obtain ⟨w, c, hc, hlen⟩ := c4_of_outside_pigeon hpigeon
     exact ⟨2, w, c, by decide, hc, by rw [hlen]; decide⟩
 
@@ -5660,6 +5675,7 @@ theorem main : H1 → H2 → OMA.R_Erdos64_erdos_64_R3_H1_R3.H2 := by
             G.Adj (z i) (c.getVert ((i + 1) % c.length)))) ∨
         (∃ (w : V) (c : G.Walk w w) (k i : ℕ) (q : G.Walk (c.getVert i) w),
           c.IsCycle ∧ q.IsPath ∧ 2 ≤ k ∧ i < c.length ∧ i + q.length = 2 ^ k ∧
+          (2 ^ k < c.length ∨ 1 < q.length) ∧
           ∀ n, 0 < n → n < q.length → q.getVert n ∉ c.support) ∨
         (∃ v : V,
           ((G.neighborFinset v ×ˢ Finset.univ).filter (fun p => G.Adj p.1 p.2)).card -
