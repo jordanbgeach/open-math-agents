@@ -5,9 +5,8 @@ import Mathlib.Combinatorics.SimpleGraph.Paths
 import Mathlib.Order.Lattice.Nat
 import Mathlib.Data.Nat.ModEq
 import Mathlib.Algebra.Order.BigOperators.Group.Finset
-/-! Pairwise distance at most 3 forces a 4-cycle or an 8-cycle. The minimum
-degree 4 case is Temeller's theorem, formalized by David I. Goldstick
-under the Apache-2.0 license (https://github.com/innov8ion/erdos64-diam3). -/
+/-! Temeller degree 4 at diameter 3, David I. Goldstick, Apache-2.0
+(https://github.com/innov8ion/erdos64-diam3). -/
 namespace OMA.R_Erdos64_erdos_64_R3_H1_R3_H2_R1
 private def bit (m i:Nat):Bool:=Nat.land m (Nat.shiftLeft 1 (i%6)) != 0
 private def lowest (m:Nat):Nat:=Nat.land m (Nat.xor m (m-1))
@@ -98,15 +97,11 @@ private def loopFo (k fe free:Nat):Bool :=
   match k with
  |0=>true
  |k+1=>loopAe 64 fe (embed 6 free k 0) && loopFo k fe free
-private def loopFe (k:Nat):Bool :=
-  match k with
- |0=>true
- |k+1 =>
-    let free:=Nat.xor 63 (banF k)
-    loopFo (Nat.shiftLeft 1 (popc 6 free 0)) k free && loopFe k
-
-
-
+private def foAt (k:Nat):Bool:=
+ let free:=Nat.xor 63 (banF k)
+ loopFo (Nat.shiftLeft 1 (popc 6 free 0)) k free
+private def loopFe (k:Nat):Bool:=match k with|0=>true|k+1=>foAt k && loopFe k
+private def seg (s n:Nat):Bool:=match n with|0=>true|n+1=>foAt (s+n) && seg s n
 open SimpleGraph
 private abbrev nbh {V:Type*} [Fintype V] (G:SimpleGraph V) [DecidableRel G.Adj] (v:V) :=
   G.neighborFinset v
@@ -114,7 +109,6 @@ private abbrev mNb {V:Type*} [Fintype V] (G:SimpleGraph V) [DecidableRel G.Adj] 
   mem_neighborFinset G v w
 section Helpers
 variable {V:Type*} {G:SimpleGraph V}
-
 private lemma e4 {v0 v1 v2 v3:V}
   (h01:G.Adj v0 v1) (h12:G.Adj v1 v2) (h23:G.Adj v2 v3) (h30:G.Adj v3 v0)
   (h02:v0≠v2) (h13:v1≠v3) :
@@ -130,7 +124,6 @@ private lemma e4 {v0 v1 v2 v3:V}
  refine ⟨⟨?_⟩,by simp [c],?_⟩
  · simp [c,Walk.edges,h01',h01'.symm,h12',h23',h30',h30'.symm,h02,h02.symm,h13]
  · simp [c,Walk.support,h01'.symm,h12',h23',h30',h02.symm,h13]
-
 private lemma e8 {v0 v1 v2 v3 v4 v5 v6 v7:V}
   (h01:G.Adj v0 v1) (h12:G.Adj v1 v2) (h23:G.Adj v2 v3) (h34:G.Adj v3 v4)
   (h45:G.Adj v4 v5) (h56:G.Adj v5 v6) (h67:G.Adj v6 v7) (h70:G.Adj v7 v0)
@@ -165,7 +158,6 @@ private lemma e8 {v0 v1 v2 v3 v4 v5 v6 v7:V}
     h23',h24,h25,h26,h27,
     h34',h35,h36,h37,
     h45',h46,h47,h56',h57,h67']
-
 private lemma eq_of_common_neighbors
   (hno4:¬ ∃ (v:V) (c:G.Walk v v),c.IsCycle/\c.length=4)
   {x y w1 w2:V} (hxy:x≠y)
@@ -173,7 +165,6 @@ private lemma eq_of_common_neighbors
   w1=w2:=by
  by_contra h12
  exact hno4 (e4 hx1 hy1.symm hy2 hx2.symm hxy h12)
-
 private lemma exists_short_path {x y:V} (hxy:x≠y) (hd:G.edist x y<=3) :
   G.Adj x y \/
   (∃ w:V,G.Adj x w/\G.Adj w y) \/
@@ -203,7 +194,6 @@ private lemma exists_short_path {x y:V} (hxy:x≠y) (hd:G.edist x y<=3) :
    |cons _ _ =>
      simp only [Walk.length_cons] at hlen
      omega
-
 private lemma le_card_sdiff_add_card {α:Type*} [DecidableEq α] (s t:Finset α) :
   s.card<=(s \ t).card+t.card:=by
  calc s.card<=((s \ t) ∪ t).card:=Finset.card_le_card (fun a ha=>by
@@ -211,11 +201,9 @@ private lemma le_card_sdiff_add_card {α:Type*} [DecidableEq α] (s t:Finset α)
     · exact Finset.mem_union_right _ h
     · exact Finset.mem_union_left _ (Finset.mem_sdiff.mpr ⟨ha,h⟩))
   _<=(s \ t).card+t.card:=Finset.card_union_le _ _
-
 private lemma exists_two_of_two_le_card {α:Type*} {s:Finset α} (h:2<=s.card) :
   ∃ a∈s,∃ b∈s,a≠b :=
  Finset.one_lt_card.mp (by omega)
-
 private lemma star_of_pairwise_share_coord {α:Type*} [Nonempty α] (R:α->α->Prop)
   (h:∀ a1 b1 a2 b2,R a1 b1->R a2 b2->a1=a2\/b1=b2) :
   (∃ a0,∀ a b,R a b->a=a0)\/(∃ b0,∀ a b,R a b->b=b0):=by
@@ -239,7 +227,6 @@ private lemma star_of_pairwise_share_coord {α:Type*} [Nonempty α] (R:α->α->P
 end Helpers
 section Case1
 variable {V:Type*} [Fintype V] [DecidableEq V] {G:SimpleGraph V} [DecidableRel G.Adj]
-
 private lemma case1_all_edges_in_triangle
   [Nonempty V]
   (hdeg:∀ v:V,4<=G.degree v)
@@ -406,7 +393,6 @@ private lemma case1_all_edges_in_triangle
 end Case1
 section Case2
 variable {V:Type*} [Fintype V] [DecidableEq V] {G:SimpleGraph V} [DecidableRel G.Adj]
-
 private lemma case2_oriented
   (hdiam:∀ x y:V,G.edist x y<=3)
   (hno4:¬ ∃ (v:V) (c:G.Walk v v),c.IsCycle/\c.length=4)
@@ -2233,7 +2219,6 @@ private lemma case2_oriented
       hpy1.1.ne.symm,hy12,hw2y1.symm,hx2y1.symm,
       hpy2.1.ne,hbw2,hbx2,
       hw2y2.ne.symm,hx2y2.symm,hx2w2.ne.symm]
-
 private lemma case2_edge_of_degrees
   (hdiam:∀ x y:V,G.edist x y<=3)
   (hno4:¬ ∃ (v:V) (c:G.Walk v v),c.IsCycle/\c.length=4)
@@ -2330,7 +2315,6 @@ private lemma case2_edge_of_degrees
      obtain ⟨bstar,hbstar⟩:=Finset.card_pos.mp hB_pos
      exact case2_oriented hdiam hno4 hno8 huv hdu hdv hdegA hdegB hnotri bstar hbstar
       (fun a ha b hb z hzA hzB=>(hb0B (hb0 a b ⟨ha,hb,z,hzA,hzB⟩▸hb)).elim)
-
 private lemma case2_edge_not_in_triangle
   (hdiam:∀ x y:V,G.edist x y<=3)
   (hno4:¬ ∃ (v:V) (c:G.Walk v v),c.IsCycle/\c.length=4)
@@ -2357,7 +2341,6 @@ private lemma case2_edge_not_in_triangle
 end Case2
 section MainTheorems
 variable {V:Type*} [Fintype V]
-
 theorem cyc48
   (G:SimpleGraph V) [DecidableRel G.Adj]
   (hmin:G.minDegree >= 4)
@@ -2596,7 +2579,6 @@ private lemma c4_of_claw_free_degree_ge_five {V:Type} {G:SimpleGraph V}
      (Finset.mem_union_left _ (Finset.mem_insert_of_mem (Finset.mem_filter.mpr ⟨hzS,h⟩)))
    exact False.elim (claw_false hclaw (hvS hx) (hvS hyS) (hvS hzS) hyx.symm hzx.symm hzy.symm
     hnxy hnxz hnyz)
-
 private lemma nbhd_matching {V:Type} {G:SimpleGraph V}
   [Fintype V] [DecidableEq V] [DecidableRel G.Adj]
   (hclaw:∀ v a b c:V,G.Adj v a->G.Adj v b->G.Adj v c ->
@@ -2880,7 +2862,6 @@ private lemma exists_detour_list {V:Type} {G:SimpleGraph V}
         · exact Or.inl ⟨i,le_trans hi (by omega),hzi⟩
         · exact Or.inr ⟨i,lt_of_lt_of_le hi (by rw [hndet]),hzi⟩
       · exact Or.inl ⟨n+1,le_rfl,rfl⟩
-
 private lemma walk_between_indices {V:Type} {G:SimpleGraph V} {s t:V}
   (p:G.Walk s t) {i j:ℕ} (hij:i<=j) (hj:j<=p.length) :
   ∃ q:G.Walk (p.getVert i) (p.getVert j),q.length=j-i /\
@@ -2901,7 +2882,6 @@ private lemma walk_between_indices {V:Type} {G:SimpleGraph V} {s t:V}
     rw [Walk.length_copy,Walk.take_length,Walk.drop_length] at hn
     omega
    rw [Nat.min_eq_right hn']
-
 theorem claw4
   {V:Type} {G:SimpleGraph V} [Fintype V] [DecidableEq V] [DecidableRel G.Adj]
   (hmin:4<=G.minDegree)
@@ -3702,7 +3682,6 @@ theorem claw4
         omega
        exact ⟨k,t,w.append close,hk2,
         hwpath.isCycle_append hclose hdis (Or.inl (by rw [hlenw]; omega)),htot⟩
-
 private lemma isCycle_of_path_edge
   {V:Type} {G:SimpleGraph V}
   {u v:V} (q:G.Walk u v) (hpath:q.IsPath) (hback:G.Adj v u)
@@ -3721,7 +3700,6 @@ private lemma isCycle_of_path_edge
   rw [<- hcons,List.nodup_cons] at hnodup
   exact hnodup.1 (hzret▸hzq)
  exact hpath.isCycle_append hret hdis (Or.inl hlen)
-
 private lemma isPath_on_cycle
   {V:Type} {G:SimpleGraph V} {s:V} (c:G.Walk s s) (hc:c.IsCycle)
   {i j:ℕ} (hij:i<=j) (hj:j<=c.length-1) :
@@ -3748,7 +3726,6 @@ private lemma isPath_on_cycle
   (by rw [Set.mem_ofPred]; omega)
   (by rw [Set.mem_ofPred]; omega) hceq
  exact Fin.ext (show a.val=b.val by omega)
-
 private lemma range_filter_mem_card (U:Finset ℕ) (n:ℕ) (hU:∀ i∈U,i<n) :
   ((List.range n).filter (fun i=>decide (i∈U))).length=U.card:=by
  classical
@@ -3785,7 +3762,6 @@ private lemma range_filter_mem_card (U:Finset ℕ) (n:ℕ) (hU:∀ i∈U,i<n) :
      have hfilter:(([n]:List ℕ).filter (fun i=>decide (i∈U))).length=0:=by simp [hn]
      rw [herase]
      omega
-
 private lemma exists_selective_prefix
   {V:Type} {G:SimpleGraph V}
   (vert apex:ℕ->V) (expand:ℕ->Bool) (n:ℕ)
@@ -3908,7 +3884,6 @@ private lemma exists_selective_prefix
          · exact Or.inl ⟨i,Nat.le_succ_of_le hi,hzi⟩
          · exact Or.inr ⟨i,Nat.lt_succ_of_lt hi,hex,hzi⟩
        · exact Or.inl ⟨n+1,le_rfl,hz⟩
-
 private lemma longPath_on_cycle
   {V:Type} {G:SimpleGraph V} {s:V} (c:G.Walk s s) (hc:c.IsCycle)
   {i:ℕ} (hi:i+2<=c.length-1) :
@@ -3989,7 +3964,6 @@ private lemma longPath_on_cycle
   (by rw [Set.mem_ofPred]; exact hidx_le a.val ha_le)
   (by rw [Set.mem_ofPred]; exact hidx_le b.val hb_le) hvidx
  exact Fin.ext (hidx_inj heqidx)
-
 private lemma isCycle_of_path_apex
   {V:Type} {G:SimpleGraph V}
   {u v z:V} (q:G.Walk u v) (hpath:q.IsPath) (hlen:0<q.length)
@@ -4029,7 +4003,6 @@ private lemma isCycle_of_path_apex
  exact hpath.isCycle_append hret hdis (Or.inr (by
   rw [Walk.length_cons,Walk.length_cons,Walk.length_nil]
   omega))
-
 theorem clawS
   {V:Type} {G:SimpleGraph V} [Fintype V] [DecidableEq V] [DecidableRel G.Adj]
   (hmin:3<=G.minDegree)
@@ -4876,7 +4849,6 @@ theorem wedge4
  have hvc:G.Adj v c:=(mNb G v c).mp (Finset.mem_filter.mp hc).1
  have hva:G.Adj v a:=(mNb G v a).mp haN
  exact e4 hbA.symm hcA hvc.symm hvb hbc.symm hva.ne.symm
-
 theorem oneEar
   {V:Type} {G:SimpleGraph V} [DecidableRel G.Adj]
   {w0:V} (c:G.Walk w0 w0) (hc:c.IsCycle) (k i:ℕ)
@@ -5115,7 +5087,6 @@ private lemma fewN
    ({a,b}:Finset V).card<=({b}:Finset V).card+1:=Finset.card_insert_le _ _
    _=2:=by simp
  omega
-
 theorem cyc7
   {V:Type} (G:SimpleGraph V) [Fintype V] [DecidableRel G.Adj]
   (hmin:3<=G.minDegree)
@@ -6195,7 +6166,6 @@ theorem cyc7
                 · exact (h16 (hj.symm▸hxadj)).elim
                exact (fewN
                 (hmin.trans (G.minDegree_le_degree _)) hsub).elim
-
 theorem cyc8n
   {V:Type} (G:SimpleGraph V) [Fintype V] [DecidableRel G.Adj]
   (hmin:3<=G.minDegree)
@@ -8562,6 +8532,10 @@ private lemma take4 (S:Finset (Fin 11)) (hS:4<=S.card) :
   have hd3:=Finset.mem_erase.mp hd2.2
   exact ⟨a,b,c,d,Finset.mem_of_subset ht ha,Finset.mem_of_subset ht hb,Finset.mem_of_subset ht hc,
     Finset.mem_of_subset ht hd3.2,hab,hac,hd3.1.symm,hbc,hd2.1.symm,hd1.1.symm⟩
+private lemma longC {V:Type} (G:SimpleGraph V)
+ (h:¬ ∀ (w:V) (c:G.Walk w w),c.IsCycle->c.length<=10):
+ ∃ (w:V) (c:G.Walk w w),c.IsCycle/\¬ c.length<=10:=by
+ by_contra g; exact h fun w c hc=>by by_contra hle; exact g ⟨w,c,hc,hle⟩
 theorem cyc11 {V:Type} (G:SimpleGraph V) [Fintype V] [DecidableRel G.Adj]
   (hmin:3<=G.minDegree) (hcard:Fintype.card V<=11) :
   ∃ (k:ℕ) (v:V) (c:G.Walk v v),2<=k/\c.IsCycle/\c.length=2^k:=by
@@ -8569,13 +8543,7 @@ theorem cyc11 {V:Type} (G:SimpleGraph V) [Fintype V] [DecidableRel G.Adj]
  haveI:DecidableEq V:=Classical.typeDecidableEq V
  by_cases hshort:∀ (w:V) (c:G.Walk w w),c.IsCycle->c.length<=10
  · exact cyc10 G hmin hshort
- · have hex:∃ (w:V) (c:G.Walk w w),c.IsCycle/\¬ c.length<=10:=by
-    by_contra h
-    apply hshort
-    intro w c hc
-    by_contra hle
-    exact h ⟨w,c,hc,hle⟩
-   obtain ⟨w,c,hc,hgt⟩:=hex
+ · obtain ⟨w,c,hc,hgt⟩:=longC G hshort
    have hlen_le:c.length<=Fintype.card V:=by
     have hsup:c.support.dropLast.toFinset.card=c.length:=by
      rw [List.toFinset_card_of_nodup hc.nodup_dropLast_support,List.length_dropLast,c.length_support]
@@ -8825,7 +8793,7 @@ private lemma xor63_lt (a:Fin 64):Nat.xor 63 a.val<64:=by revert a; decide
 private lemma predFe (n:Nat) (h:loopFe (n+1)=true) :
     loopFo (Nat.shiftLeft 1 (popc 6 (Nat.xor 63 (banF n)) 0)) n (Nat.xor 63 (banF n))=true ∧
       loopFe n=true:=by
-  unfold loopFe at h
+  unfold loopFe foAt at h
   simpa using h
 private lemma predFo (k fe free:Nat) (h:loopFo (k+1) fe free=true) :
     loopAe 64 fe (embed 6 free k 0)=true∧loopFo k fe free=true:=by
@@ -9963,10 +9931,35 @@ private lemma apex12 {V:Type} (G:SimpleGraph V) [Fintype V] [DecidableRel G.Adj]
         (by simpa using N (r+1) 7) (ufresh (r+2)))
       (fun hch=>C4 (au r s0) ((au (r+1) s1).symm) (e (r+1) (r+2)) (ch h29 hch) (N r 1)
         ((ufresh (r+2)).symm))
+set_option maxHeartbeats 0 in
+set_option maxRecDepth 20000 in
+private lemma scanLo:loopFe 32=true:=by decide
+set_option maxHeartbeats 0 in
+set_option maxRecDepth 20000 in
+private lemma scanHi:seg 32 32=true:=by decide
+private lemma cat (s n:Nat):loopFe (s+n)=(seg s n && loopFe s):=by
+ induction n with
+  |zero => rw [Nat.add_zero, seg, Bool.true_and]
+  |succ n ih => rw [Nat.add_succ, loopFe, seg, ih, Bool.and_assoc]
+private lemma feOf:loopFe 64=true:=by rw [cat 32 32, scanHi, scanLo]; decide
+private lemma cyc12 {V:Type} (G:SimpleGraph V) [Fintype V] [DecidableRel G.Adj]
+ (hmin:3<=G.minDegree) (hcard:Fintype.card V<=12) :
+ ∃ (k:ℕ) (v:V) (c:G.Walk v v),2<=k/\c.IsCycle/\c.length=2^k:=by
+ by_cases h11:Fintype.card V<=11
+ · exact cyc11 G hmin h11
+ · have h12:Fintype.card V=12:=by omega
+   by_cases hshort:∀ (w:V) (c:G.Walk w w),c.IsCycle->c.length<=10
+   · exact cyc10 G hmin hshort
+   · obtain ⟨w,c,hc,hgt⟩:=longC G hshort
+     have hle:=by simpa [List.length_dropLast,c.length_support,h12] using
+      hc.nodup_dropLast_support.length_le_card
+     by_cases hlen:c.length=12
+     · exact ham12 G hmin h12 hc hlen feOf
+     · exact apex12 G hmin h12 hc (by omega)
 def H1 : Prop :=
- ∀ (V:Type) (G:SimpleGraph V) [Fintype V] [DecidableRel G.Adj],3≤G.minDegree → ((∀ u v:V,G.edist u v≤3)∨(∃ v:V,((nbh G v).filter (fun a=>2≤((nbh G v).filter (fun b=>G.Adj a b)).card)).card > 0)∨(4≤G.minDegree∧∀ v a b c:V,G.Adj v a → G.Adj v b → G.Adj v c → a≠b → a≠c → b≠c → G.Adj a b∨G.Adj a c∨G.Adj b c)∨((∀ v a b c:V,G.Adj v a → G.Adj v b → G.Adj v c → a≠b → a≠c → b≠c → G.Adj a b∨G.Adj a c∨G.Adj b c)∧(∃ (w:V) (c:G.Walk w w) (k:ℕ),c.IsCycle∧4≤c.length∧2≤k∧c.length≤2^k∧2^k≤c.length+(c.length+1)/2∧∀ (w':V) (c':G.Walk w' w'),c'.IsCycle → 4≤c'.length → c.length≤c'.length))∨(∃ (w:V) (c:G.Walk w w) (k:ℕ) (U:Finset ℕ) (z:ℕ → V),c.IsCycle∧2≤k∧c.length<2^k∧2^k < 2*c.length∧U.card=2^k-c.length∧(∀ i∈U,i < c.length)∧(∀ i∈U,∀ j∈U,z i=z j → i=j)∧(∀ i∈U,(∀ n,n≤c.length → z i≠c.getVert n)∧G.Adj (c.getVert i) (z i)∧G.Adj (z i) (c.getVert ((i+1)%c.length))))∨(∃ (w:V) (c:G.Walk w w) (k i:ℕ) (q:G.Walk (c.getVert i) w),c.IsCycle∧q.IsPath∧2≤k∧i < c.length∧i+q.length=2^k∧(2^k < c.length∨1 < q.length)∧∀ n,0 < n → n < q.length → q.getVert n∉c.support)∨(∃v:V,((nbh G v×ˢFinset.univ).filter (fun p=>G.Adj p.1 p.2)).card-((nbh G v×ˢnbh G v).filter (fun p=>G.Adj p.1 p.2)).card>Fintype.card V-1)∨(∀ (w:V) (c:G.Walk w w),c.IsCycle → c.length≤10)∨(Fintype.card V≤11)) → ∃ (k:ℕ) (v:V) (c:G.Walk v v),2≤k∧c.IsCycle∧c.length=2^k
+ ∀ (V:Type) (G:SimpleGraph V) [Fintype V] [DecidableRel G.Adj],3≤G.minDegree → ((∀ u v:V,G.edist u v≤3)∨(∃ v:V,((nbh G v).filter (fun a=>2≤((nbh G v).filter (fun b=>G.Adj a b)).card)).card > 0)∨(4≤G.minDegree∧∀ v a b c:V,G.Adj v a → G.Adj v b → G.Adj v c → a≠b → a≠c → b≠c → G.Adj a b∨G.Adj a c∨G.Adj b c)∨((∀ v a b c:V,G.Adj v a → G.Adj v b → G.Adj v c → a≠b → a≠c → b≠c → G.Adj a b∨G.Adj a c∨G.Adj b c)∧(∃ (w:V) (c:G.Walk w w) (k:ℕ),c.IsCycle∧4≤c.length∧2≤k∧c.length≤2^k∧2^k≤c.length+(c.length+1)/2∧∀ (w':V) (c':G.Walk w' w'),c'.IsCycle → 4≤c'.length → c.length≤c'.length))∨(∃ (w:V) (c:G.Walk w w) (k:ℕ) (U:Finset ℕ) (z:ℕ → V),c.IsCycle∧2≤k∧c.length<2^k∧2^k < 2*c.length∧U.card=2^k-c.length∧(∀ i∈U,i < c.length)∧(∀ i∈U,∀ j∈U,z i=z j → i=j)∧(∀ i∈U,(∀ n,n≤c.length → z i≠c.getVert n)∧G.Adj (c.getVert i) (z i)∧G.Adj (z i) (c.getVert ((i+1)%c.length))))∨(∃ (w:V) (c:G.Walk w w) (k i:ℕ) (q:G.Walk (c.getVert i) w),c.IsCycle∧q.IsPath∧2≤k∧i < c.length∧i+q.length=2^k∧(2^k < c.length∨1 < q.length)∧∀ n,0 < n → n < q.length → q.getVert n∉c.support)∨(∃v:V,((nbh G v×ˢFinset.univ).filter (fun p=>G.Adj p.1 p.2)).card-((nbh G v×ˢnbh G v).filter (fun p=>G.Adj p.1 p.2)).card>Fintype.card V-1)∨(∀ (w:V) (c:G.Walk w w),c.IsCycle → c.length≤10)∨(Fintype.card V≤12)) → ∃ (k:ℕ) (v:V) (c:G.Walk v v),2≤k∧c.IsCycle∧c.length=2^k
 def H2 : Prop :=
- ∀ (V:Type) (G:SimpleGraph V) [Fintype V] [DecidableRel G.Adj],3≤G.minDegree→(∀ (a:V) (S:Set V),a∈S→(∃ x∈S,x≠a)→(∃ y:V,y∉S)→∃ x∈S,x≠a∧∃ y∉S,G.Adj x y)→¬ (∀ u v:V,∃ p:G.Walk u v,p.length≤2)→¬ ((∀ u v:V,G.edist u v≤3)∨(∃ v:V,((nbh G v).filter (fun a=>2≤((nbh G v).filter (fun b=>G.Adj a b)).card)).card > 0)∨(4≤G.minDegree∧∀ v a b c:V,G.Adj v a→G.Adj v b→G.Adj v c→a≠b→a≠c→b≠c→G.Adj a b∨G.Adj a c∨G.Adj b c)∨((∀ v a b c:V,G.Adj v a→G.Adj v b→G.Adj v c→a≠b→a≠c→b≠c→G.Adj a b∨G.Adj a c∨G.Adj b c)∧(∃ (w:V) (c:G.Walk w w) (k:ℕ),c.IsCycle∧4≤c.length∧2≤k∧c.length≤2^k∧2^k≤c.length+(c.length+1)/2∧∀ (w':V) (c':G.Walk w' w'),c'.IsCycle→4≤c'.length→c.length≤c'.length))∨(∃ (w:V) (c:G.Walk w w) (k:ℕ) (U:Finset ℕ) (z:ℕ→V),c.IsCycle∧2≤k∧c.length<2^k∧2^k < 2*c.length∧U.card=2^k-c.length∧(∀ i∈U,i < c.length)∧(∀ i∈U,∀ j∈U,z i=z j→i=j)∧(∀ i∈U,(∀ n,n≤c.length→z i≠c.getVert n)∧G.Adj (c.getVert i) (z i)∧G.Adj (z i) (c.getVert ((i+1)%c.length))))∨(∃ (w:V) (c:G.Walk w w) (k i:ℕ) (q:G.Walk (c.getVert i) w),c.IsCycle∧q.IsPath∧2≤k∧i < c.length∧i+q.length=2^k∧(2^k<c.length∨1<q.length)∧∀ n,0 < n→n < q.length→q.getVert n∉c.support)∨(∃v:V,((nbh G v×ˢFinset.univ).filter (fun p=>G.Adj p.1 p.2)).card-((nbh G v×ˢnbh G v).filter (fun p=>G.Adj p.1 p.2)).card>Fintype.card V-1)∨(∀(w:V)(c:G.Walk w w),c.IsCycle→c.length≤10)∨(Fintype.card V≤11))→∃ (k:ℕ) (v:V) (c:G.Walk v v),2≤k∧c.IsCycle∧c.length=2^k
+ ∀ (V:Type) (G:SimpleGraph V) [Fintype V] [DecidableRel G.Adj],3≤G.minDegree→(∀ (a:V) (S:Set V),a∈S→(∃ x∈S,x≠a)→(∃ y:V,y∉S)→∃ x∈S,x≠a∧∃ y∉S,G.Adj x y)→¬ (∀ u v:V,∃ p:G.Walk u v,p.length≤2)→¬ ((∀ u v:V,G.edist u v≤3)∨(∃ v:V,((nbh G v).filter (fun a=>2≤((nbh G v).filter (fun b=>G.Adj a b)).card)).card > 0)∨(4≤G.minDegree∧∀ v a b c:V,G.Adj v a→G.Adj v b→G.Adj v c→a≠b→a≠c→b≠c→G.Adj a b∨G.Adj a c∨G.Adj b c)∨((∀ v a b c:V,G.Adj v a→G.Adj v b→G.Adj v c→a≠b→a≠c→b≠c→G.Adj a b∨G.Adj a c∨G.Adj b c)∧(∃ (w:V) (c:G.Walk w w) (k:ℕ),c.IsCycle∧4≤c.length∧2≤k∧c.length≤2^k∧2^k≤c.length+(c.length+1)/2∧∀ (w':V) (c':G.Walk w' w'),c'.IsCycle→4≤c'.length→c.length≤c'.length))∨(∃ (w:V) (c:G.Walk w w) (k:ℕ) (U:Finset ℕ) (z:ℕ→V),c.IsCycle∧2≤k∧c.length<2^k∧2^k < 2*c.length∧U.card=2^k-c.length∧(∀ i∈U,i < c.length)∧(∀ i∈U,∀ j∈U,z i=z j→i=j)∧(∀ i∈U,(∀ n,n≤c.length→z i≠c.getVert n)∧G.Adj (c.getVert i) (z i)∧G.Adj (z i) (c.getVert ((i+1)%c.length))))∨(∃ (w:V) (c:G.Walk w w) (k i:ℕ) (q:G.Walk (c.getVert i) w),c.IsCycle∧q.IsPath∧2≤k∧i < c.length∧i+q.length=2^k∧(2^k<c.length∨1<q.length)∧∀ n,0 < n→n < q.length→q.getVert n∉c.support)∨(∃v:V,((nbh G v×ˢFinset.univ).filter (fun p=>G.Adj p.1 p.2)).card-((nbh G v×ˢnbh G v).filter (fun p=>G.Adj p.1 p.2)).card>Fintype.card V-1)∨(∀(w:V)(c:G.Walk w w),c.IsCycle→c.length≤10)∨(Fintype.card V≤12))→∃ (k:ℕ) (v:V) (c:G.Walk v v),2≤k∧c.IsCycle∧c.length=2^k
 theorem degree_four_diameter_three
     {V:Type} (G:SimpleGraph V) [Fintype V] [DecidableRel G.Adj]
     (hdeg:4<=G.minDegree) (hdist:∀ u v:V,G.edist u v<=3) :
@@ -9975,7 +9968,6 @@ theorem degree_four_diameter_three
     cyc48 G hdeg hdist
   · exact ⟨2,v,c,by decide,hc,by rw [hlen]; decide⟩
   · exact ⟨3,v,c,by decide,hc,by rw [hlen]; decide⟩
-
 theorem edist_le_three
     {V:Type} (G:SimpleGraph V) [Fintype V] [DecidableRel G.Adj]
     (hmin:3<=G.minDegree) (hdist:∀ u v:V,G.edist u v<=3) :
@@ -10031,44 +10023,12 @@ theorem degree_or_triangles:H1:=by
   · obtain ⟨w,c,hc,hlen⟩:=pigeon4 hpigeon
     exact ⟨2,w,c,by decide,hc,by rw [hlen]; decide⟩
   · exact cyc10 G hmin hshort
-  · exact cyc11 G hmin hcard
+  · exact cyc12 G hmin hcard
 theorem main : H1 → H2 → OMA.R_Erdos64_erdos_64_R3_H1_R3.H2 := by
   intro high rest V G _ _ hdeg hcut hfar
   classical
   by_cases hstrong :
-      (∀ u v:V,G.edist u v<=3) \/
-        (∃ v:V,((nbh G v).filter
-          (fun a=>2<=((nbh G v).filter (fun b=>G.Adj a b)).card)).card > 0) \/
-        (4<=G.minDegree /\
-          ∀ v a b c:V,G.Adj v a->G.Adj v b->G.Adj v c ->
-            a≠b->a≠c->b≠c ->
-            G.Adj a b\/G.Adj a c\/G.Adj b c) \/
-        ((∀ v a b c:V,G.Adj v a->G.Adj v b->G.Adj v c ->
-            a≠b->a≠c->b≠c ->
-            G.Adj a b\/G.Adj a c\/G.Adj b c) /\
-          (∃ (w:V) (c:G.Walk w w) (k:ℕ),c.IsCycle/\4<=c.length /\
-            2<=k/\c.length<=2^k /\
-            2^k<=c.length+(c.length+1)/2 /\
-            ∀ (w':V) (c':G.Walk w' w'),c'.IsCycle->4<=c'.length ->
-              c.length<=c'.length)) \/
-        (∃ (w:V) (c:G.Walk w w) (k:ℕ) (U:Finset ℕ) (z:ℕ->V),
-          c.IsCycle/\2<=k/\c.length<2^k/\2^k<2*c.length /\
-          U.card=2^k-c.length/\(∀ i∈U,i < c.length) /\
-          (∀ i∈U,∀ j∈U,z i=z j->i=j) /\
-          (∀ i∈U,(∀ n,n<=c.length->z i≠c.getVert n) /\
-            G.Adj (c.getVert i) (z i) /\
-            G.Adj (z i) (c.getVert ((i+1)%c.length)))) \/
-        (∃ (w:V) (c:G.Walk w w) (k i:ℕ) (q:G.Walk (c.getVert i) w),
-          c.IsCycle/\q.IsPath/\2<=k/\i<c.length/\i+q.length=2^k /\
-          (2^k < c.length\/1 < q.length) /\
-          ∀ n,0 < n->n < q.length->q.getVert n∉c.support) \/
-        (∃ v:V,
-          ((nbh G v ×ˢ Finset.univ).filter (fun p=>G.Adj p.1 p.2)).card -
-            ((nbh G v ×ˢ nbh G v).filter
-              (fun p=>G.Adj p.1 p.2)).card >
-          Fintype.card V-1) \/
-        (∀ (w:V) (c:G.Walk w w),c.IsCycle->c.length<=10) \/
-        (Fintype.card V<=11)
+      (∀ u v:V,G.edist u v<=3) \/ (∃ v:V,((nbh G v).filter (fun a=>2<=((nbh G v).filter (fun b=>G.Adj a b)).card)).card > 0) \/ (4<=G.minDegree /\ ∀ v a b c:V,G.Adj v a->G.Adj v b->G.Adj v c -> a≠b->a≠c->b≠c -> G.Adj a b\/G.Adj a c\/G.Adj b c) \/ ((∀ v a b c:V,G.Adj v a->G.Adj v b->G.Adj v c -> a≠b->a≠c->b≠c -> G.Adj a b\/G.Adj a c\/G.Adj b c) /\ (∃ (w:V) (c:G.Walk w w) (k:ℕ),c.IsCycle/\4<=c.length /\ 2<=k/\c.length<=2^k /\ 2^k<=c.length+(c.length+1)/2 /\ ∀ (w':V) (c':G.Walk w' w'),c'.IsCycle->4<=c'.length -> c.length<=c'.length)) \/ (∃ (w:V) (c:G.Walk w w) (k:ℕ) (U:Finset ℕ) (z:ℕ->V), c.IsCycle/\2<=k/\c.length<2^k/\2^k<2*c.length /\ U.card=2^k-c.length/\(∀ i∈U,i < c.length) /\ (∀ i∈U,∀ j∈U,z i=z j->i=j) /\ (∀ i∈U,(∀ n,n<=c.length->z i≠c.getVert n) /\ G.Adj (c.getVert i) (z i) /\ G.Adj (z i) (c.getVert ((i+1)%c.length)))) \/ (∃ (w:V) (c:G.Walk w w) (k i:ℕ) (q:G.Walk (c.getVert i) w), c.IsCycle/\q.IsPath/\2<=k/\i<c.length/\i+q.length=2^k /\ (2^k < c.length\/1 < q.length) /\ ∀ n,0 < n->n < q.length->q.getVert n∉c.support) \/ (∃ v:V, ((nbh G v ×ˢ Finset.univ).filter (fun p=>G.Adj p.1 p.2)).card - ((nbh G v ×ˢ nbh G v).filter (fun p=>G.Adj p.1 p.2)).card > Fintype.card V-1) \/ (∀ (w:V) (c:G.Walk w w),c.IsCycle->c.length<=10) \/ (Fintype.card V<=12)
   · exact high V G hdeg hstrong
   · exact rest V G hdeg hcut hfar hstrong
 end OMA.R_Erdos64_erdos_64_R3_H1_R3_H2_R1
