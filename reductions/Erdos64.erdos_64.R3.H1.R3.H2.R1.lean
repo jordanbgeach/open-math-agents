@@ -10058,6 +10058,17 @@ private def go13:Nat→Nat→Nat→Nat→Bool
 set_option maxHeartbeats 0 in
 set_option maxRecDepth 100000 in
 private theorem cov13:go13 39 0 0 0=true:=by decide
+private def hit13:Nat→Nat→Nat→Bool
+|0,_,cov=>Nat.beq (cov&&&((1<<<13)-1)) ((1<<<13)-1)
+|fuel+1,used,cov=>
+    let i:=39-(fuel+1)
+    if Nat.beq (used&&&confAt i) 0 then
+      let (a,b):=endAt i
+      hit13 fuel used cov||hit13 fuel (used|||(1<<<i)) (cov|||(1<<<a)|||(1<<<b))
+    else hit13 fuel used cov
+set_option maxHeartbeats 0 in
+set_option maxRecDepth 100000 in
+private theorem nohit:hit13 39 0 0=false:=by decide
 private theorem sub_land {a b c:Nat} (h:(a|||b)&&&c=0):a&&&c=0:=by
   apply Nat.eq_of_testBit_eq
   intro k
