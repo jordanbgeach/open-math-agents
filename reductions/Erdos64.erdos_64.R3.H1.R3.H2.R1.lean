@@ -25,7 +25,7 @@ length a power of two, closes to a cycle of that length. The path is a
 shortcut: it has an interior vertex, or the cycle is longer than that power
 of two. On a 4-cycle, any path between two of its vertices whose
 interior misses the cycle is such a shortcut. If every cycle has
-length at most 9, a longest path of length at most 7 reduces to the
+length at most 10, a longest path of length at most 7 reduces to the
 length-at-most-8 case, and every longer path closes a 4-cycle or an
 8-cycle at its end. A vertex whose
 neighbors send more edges outside its closed neighborhood than there are
@@ -6356,10 +6356,10 @@ theorem cycle_of_circumference_le_eight
       omega
     exact cycle_of_circumference_le_seven G hmin h7
 
-private lemma false_of_path_back_ge_nine
+private lemma false_of_path_back_ge_ten
     {V : Type} {G : SimpleGraph V} {a b : V} (w : G.Walk a b) (hw : w.IsPath)
-    (hback : G.Adj b a) (hge : 9 ≤ w.length)
-    (hshort : ∀ (x : V) (c : G.Walk x x), c.IsCycle → c.length ≤ 9) : False := by
+    (hback : G.Adj b a) (hge : 10 ≤ w.length)
+    (hshort : ∀ (x : V) (c : G.Walk x x), c.IsCycle → c.length ≤ 10) : False := by
   have hc := isCycle_of_path_edge w hw hback (by omega)
   have hlen : (w.append (Walk.cons hback Walk.nil)).length = w.length + 1 := by
     simp [Walk.length_append, Walk.length_cons, Walk.length_nil]
@@ -6490,14 +6490,266 @@ private lemma escape_indexed {V : Type} {G : SimpleGraph V} {u v : V}
   simp [wx, Walk.length_copy, Walk.length_cons, hlen, hlenpre]
   omega
 
+private lemma path_succ
+    {V : Type} {G : SimpleGraph V} {u v : V}
+    (p : G.Walk u v) (i : ℕ) (hi : i < p.length := by omega) :
+    G.Adj (p.getVert i) (p.getVert (i + 1)) :=
+  p.adj_getVert_succ (i := i) hi
+
+private lemma pow_of_four_on_path
+    {V : Type} {G : SimpleGraph V} {u v : V}
+    (p : G.Walk u v) (hp : p.IsPath)
+    (i0 i1 i2 i3 : ℕ)
+    (h01 : G.Adj (p.getVert i0) (p.getVert i1))
+    (h12 : G.Adj (p.getVert i1) (p.getVert i2))
+    (h23 : G.Adj (p.getVert i2) (p.getVert i3))
+    (h30 : G.Adj (p.getVert i3) (p.getVert i0))
+    (h0 : i0 ≤ p.length := by omega) (h1 : i1 ≤ p.length := by omega)
+    (h2 : i2 ≤ p.length := by omega) (h3 : i3 ≤ p.length := by omega)
+    (hne02 : i0 ≠ i2 := by decide) (hne13 : i1 ≠ i3 := by decide) :
+    ∃ (k : ℕ) (w : V) (c : G.Walk w w), 2 ≤ k ∧ c.IsCycle ∧ c.length = 2 ^ k := by
+  obtain ⟨w, c, hc, hlen⟩ := exists_cycle_four_of_nodup h01 h12 h23 h30
+    (fun h => hne02 (hp.getVert_injOn h0 h2 h))
+    (fun h => hne13 (hp.getVert_injOn h1 h3 h))
+  exact ⟨2, w, c, by decide, hc, by rw [hlen]; decide⟩
+
+private lemma pow_of_eight_on_path
+    {V : Type} {G : SimpleGraph V} {u v : V}
+    (p : G.Walk u v) (hp : p.IsPath)
+    (i0 i1 i2 i3 i4 i5 i6 i7 : ℕ)
+    (h01 : G.Adj (p.getVert i0) (p.getVert i1)) (h12 : G.Adj (p.getVert i1) (p.getVert i2))
+    (h23 : G.Adj (p.getVert i2) (p.getVert i3)) (h34 : G.Adj (p.getVert i3) (p.getVert i4))
+    (h45 : G.Adj (p.getVert i4) (p.getVert i5)) (h56 : G.Adj (p.getVert i5) (p.getVert i6))
+    (h67 : G.Adj (p.getVert i6) (p.getVert i7)) (h70 : G.Adj (p.getVert i7) (p.getVert i0))
+    (h0 : i0 ≤ p.length := by omega) (h1 : i1 ≤ p.length := by omega)
+    (h2 : i2 ≤ p.length := by omega) (h3 : i3 ≤ p.length := by omega)
+    (h4 : i4 ≤ p.length := by omega) (h5 : i5 ≤ p.length := by omega)
+    (h6 : i6 ≤ p.length := by omega) (h7 : i7 ≤ p.length := by omega)
+    (hidx : ([i0, i1, i2, i3, i4, i5, i6, i7] : List ℕ).Nodup := by decide) :
+    ∃ (k : ℕ) (w : V) (c : G.Walk w w), 2 ≤ k ∧ c.IsCycle ∧ c.length = 2 ^ k := by
+  have hnodup : ([p.getVert i0, p.getVert i1, p.getVert i2, p.getVert i3,
+      p.getVert i4, p.getVert i5, p.getVert i6, p.getVert i7] : List V).Nodup := by
+    have hmap : (List.map p.getVert [i0, i1, i2, i3, i4, i5, i6, i7]).Nodup :=
+      List.Nodup.map_on
+        (fun a ha b hb heq => by
+          have haN : a ≤ p.length := by
+            simp only [List.mem_cons, List.mem_nil_iff, or_false] at ha
+            rcases ha with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+            · exact h0
+            · exact h1
+            · exact h2
+            · exact h3
+            · exact h4
+            · exact h5
+            · exact h6
+            · exact h7
+          have hbN : b ≤ p.length := by
+            simp only [List.mem_cons, List.mem_nil_iff, or_false] at hb
+            rcases hb with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+            · exact h0
+            · exact h1
+            · exact h2
+            · exact h3
+            · exact h4
+            · exact h5
+            · exact h6
+            · exact h7
+          exact hp.getVert_injOn haN hbN heq)
+        hidx
+    simpa using hmap
+  obtain ⟨w, c, hc, hlen⟩ :=
+    exists_cycle_eight_of_nodup h01 h12 h23 h34 h45 h56 h67 h70 hnodup
+  exact ⟨3, w, c, by decide, hc, by rw [hlen]; decide⟩
+
+private lemma spine_of_nine
+    {V : Type} {G : SimpleGraph V} {u v : V}
+    (p : G.Walk u v) (hp : p.IsPath)
+    (i0 i1 i2 i3 i4 i5 i6 i7 i8 i9 : ℕ)
+    (h0 : i0 ≤ p.length) (h1 : i1 ≤ p.length) (h2 : i2 ≤ p.length) (h3 : i3 ≤ p.length)
+    (h4 : i4 ≤ p.length) (h5 : i5 ≤ p.length) (h6 : i6 ≤ p.length) (h7 : i7 ≤ p.length)
+    (h8 : i8 ≤ p.length) (h9 : i9 ≤ p.length)
+    (e01 : G.Adj (p.getVert i0) (p.getVert i1)) (e12 : G.Adj (p.getVert i1) (p.getVert i2))
+    (e23 : G.Adj (p.getVert i2) (p.getVert i3)) (e34 : G.Adj (p.getVert i3) (p.getVert i4))
+    (e45 : G.Adj (p.getVert i4) (p.getVert i5)) (e56 : G.Adj (p.getVert i5) (p.getVert i6))
+    (e67 : G.Adj (p.getVert i6) (p.getVert i7)) (e78 : G.Adj (p.getVert i7) (p.getVert i8))
+    (e89 : G.Adj (p.getVert i8) (p.getVert i9))
+    (hidx : ([i0, i1, i2, i3, i4, i5, i6, i7, i8, i9] : List ℕ).Nodup := by decide) :
+    ∃ pre : G.Walk (p.getVert i0) (p.getVert i9),
+      pre.IsPath ∧ pre.length = 9 ∧
+      pre.support = List.map p.getVert [i0, i1, i2, i3, i4, i5, i6, i7, i8, i9] := by
+  have le_of {a : ℕ} (ha : a ∈ [i0, i1, i2, i3, i4, i5, i6, i7, i8, i9]) : a ≤ p.length := by
+    simp only [List.mem_cons, List.mem_nil_iff, or_false] at ha
+    rcases ha with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> assumption
+  have hnodup : (List.map p.getVert [i0, i1, i2, i3, i4, i5, i6, i7, i8, i9]).Nodup :=
+    List.Nodup.map_on (fun a ha b hb heq => hp.getVert_injOn (le_of ha) (le_of hb) heq) hidx
+  let w8 : G.Walk (p.getVert i8) (p.getVert i9) := Walk.cons e89 Walk.nil
+  let w7 : G.Walk (p.getVert i7) (p.getVert i9) := Walk.cons e78 w8
+  let w6 : G.Walk (p.getVert i6) (p.getVert i9) := Walk.cons e67 w7
+  let w5 : G.Walk (p.getVert i5) (p.getVert i9) := Walk.cons e56 w6
+  let w4 : G.Walk (p.getVert i4) (p.getVert i9) := Walk.cons e45 w5
+  let w3 : G.Walk (p.getVert i3) (p.getVert i9) := Walk.cons e34 w4
+  let w2 : G.Walk (p.getVert i2) (p.getVert i9) := Walk.cons e23 w3
+  let w1 : G.Walk (p.getVert i1) (p.getVert i9) := Walk.cons e12 w2
+  let w0 : G.Walk (p.getVert i0) (p.getVert i9) := Walk.cons e01 w1
+  refine ⟨w0, ?_, ?_, ?_⟩
+  · apply Walk.IsPath.mk'
+    simpa [w0, w1, w2, w3, w4, w5, w6, w7, w8, Walk.support_cons, Walk.support_nil,
+      List.map] using hnodup
+  · simp [w0, w1, w2, w3, w4, w5, w6, w7, w8, Walk.length_cons, Walk.length_nil]
+  · simp [w0, w1, w2, w3, w4, w5, w6, w7, w8, Walk.support_cons, Walk.support_nil, List.map]
+
+private lemma false_off_of_spine
+    {V : Type} {G : SimpleGraph V} {u v : V}
+    (p : G.Walk u v) (hp : p.IsPath)
+    (hmax : ∀ (x y : V) (q : G.Walk x y), q.IsPath → q.length ≤ p.length)
+    (idx : List ℕ) {c x : V} (k : ℕ)
+    (hk : ∀ i ∈ idx, i < k) (hkp : k ≤ p.length)
+    (pre : G.Walk c (p.getVert k)) (hpre : pre.IsPath)
+    (hsup : pre.support = List.map p.getVert (idx ++ [k]))
+    (hlenpre : pre.length = k) (hx : G.Adj x c) (hnin : x ∉ p.support) : False := by
+  obtain ⟨w, hw, hlt⟩ :=
+    escape_indexed p hp idx k hk hkp pre hpre hsup hlenpre hx hnin
+  exact (hmax x v w hw).not_gt hlt
+
+private lemma false_far_of_spine
+    {V : Type} {G : SimpleGraph V} {u v c : V}
+    (p : G.Walk u v) (hp : p.IsPath)
+    (idx : List ℕ) (k : ℕ)
+    (hk : ∀ i ∈ idx, i < k) (hkp : k ≤ p.length)
+    (pre : G.Walk c (p.getVert k)) (hpre : pre.IsPath)
+    (hsup : pre.support = List.map p.getVert (idx ++ [k]))
+    (hlenpre : pre.length = k) (j : ℕ) (hkj : k ≤ j) (hj : j ≤ p.length) (hge : 10 ≤ j)
+    (hback : G.Adj (p.getVert j) c)
+    (hshort : ∀ (x : V) (w : G.Walk x x), w.IsCycle → w.length ≤ 10) : False := by
+  obtain ⟨w, hw, hlen, -⟩ := extend_indexed p hp idx k j hk hkj hj pre hpre hsup
+  have hlen10 : 10 ≤ w.length := by
+    rw [hlen, hlenpre]
+    omega
+  exact false_of_path_back_ge_ten w hw hback hlen10 hshort
+
+private lemma false_degree_of_ham
+    {V : Type} {G : SimpleGraph V} [Fintype V] [DecidableEq V] [DecidableRel G.Adj]
+    {u v : V} (p : G.Walk u v) (hp : p.IsPath)
+    (hmax : ∀ (x y : V) (q : G.Walk x y), q.IsPath → q.length ≤ p.length)
+    (hmin : 3 ≤ G.minDegree)
+    (hshort : ∀ (x : V) (w : G.Walk x x), w.IsCycle → w.length ≤ 10)
+    (hP9 : 9 ≤ p.length) (a b : ℕ)
+    (i0 i1 i2 i3 i4 i5 i6 i7 i8 i9 : ℕ)
+    (e01 : G.Adj (p.getVert i0) (p.getVert i1)) (e12 : G.Adj (p.getVert i1) (p.getVert i2))
+    (e23 : G.Adj (p.getVert i2) (p.getVert i3)) (e34 : G.Adj (p.getVert i3) (p.getVert i4))
+    (e45 : G.Adj (p.getVert i4) (p.getVert i5)) (e56 : G.Adj (p.getVert i5) (p.getVert i6))
+    (e67 : G.Adj (p.getVert i6) (p.getVert i7)) (e78 : G.Adj (p.getVert i7) (p.getVert i8))
+    (e89 : G.Adj (p.getVert i8) (p.getVert i9))
+    (hneg : ∀ j, j ≤ 9 → j ≠ i0 → j ≠ a → j ≠ b → ¬ G.Adj (p.getVert i0) (p.getVert j))
+    (hsmall : ∀ k ∈ [i0, i1, i2, i3, i4, i5, i6, i7, i8, i9], k ≤ 9 := by decide)
+    (hlt : ∀ k ∈ [i0, i1, i2, i3, i4, i5, i6, i7, i8], k < 9 := by decide)
+    (hi9 : i9 = 9 := by decide)
+    (hidx : ([i0, i1, i2, i3, i4, i5, i6, i7, i8, i9] : List ℕ).Nodup := by decide) :
+    False := by
+  have bd (k : ℕ) (hk : k ∈ [i0, i1, i2, i3, i4, i5, i6, i7, i8, i9]) : k ≤ p.length :=
+    le_trans (hsmall k hk) hP9
+  have mem {k : ℕ}
+      (hk : k = i0 ∨ k = i1 ∨ k = i2 ∨ k = i3 ∨ k = i4 ∨ k = i5 ∨ k = i6 ∨
+        k = i7 ∨ k = i8 ∨ k = i9) :
+      k ∈ [i0, i1, i2, i3, i4, i5, i6, i7, i8, i9] := by
+    simpa [List.mem_cons, List.mem_nil_iff, or_false] using hk
+  have b0 : i0 ≤ p.length := bd i0 (mem (Or.inl rfl))
+  have b1 : i1 ≤ p.length := bd i1 (mem (Or.inr (Or.inl rfl)))
+  have b2 : i2 ≤ p.length := bd i2 (mem (Or.inr (Or.inr (Or.inl rfl))))
+  have b3 : i3 ≤ p.length := bd i3 (mem (Or.inr (Or.inr (Or.inr (Or.inl rfl)))))
+  have b4 : i4 ≤ p.length := bd i4 (mem (Or.inr (Or.inr (Or.inr (Or.inr (Or.inl rfl))))))
+  have b5 : i5 ≤ p.length := bd i5 (mem (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inl rfl)))))))
+  have b6 : i6 ≤ p.length :=
+    bd i6 (mem (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inl rfl))))))))
+  have b7 : i7 ≤ p.length :=
+    bd i7 (mem (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inl rfl)))))))))
+  have b8 : i8 ≤ p.length :=
+    bd i8 (mem (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inl rfl))))))))))
+  have b9 : i9 ≤ p.length :=
+    bd i9 (mem (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr rfl))))))))))
+  obtain ⟨pre, hpre, hlen, hsup⟩ :=
+    spine_of_nine p hp i0 i1 i2 i3 i4 i5 i6 i7 i8 i9 b0 b1 b2 b3 b4 b5 b6 b7 b8 b9
+      e01 e12 e23 e34 e45 e56 e67 e78 e89 hidx
+  have hidxlt : ∀ i ∈ [i0, i1, i2, i3, i4, i5, i6, i7, i8], i < i9 := by
+    simpa [hi9] using hlt
+  have hlenk : pre.length = i9 := by simpa [hi9] using hlen
+  have hklen : i9 ≤ p.length := by simpa [hi9] using hP9
+  have hsupk : pre.support = List.map p.getVert ([i0, i1, i2, i3, i4, i5, i6, i7, i8] ++ [i9]) := by
+    simpa using hsup
+  have hon : ∀ x, G.Adj (p.getVert i0) x → x ∈ p.support := by
+    intro x hx
+    by_contra hnin
+    exact false_off_of_spine p hp hmax [i0, i1, i2, i3, i4, i5, i6, i7, i8] i9
+      hidxlt hklen pre hpre hsupk hlenk hx.symm hnin
+  have hsub : G.neighborFinset (p.getVert i0) ⊆ ({p.getVert a, p.getVert b} : Finset V) := by
+    intro x hx
+    have hxadj : G.Adj (p.getVert i0) x := (mem_neighborFinset G _ x).mp hx
+    obtain ⟨j, hj, hjle⟩ := (Walk.mem_support_iff_exists_getVert).mp (hon x hxadj)
+    have hje : j ≤ 9 := by
+      by_contra hge
+      exact false_far_of_spine p hp [i0, i1, i2, i3, i4, i5, i6, i7, i8] i9
+        hidxlt hklen pre hpre hsupk hlenk j (by omega) hjle (by omega : 10 ≤ j)
+        (hj.symm ▸ hxadj).symm hshort
+    by_cases hjt : j = i0
+    · exact (hxadj.ne (by simpa [hjt] using hj)).elim
+    by_cases hja : j = a
+    · subst hja
+      exact Finset.mem_insert.mpr (Or.inl hj.symm)
+    by_cases hjb : j = b
+    · subst hjb
+      exact Finset.mem_insert.mpr (Or.inr (Finset.mem_singleton.mpr hj.symm))
+    · exact (hneg j hje hjt hja hjb (hj.symm ▸ hxadj)).elim
+  exact false_of_neighbors_subset_pair (hmin.trans (G.minDegree_le_degree _)) hsub
+
+private lemma neg_one
+    {V : Type} {G : SimpleGraph V} {u v : V} (p : G.Walk u v) (t a b k : ℕ)
+    (c : (¬ G.Adj (p.getVert t) (p.getVert k)) ∨ k = t ∨ k = a ∨ k = b)
+    (ht : k ≠ t) (ha : k ≠ a) (hb : k ≠ b)
+    (hedge : G.Adj (p.getVert t) (p.getVert k)) : False := by
+  rcases c with hn | hk | hk | hk
+  · exact hn hedge
+  · exact ht hk
+  · exact ha hk
+  · exact hb hk
+
+private lemma neg_assemble
+    {V : Type} {G : SimpleGraph V} {u v : V}
+    (p : G.Walk u v) (t a b : ℕ)
+    (c0 : (¬ G.Adj (p.getVert t) (p.getVert 0)) ∨ 0 = t ∨ 0 = a ∨ 0 = b)
+    (c1 : (¬ G.Adj (p.getVert t) (p.getVert 1)) ∨ 1 = t ∨ 1 = a ∨ 1 = b)
+    (c2 : (¬ G.Adj (p.getVert t) (p.getVert 2)) ∨ 2 = t ∨ 2 = a ∨ 2 = b)
+    (c3 : (¬ G.Adj (p.getVert t) (p.getVert 3)) ∨ 3 = t ∨ 3 = a ∨ 3 = b)
+    (c4 : (¬ G.Adj (p.getVert t) (p.getVert 4)) ∨ 4 = t ∨ 4 = a ∨ 4 = b)
+    (c5 : (¬ G.Adj (p.getVert t) (p.getVert 5)) ∨ 5 = t ∨ 5 = a ∨ 5 = b)
+    (c6 : (¬ G.Adj (p.getVert t) (p.getVert 6)) ∨ 6 = t ∨ 6 = a ∨ 6 = b)
+    (c7 : (¬ G.Adj (p.getVert t) (p.getVert 7)) ∨ 7 = t ∨ 7 = a ∨ 7 = b)
+    (c8 : (¬ G.Adj (p.getVert t) (p.getVert 8)) ∨ 8 = t ∨ 8 = a ∨ 8 = b)
+    (c9 : (¬ G.Adj (p.getVert t) (p.getVert 9)) ∨ 9 = t ∨ 9 = a ∨ 9 = b) :
+    ∀ j, j ≤ 9 → j ≠ t → j ≠ a → j ≠ b → ¬ G.Adj (p.getVert t) (p.getVert j) := by
+  intro j hj ht ha hb hedge
+  have hjc : j = 0 ∨ j = 1 ∨ j = 2 ∨ j = 3 ∨ j = 4 ∨ j = 5 ∨ j = 6 ∨ j = 7 ∨
+      j = 8 ∨ j = 9 := by omega
+  rcases hjc with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+  · exact neg_one p t a b 0 c0 ht ha hb hedge
+  · exact neg_one p t a b 1 c1 ht ha hb hedge
+  · exact neg_one p t a b 2 c2 ht ha hb hedge
+  · exact neg_one p t a b 3 c3 ht ha hb hedge
+  · exact neg_one p t a b 4 c4 ht ha hb hedge
+  · exact neg_one p t a b 5 c5 ht ha hb hedge
+  · exact neg_one p t a b 6 c6 ht ha hb hedge
+  · exact neg_one p t a b 7 c7 ht ha hb hedge
+  · exact neg_one p t a b 8 c8 ht ha hb hedge
+  · exact neg_one p t a b 9 c9 ht ha hb hedge
+
 set_option maxHeartbeats 8000000 in
-/-- Minimum degree at least 3 and no cycle of length greater than 9 produce a
-power-of-two cycle. A longest path of length at most 7 has circumference at
-most 8, and every longer path closes a 4-cycle or an 8-cycle at its end. -/
-theorem cycle_of_circumference_le_nine
+/-- Minimum degree at least 3 and no cycle of length greater than 10 produce a
+power-of-two cycle. A longest path of length at most 7 reduces to the
+length-at-most-8 case, and every longer path closes a 4-cycle or an 8-cycle
+at its end. -/
+theorem cycle_of_circumference_le_ten
     {V : Type} (G : SimpleGraph V) [Fintype V] [DecidableRel G.Adj]
     (hmin : 3 ≤ G.minDegree)
-    (hshort : ∀ (w : V) (c : G.Walk w w), c.IsCycle → c.length ≤ 9) :
+    (hshort : ∀ (w : V) (c : G.Walk w w), c.IsCycle → c.length ≤ 10) :
     ∃ (k : ℕ) (v : V) (c : G.Walk v v), 2 ≤ k ∧ c.IsCycle ∧ c.length = 2 ^ k := by
   classical
   haveI : DecidableEq V := Classical.typeDecidableEq V
@@ -6576,7 +6828,7 @@ theorem cycle_of_circumference_le_nine
       isCycle_of_path_edge (p.take b) htake hback (by rw [htake_len]; omega)
     have hBlen : ((p.take b).append (Walk.cons hback Walk.nil)).length = b + 1 := by
       simp [Walk.length_append, Walk.length_cons, Walk.length_nil, htake_len]
-    have hb_le : b ≤ 8 := by
+    have hb_le9 : b ≤ 9 := by
       have := hshort _ _ hcB
       omega
     have hadj1 : G.Adj u (p.getVert 1) := by
@@ -6664,971 +6916,705 @@ theorem cycle_of_circumference_le_nine
         have e45 : G.Adj (p.getVert 4) (p.getVert 5) := adjS (i := 4) (by omega)
         have e56 : G.Adj (p.getVert 5) (p.getVert 6) := adjS (i := 5) (by omega)
         have e67 : G.Adj (p.getVert 6) (p.getVert 7) := adjS (i := 6) (by omega)
-        by_cases h2 : G.Adj u (p.getVert 2)
-        · have hon1 : ∀ x, G.Adj (p.getVert 1) x → x ∈ p.support := by
-            intro x hx
-            by_contra hnin
-            have hd2 : (p.drop 2).IsPath := hp.drop 2
-            have hu_d : u ∉ (p.drop 2).support := by
-              simpa [Walk.getVert_zero] using
-                not_drop (k := 2) (t := 0) (by omega) (by decide : (0 : ℕ) < 2)
-            let w0 : G.Walk u v := Walk.cons h2 (p.drop 2)
-            have hw0 : w0.IsPath := hd2.cons hu_d (h := h2)
-            have hv1w : p.getVert 1 ∉ w0.support := by
-              intro hmem
-              simp only [w0, Walk.support_cons, List.mem_cons] at hmem
-              rcases hmem with hmem | hmem
-              · exact vert_ne_u (i := 1) (by omega) (by decide)
-                  (by simpa [Walk.getVert_zero] using hmem)
-              · exact not_drop (k := 2) (t := 1) (by omega) (by decide : (1 : ℕ) < 2) hmem
-            let w1 : G.Walk (p.getVert 1) v := Walk.cons hadj1.symm w0
-            have hw1 : w1.IsPath := hw0.cons hv1w (h := hadj1.symm)
-            have hxw : x ∉ w1.support := by
-              intro hmem
-              simp only [w1, w0, Walk.support_cons, List.mem_cons] at hmem
-              rcases hmem with hmem | hmem | hmem
-              · exact hnin (hmem.symm ▸ p.getVert_mem_support 1)
-              · have h0 : x = p.getVert 0 := by simpa [Walk.getVert_zero] using hmem
-                exact hnin (h0.symm ▸ p.getVert_mem_support 0)
-              · obtain ⟨m, hm, _⟩ := (Walk.mem_support_iff_exists_getVert).mp hmem
-                have hget : x = p.getVert (2 + m) := by
-                  simpa [Walk.drop_getVert] using hm.symm
-                exact hnin (hget.symm ▸ p.getVert_mem_support (2 + m))
-            let wx : G.Walk x v := Walk.cons hx.symm w1
-            have hwx : wx.IsPath := hw1.cons hxw (h := hx.symm)
-            have hlonger : p.length < wx.length := by
-              simp [wx, w1, w0, Walk.length_cons, Walk.drop_length]
-              omega
-            exact (hmax x v _ hwx).not_gt hlonger
-          have far1 {j : ℕ} (hge : 9 ≤ j) (hjN : j ≤ p.length)
-              (hedge : G.Adj (p.getVert 1) (p.getVert j)) : False := by
-            have htake_le : j - 2 ≤ (p.drop 2).length := by
-              rw [Walk.drop_length]
-              omega
-            let raw0 := (p.drop 2).take (j - 2)
-            have hraw0 : raw0.IsPath := (hp.drop 2).take (j - 2)
-            have hraw_len : raw0.length = j - 2 := by
-              rw [Walk.take_length, Nat.min_eq_left htake_le]
-            have hend : (p.drop 2).getVert (j - 2) = p.getVert j := by
-              rw [Walk.drop_getVert]
-              exact congr_arg p.getVert (by omega)
-            let raw : G.Walk (p.getVert 2) (p.getVert j) := raw0.copy rfl hend
-            have hraw : raw.IsPath := by
-              simpa [raw, Walk.isPath_def, Walk.support_copy] using hraw0
-            have not_raw {t : ℕ} (ht : t < 2) : p.getVert t ∉ raw.support := by
-              intro hmem
-              have hmem' : p.getVert t ∈ raw0.support := by
-                simpa [raw, Walk.support_copy] using hmem
-              obtain ⟨m, hm, hmle⟩ := (Walk.mem_support_iff_exists_getVert).mp hmem'
-              have hm2 : m ≤ j - 2 := by
-                have hm0 : m ≤ (j - 2) ⊓ (p.drop 2).length := by
-                  simpa [raw0, Walk.take_length] using hmle
-                exact le_trans hm0 (Nat.min_le_left _ _)
-              have hmin : (j - 2) ⊓ m = m := Nat.min_eq_right hm2
-              have hget : p.getVert (2 + m) = p.getVert t := by
-                simpa [raw0, Walk.take_getVert, Walk.drop_getVert, hmin] using hm
-              exact absurd hget
-                (vert_ne (i := 2 + m) (j := t) (by omega) (by omega) (by omega))
-            have hu_raw : u ∉ raw.support := by
-              intro hmem
-              exact not_raw (t := 0) (by decide)
-                (by simpa [Walk.getVert_zero] using hmem)
-            let w0 : G.Walk u (p.getVert j) := Walk.cons h2 raw
-            have hw0 : w0.IsPath := hraw.cons hu_raw (h := h2)
-            have hv1w : p.getVert 1 ∉ w0.support := by
-              intro hmem
-              simp only [w0, Walk.support_cons, List.mem_cons] at hmem
-              rcases hmem with hmem | hmem
-              · exact vert_ne_u (i := 1) (by omega) (by decide)
-                  (by simpa [Walk.getVert_zero] using hmem)
-              · exact not_raw (t := 1) (by decide) hmem
-            let w1 : G.Walk (p.getVert 1) (p.getVert j) := Walk.cons hadj1.symm w0
-            have hw1 : w1.IsPath := hw0.cons hv1w (h := hadj1.symm)
-            have hlenw : 9 ≤ w1.length := by
-              have hrawlen : raw.length = j - 2 := by
-                simpa [raw, Walk.length_copy] using hraw_len
-              simp [w1, w0, Walk.length_cons, hrawlen]
-              omega
-            exact false_of_path_back_ge_nine w1 hw1 hedge.symm hlenw hshort
-          have eight18 (hedge : G.Adj (p.getVert 8) (p.getVert 1)) :
-              ∃ (k : ℕ) (w : V) (c : G.Walk w w),
-                2 ≤ k ∧ c.IsCycle ∧ c.length = 2 ^ k := by
-            have htake_le : 7 ≤ (p.drop 1).length := by
-              rw [Walk.drop_length]
-              omega
-            let raw0 := (p.drop 1).take 7
-            have hraw0 : raw0.IsPath := (hp.drop 1).take 7
-            have hraw_len : raw0.length = 7 := by
-              rw [Walk.take_length, Nat.min_eq_left htake_le]
-            have hend : (p.drop 1).getVert 7 = p.getVert 8 := by
-              simp [Walk.drop_getVert]
-            let raw : G.Walk (p.getVert 1) (p.getVert 8) := raw0.copy rfl hend
-            have hraw : raw.IsPath := by
-              simpa [raw, Walk.isPath_def, Walk.support_copy] using hraw0
-            have hlen : raw.length = 7 := by simpa [raw, Walk.length_copy] using hraw_len
-            exact cycle_from_span raw hraw hedge (Or.inr hlen)
-          have c8_17 (hedge : G.Adj (p.getVert 7) (p.getVert 1)) :
-              ∃ (k : ℕ) (w : V) (c : G.Walk w w),
-                2 ≤ k ∧ c.IsCycle ∧ c.length = 2 ^ k := by
-            have htake_le : 5 ≤ (p.drop 2).length := by
-              rw [Walk.drop_length]
-              omega
-            let raw0 := (p.drop 2).take 5
-            have hraw0 : raw0.IsPath := (hp.drop 2).take 5
-            have hraw_len : raw0.length = 5 := by
-              rw [Walk.take_length, Nat.min_eq_left htake_le]
-            have hend : (p.drop 2).getVert 5 = p.getVert 7 := by
-              simp [Walk.drop_getVert]
-            let raw : G.Walk (p.getVert 2) (p.getVert 7) := raw0.copy rfl hend
-            have hraw : raw.IsPath := by
-              simpa [raw, Walk.isPath_def, Walk.support_copy] using hraw0
-            have not_raw {t : ℕ} (ht : t < 2) : p.getVert t ∉ raw.support := by
-              intro hmem
-              have hmem' : p.getVert t ∈ raw0.support := by
-                simpa [raw, Walk.support_copy] using hmem
-              obtain ⟨m, hm, hmle⟩ := (Walk.mem_support_iff_exists_getVert).mp hmem'
-              have hm2 : m ≤ 5 := by
-                have hm0 : m ≤ 5 ⊓ (p.drop 2).length := by
-                  simpa [raw0, Walk.take_length] using hmle
-                exact le_trans hm0 (Nat.min_le_left _ _)
-              have hmin : 5 ⊓ m = m := Nat.min_eq_right hm2
-              have hget : p.getVert (2 + m) = p.getVert t := by
-                simpa [raw0, Walk.take_getVert, Walk.drop_getVert, hmin] using hm
-              exact absurd hget
-                (vert_ne (i := 2 + m) (j := t) (by omega) (by omega) (by omega))
-            have hu_raw : u ∉ raw.support := by
-              intro hmem
-              exact not_raw (t := 0) (by decide)
-                (by simpa [Walk.getVert_zero] using hmem)
-            let w0 : G.Walk u (p.getVert 7) := Walk.cons h2 raw
-            have hw0 : w0.IsPath := hraw.cons hu_raw (h := h2)
-            have hv1w : p.getVert 1 ∉ w0.support := by
-              intro hmem
-              simp only [w0, Walk.support_cons, List.mem_cons] at hmem
-              rcases hmem with hmem | hmem
-              · exact vert_ne_u (i := 1) (by omega) (by decide)
-                  (by simpa [Walk.getVert_zero] using hmem)
-              · exact not_raw (t := 1) (by decide) hmem
-            let w1 : G.Walk (p.getVert 1) (p.getVert 7) := Walk.cons hadj1.symm w0
-            have hw1 : w1.IsPath := hw0.cons hv1w (h := hadj1.symm)
-            have hlenw : w1.length = 7 := by
-              have hrawlen : raw.length = 5 := by
-                simpa [raw, Walk.length_copy] using hraw_len
-              simp [w1, w0, Walk.length_cons, hrawlen]
-            exact cycle_from_span w1 hw1 hedge (Or.inr hlenw)
-          have close1
-              (h13 : ¬ G.Adj (p.getVert 1) (p.getVert 3))
-              (h14 : ¬ G.Adj (p.getVert 1) (p.getVert 4))
-              (h15 : ¬ G.Adj (p.getVert 1) (p.getVert 5))
-              (h16 : ¬ G.Adj (p.getVert 1) (p.getVert 6))
-              (h17 : ¬ G.Adj (p.getVert 1) (p.getVert 7))
-              (h18 : ¬ G.Adj (p.getVert 1) (p.getVert 8)) : False := by
-            have hsub : G.neighborFinset (p.getVert 1) ⊆ ({u, p.getVert 2} : Finset V) := by
+        have e (i : ℕ) (hi : i < p.length := by omega) :
+            G.Adj (p.getVert i) (p.getVert (i + 1)) :=
+          path_succ p i hi
+        by_cases hb8 : b ≤ 8
+        ·
+          have hb_le : b ≤ 8 := hb8
+          by_cases h2 : G.Adj u (p.getVert 2)
+          · have hon1 : ∀ x, G.Adj (p.getVert 1) x → x ∈ p.support := by
               intro x hx
-              have hxadj : G.Adj (p.getVert 1) x := (mem_neighborFinset G _ x).mp hx
-              obtain ⟨j, hj, hjle⟩ :=
-                (Walk.mem_support_iff_exists_getVert).mp (hon1 x hxadj)
-              have hjne : j ≠ 1 := by
-                intro hjeq
-                apply hxadj.ne
-                simpa [hjeq] using hj
-              have hj8 : j ≤ 8 := by
-                by_contra hge
-                exact far1 (by omega) hjle (hj.symm ▸ hxadj)
-              have hjc : j = 0 ∨ j = 2 ∨ j = 3 ∨ j = 4 ∨ j = 5 ∨ j = 6 ∨ j = 7 ∨ j = 8 := by
+              by_contra hnin
+              have hd2 : (p.drop 2).IsPath := hp.drop 2
+              have hu_d : u ∉ (p.drop 2).support := by
+                simpa [Walk.getVert_zero] using
+                  not_drop (k := 2) (t := 0) (by omega) (by decide : (0 : ℕ) < 2)
+              let w0 : G.Walk u v := Walk.cons h2 (p.drop 2)
+              have hw0 : w0.IsPath := hd2.cons hu_d (h := h2)
+              have hv1w : p.getVert 1 ∉ w0.support := by
+                intro hmem
+                simp only [w0, Walk.support_cons, List.mem_cons] at hmem
+                rcases hmem with hmem | hmem
+                · exact vert_ne_u (i := 1) (by omega) (by decide)
+                    (by simpa [Walk.getVert_zero] using hmem)
+                · exact not_drop (k := 2) (t := 1) (by omega) (by decide : (1 : ℕ) < 2) hmem
+              let w1 : G.Walk (p.getVert 1) v := Walk.cons hadj1.symm w0
+              have hw1 : w1.IsPath := hw0.cons hv1w (h := hadj1.symm)
+              have hxw : x ∉ w1.support := by
+                intro hmem
+                simp only [w1, w0, Walk.support_cons, List.mem_cons] at hmem
+                rcases hmem with hmem | hmem | hmem
+                · exact hnin (hmem.symm ▸ p.getVert_mem_support 1)
+                · have h0 : x = p.getVert 0 := by simpa [Walk.getVert_zero] using hmem
+                  exact hnin (h0.symm ▸ p.getVert_mem_support 0)
+                · obtain ⟨m, hm, _⟩ := (Walk.mem_support_iff_exists_getVert).mp hmem
+                  have hget : x = p.getVert (2 + m) := by
+                    simpa [Walk.drop_getVert] using hm.symm
+                  exact hnin (hget.symm ▸ p.getVert_mem_support (2 + m))
+              let wx : G.Walk x v := Walk.cons hx.symm w1
+              have hwx : wx.IsPath := hw1.cons hxw (h := hx.symm)
+              have hlonger : p.length < wx.length := by
+                simp [wx, w1, w0, Walk.length_cons, Walk.drop_length]
                 omega
-              rcases hjc with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
-              · exact Finset.mem_insert.mpr
-                  (Or.inl (by simpa [Walk.getVert_zero] using hj.symm))
-              · exact Finset.mem_insert.mpr (Or.inr (Finset.mem_singleton.mpr hj.symm))
-              · exact (h13 (hj.symm ▸ hxadj)).elim
-              · exact (h14 (hj.symm ▸ hxadj)).elim
-              · exact (h15 (hj.symm ▸ hxadj)).elim
-              · exact (h16 (hj.symm ▸ hxadj)).elim
-              · exact (h17 (hj.symm ▸ hxadj)).elim
-              · exact (h18 (hj.symm ▸ hxadj)).elim
-            exact false_of_neighbors_subset_pair
-              (hmin.trans (G.minDegree_le_degree _)) hsub
-          by_cases h13 : G.Adj (p.getVert 1) (p.getVert 3)
-          · exact cyc4 hadj1 h13 e23.symm h2.symm
-              (vert_ne_u (i := 3) (by omega) (by decide)).symm
-              (vert_ne (i := 1) (j := 2) (by omega) (by omega) (by decide))
-          · by_cases h14 : G.Adj (p.getVert 1) (p.getVert 4)
-            · exact cyc4 e12 e23 e34 h14.symm
-                (vert_ne (i := 1) (j := 3) (by omega) (by omega) (by decide))
-                (vert_ne (i := 2) (j := 4) (by omega) (by omega) (by decide))
-            · by_cases h17 : G.Adj (p.getVert 1) (p.getVert 7)
-              · exact c8_17 h17.symm
-              · by_cases h18 : G.Adj (p.getVert 1) (p.getVert 8)
-                · exact eight18 h18.symm
-                · by_cases h5 : G.Adj u (p.getVert 5)
+              exact (hmax x v _ hwx).not_gt hlonger
+            have far1 {j : ℕ} (hge : 10 ≤ j) (hjN : j ≤ p.length)
+                (hedge : G.Adj (p.getVert 1) (p.getVert j)) : False := by
+              have htake_le : j - 2 ≤ (p.drop 2).length := by
+                rw [Walk.drop_length]
+                omega
+              let raw0 := (p.drop 2).take (j - 2)
+              have hraw0 : raw0.IsPath := (hp.drop 2).take (j - 2)
+              have hraw_len : raw0.length = j - 2 := by
+                rw [Walk.take_length, Nat.min_eq_left htake_le]
+              have hend : (p.drop 2).getVert (j - 2) = p.getVert j := by
+                rw [Walk.drop_getVert]
+                exact congr_arg p.getVert (by omega)
+              let raw : G.Walk (p.getVert 2) (p.getVert j) := raw0.copy rfl hend
+              have hraw : raw.IsPath := by
+                simpa [raw, Walk.isPath_def, Walk.support_copy] using hraw0
+              have not_raw {t : ℕ} (ht : t < 2) : p.getVert t ∉ raw.support := by
+                intro hmem
+                have hmem' : p.getVert t ∈ raw0.support := by
+                  simpa [raw, Walk.support_copy] using hmem
+                obtain ⟨m, hm, hmle⟩ := (Walk.mem_support_iff_exists_getVert).mp hmem'
+                have hm2 : m ≤ j - 2 := by
+                  have hm0 : m ≤ (j - 2) ⊓ (p.drop 2).length := by
+                    simpa [raw0, Walk.take_length] using hmle
+                  exact le_trans hm0 (Nat.min_le_left _ _)
+                have hmin : (j - 2) ⊓ m = m := Nat.min_eq_right hm2
+                have hget : p.getVert (2 + m) = p.getVert t := by
+                  simpa [raw0, Walk.take_getVert, Walk.drop_getVert, hmin] using hm
+                exact absurd hget
+                  (vert_ne (i := 2 + m) (j := t) (by omega) (by omega) (by omega))
+              have hu_raw : u ∉ raw.support := by
+                intro hmem
+                exact not_raw (t := 0) (by decide)
+                  (by simpa [Walk.getVert_zero] using hmem)
+              let w0 : G.Walk u (p.getVert j) := Walk.cons h2 raw
+              have hw0 : w0.IsPath := hraw.cons hu_raw (h := h2)
+              have hv1w : p.getVert 1 ∉ w0.support := by
+                intro hmem
+                simp only [w0, Walk.support_cons, List.mem_cons] at hmem
+                rcases hmem with hmem | hmem
+                · exact vert_ne_u (i := 1) (by omega) (by decide)
+                    (by simpa [Walk.getVert_zero] using hmem)
+                · exact not_raw (t := 1) (by decide) hmem
+              let w1 : G.Walk (p.getVert 1) (p.getVert j) := Walk.cons hadj1.symm w0
+              have hw1 : w1.IsPath := hw0.cons hv1w (h := hadj1.symm)
+              have hlenw : 10 ≤ w1.length := by
+                have hrawlen : raw.length = j - 2 := by
+                  simpa [raw, Walk.length_copy] using hraw_len
+                simp [w1, w0, Walk.length_cons, hrawlen]
+                omega
+              exact false_of_path_back_ge_ten w1 hw1 hedge.symm hlenw hshort
+            have eight18 (hedge : G.Adj (p.getVert 8) (p.getVert 1)) :
+                ∃ (k : ℕ) (w : V) (c : G.Walk w w),
+                  2 ≤ k ∧ c.IsCycle ∧ c.length = 2 ^ k := by
+              have htake_le : 7 ≤ (p.drop 1).length := by
+                rw [Walk.drop_length]
+                omega
+              let raw0 := (p.drop 1).take 7
+              have hraw0 : raw0.IsPath := (hp.drop 1).take 7
+              have hraw_len : raw0.length = 7 := by
+                rw [Walk.take_length, Nat.min_eq_left htake_le]
+              have hend : (p.drop 1).getVert 7 = p.getVert 8 := by
+                simp [Walk.drop_getVert]
+              let raw : G.Walk (p.getVert 1) (p.getVert 8) := raw0.copy rfl hend
+              have hraw : raw.IsPath := by
+                simpa [raw, Walk.isPath_def, Walk.support_copy] using hraw0
+              have hlen : raw.length = 7 := by simpa [raw, Walk.length_copy] using hraw_len
+              exact cycle_from_span raw hraw hedge (Or.inr hlen)
+            have c8_17 (hedge : G.Adj (p.getVert 7) (p.getVert 1)) :
+                ∃ (k : ℕ) (w : V) (c : G.Walk w w),
+                  2 ≤ k ∧ c.IsCycle ∧ c.length = 2 ^ k := by
+              have htake_le : 5 ≤ (p.drop 2).length := by
+                rw [Walk.drop_length]
+                omega
+              let raw0 := (p.drop 2).take 5
+              have hraw0 : raw0.IsPath := (hp.drop 2).take 5
+              have hraw_len : raw0.length = 5 := by
+                rw [Walk.take_length, Nat.min_eq_left htake_le]
+              have hend : (p.drop 2).getVert 5 = p.getVert 7 := by
+                simp [Walk.drop_getVert]
+              let raw : G.Walk (p.getVert 2) (p.getVert 7) := raw0.copy rfl hend
+              have hraw : raw.IsPath := by
+                simpa [raw, Walk.isPath_def, Walk.support_copy] using hraw0
+              have not_raw {t : ℕ} (ht : t < 2) : p.getVert t ∉ raw.support := by
+                intro hmem
+                have hmem' : p.getVert t ∈ raw0.support := by
+                  simpa [raw, Walk.support_copy] using hmem
+                obtain ⟨m, hm, hmle⟩ := (Walk.mem_support_iff_exists_getVert).mp hmem'
+                have hm2 : m ≤ 5 := by
+                  have hm0 : m ≤ 5 ⊓ (p.drop 2).length := by
+                    simpa [raw0, Walk.take_length] using hmle
+                  exact le_trans hm0 (Nat.min_le_left _ _)
+                have hmin : 5 ⊓ m = m := Nat.min_eq_right hm2
+                have hget : p.getVert (2 + m) = p.getVert t := by
+                  simpa [raw0, Walk.take_getVert, Walk.drop_getVert, hmin] using hm
+                exact absurd hget
+                  (vert_ne (i := 2 + m) (j := t) (by omega) (by omega) (by omega))
+              have hu_raw : u ∉ raw.support := by
+                intro hmem
+                exact not_raw (t := 0) (by decide)
+                  (by simpa [Walk.getVert_zero] using hmem)
+              let w0 : G.Walk u (p.getVert 7) := Walk.cons h2 raw
+              have hw0 : w0.IsPath := hraw.cons hu_raw (h := h2)
+              have hv1w : p.getVert 1 ∉ w0.support := by
+                intro hmem
+                simp only [w0, Walk.support_cons, List.mem_cons] at hmem
+                rcases hmem with hmem | hmem
+                · exact vert_ne_u (i := 1) (by omega) (by decide)
+                    (by simpa [Walk.getVert_zero] using hmem)
+                · exact not_raw (t := 1) (by decide) hmem
+              let w1 : G.Walk (p.getVert 1) (p.getVert 7) := Walk.cons hadj1.symm w0
+              have hw1 : w1.IsPath := hw0.cons hv1w (h := hadj1.symm)
+              have hlenw : w1.length = 7 := by
+                have hrawlen : raw.length = 5 := by
+                  simpa [raw, Walk.length_copy] using hraw_len
+                simp [w1, w0, Walk.length_cons, hrawlen]
+              exact cycle_from_span w1 hw1 hedge (Or.inr hlenw)
+            have close1
+                (h13 : ¬ G.Adj (p.getVert 1) (p.getVert 3))
+                (h14 : ¬ G.Adj (p.getVert 1) (p.getVert 4))
+                (h15 : ¬ G.Adj (p.getVert 1) (p.getVert 5))
+                (h16 : ¬ G.Adj (p.getVert 1) (p.getVert 6))
+                (h17 : ¬ G.Adj (p.getVert 1) (p.getVert 7))
+                (h18 : ¬ G.Adj (p.getVert 1) (p.getVert 8))
+                (hno9 : 9 ≤ p.length → ¬ G.Adj (p.getVert 1) (p.getVert 9)) : False := by
+              have hsub : G.neighborFinset (p.getVert 1) ⊆ ({u, p.getVert 2} : Finset V) := by
+                intro x hx
+                have hxadj : G.Adj (p.getVert 1) x := (mem_neighborFinset G _ x).mp hx
+                obtain ⟨j, hj, hjle⟩ :=
+                  (Walk.mem_support_iff_exists_getVert).mp (hon1 x hxadj)
+                have hjne : j ≠ 1 := by
+                  intro hjeq
+                  apply hxadj.ne
+                  simpa [hjeq] using hj
+                have hjTop : j ≤ 9 := by
+                  by_contra hge
+                  exact far1 (by omega) hjle (hj.symm ▸ hxadj)
+                by_cases qje : j = 9
+                ·
+                  exact (hno9 (by omega) (by simpa [qje] using ((hj.symm ▸ hxadj) : G.Adj _ (p.getVert j)))).elim
+                ·
+                  have hj8 : j ≤ 8 := by omega
+                  have hjc : j = 0 ∨ j = 2 ∨ j = 3 ∨ j = 4 ∨ j = 5 ∨ j = 6 ∨ j = 7 ∨ j = 8 := by
+                    omega
+                  rcases hjc with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+                  · exact Finset.mem_insert.mpr
+                      (Or.inl (by simpa [Walk.getVert_zero] using hj.symm))
+                  · exact Finset.mem_insert.mpr (Or.inr (Finset.mem_singleton.mpr hj.symm))
+                  · exact (h13 (hj.symm ▸ hxadj)).elim
+                  · exact (h14 (hj.symm ▸ hxadj)).elim
+                  · exact (h15 (hj.symm ▸ hxadj)).elim
+                  · exact (h16 (hj.symm ▸ hxadj)).elim
+                  · exact (h17 (hj.symm ▸ hxadj)).elim
+                  · exact (h18 (hj.symm ▸ hxadj)).elim
+              exact false_of_neighbors_subset_pair
+                (hmin.trans (G.minDegree_le_degree _)) hsub
+            by_cases h13 : G.Adj (p.getVert 1) (p.getVert 3)
+            · exact cyc4 hadj1 h13 e23.symm h2.symm
+                (vert_ne_u (i := 3) (by omega) (by decide)).symm
+                (vert_ne (i := 1) (j := 2) (by omega) (by omega) (by decide))
+            · by_cases h14 : G.Adj (p.getVert 1) (p.getVert 4)
+              · exact cyc4 e12 e23 e34 h14.symm
+                  (vert_ne (i := 1) (j := 3) (by omega) (by omega) (by decide))
+                  (vert_ne (i := 2) (j := 4) (by omega) (by omega) (by decide))
+              · by_cases h17 : G.Adj (p.getVert 1) (p.getVert 7)
+                · exact c8_17 h17.symm
+                · by_cases h18 : G.Adj (p.getVert 1) (p.getVert 8)
+                  · exact eight18 h18.symm
+                  · by_cases h5 : G.Adj u (p.getVert 5)
+                    · by_cases h15 : G.Adj (p.getVert 1) (p.getVert 5)
+                      · exact cyc4 e12 h2.symm h5 h15.symm
+                          (vert_ne_u (i := 1) (by omega) (by decide))
+                          (vert_ne (i := 2) (j := 5) (by omega) (by omega) (by decide))
+                      · by_cases h16 : G.Adj (p.getVert 1) (p.getVert 6)
+                        · exact cyc4 hadj1.symm h5 e56 h16.symm
+                            (vert_ne (i := 1) (j := 5) (by omega) (by omega) (by decide))
+                            (vert_ne_u (i := 6) (by omega) (by decide)).symm
+                        ·
+                          by_cases qk : 9 ≤ p.length ∧ G.Adj (p.getVert 1) (p.getVert 9)
+                          ·
+                            obtain ⟨hP9, hedge⟩ := qk
+                            exact pow_of_eight_on_path p hp 0 2 1 9 8 7 6 5 (by simpa [Walk.getVert_zero] using h2) ((e 1).symm) (hedge) ((e 8).symm) ((e 7).symm) ((e 6).symm) ((e 5).symm) (by simpa [Walk.getVert_zero] using (h5).symm)
+                          ·
+                            have hno9 : 9 ≤ p.length → ¬ G.Adj (p.getVert 1) (p.getVert 9) := by
+                              intro hlen qh
+                              exact qk ⟨hlen, qh⟩
+                            exact (close1 h13 h14 h15 h16 h17 h18 hno9).elim
+                    · by_cases h6 : G.Adj u (p.getVert 6)
+                      · by_cases h15 : G.Adj (p.getVert 1) (p.getVert 5)
+                        · exact cyc4 hadj1.symm h6 e56.symm h15.symm
+                            (vert_ne (i := 1) (j := 6) (by omega) (by omega) (by decide))
+                            (vert_ne_u (i := 5) (by omega) (by decide)).symm
+                        · by_cases h16 : G.Adj (p.getVert 1) (p.getVert 6)
+                          · exact cyc4 e12 h2.symm h6 h16.symm
+                              (vert_ne_u (i := 1) (by omega) (by decide))
+                              (vert_ne (i := 2) (j := 6) (by omega) (by omega) (by decide))
+                          ·
+                            by_cases qk : 9 ≤ p.length ∧ G.Adj (p.getVert 1) (p.getVert 9)
+                            ·
+                              obtain ⟨hP9, hedge⟩ := qk
+                              by_cases q8_0 : G.Adj (p.getVert 8) (p.getVert 0)
+                              · exact pow_of_four_on_path p hp 0 1 9 8 (e 0) (hedge) ((e 8).symm) ((q8_0.symm).symm)
+                              ·
+                                by_cases q8_1 : G.Adj (p.getVert 8) (p.getVert 1)
+                                · exact pow_of_eight_on_path p hp 1 2 3 4 5 6 7 8 (e 1) (e 2) (e 3) (e 4) (e 5) (e 6) (e 7) ((q8_1.symm).symm)
+                                ·
+                                  by_cases q8_2 : G.Adj (p.getVert 8) (p.getVert 2)
+                                  · exact pow_of_four_on_path p hp 1 2 8 9 (e 1) (q8_2.symm) (e 8) (hedge.symm)
+                                  ·
+                                    by_cases q8_3 : G.Adj (p.getVert 8) (p.getVert 3)
+                                    · exact pow_of_eight_on_path p hp 0 1 9 8 3 4 5 6 (e 0) (hedge) ((e 8).symm) ((q8_3.symm).symm) (e 3) (e 4) (e 5) (by simpa [Walk.getVert_zero] using (h6).symm)
+                                    ·
+                                      by_cases q8_4 : G.Adj (p.getVert 8) (p.getVert 4)
+                                      · exact pow_of_eight_on_path p hp 0 1 2 3 4 8 7 6 (e 0) (e 1) (e 2) (e 3) (q8_4.symm) ((e 7).symm) ((e 6).symm) (by simpa [Walk.getVert_zero] using (h6).symm)
+                                      ·
+                                        by_cases q8_5 : G.Adj (p.getVert 8) (p.getVert 5)
+                                        · exact pow_of_four_on_path p hp 5 6 7 8 (e 5) (e 6) (e 7) ((q8_5.symm).symm)
+                                        ·
+                                          by_cases q8_6 : G.Adj (p.getVert 8) (p.getVert 6)
+                                          · exact pow_of_eight_on_path p hp 1 2 3 4 5 6 8 9 (e 1) (e 2) (e 3) (e 4) (e 5) (q8_6.symm) (e 8) (hedge.symm)
+                                          ·
+                                            have hneg := neg_assemble p 8 7 9 (Or.inl q8_0) (Or.inl q8_1) (Or.inl q8_2) (Or.inl q8_3) (Or.inl q8_4) (Or.inl q8_5) (Or.inl q8_6) (Or.inr (Or.inr (Or.inl rfl))) (Or.inr (Or.inl rfl)) (Or.inr (Or.inr (Or.inr rfl)))
+                                            exact (false_degree_of_ham p hp hmax hmin hshort hP9 7 9 8 7 6 5 4 3 2 0 1 9 ((e 7).symm) ((e 6).symm) ((e 5).symm) ((e 4).symm) ((e 3).symm) ((e 2).symm) (by simpa [Walk.getVert_zero] using (h2).symm) (e 0) (hedge) hneg).elim
+                            ·
+                              have hno9 : 9 ≤ p.length → ¬ G.Adj (p.getVert 1) (p.getVert 9) := by
+                                intro hlen qh
+                                exact qk ⟨hlen, qh⟩
+                              exact (close1 h13 h14 h15 h16 h17 h18 hno9).elim
+                      · have hno4 : ¬ G.Adj u (p.getVert 4) := by
+                          intro h4
+                          exact hdiff2 ⟨2, by omega, h2,
+                            by simpa [show (2 + 2) = 4 by decide] using h4⟩
+                        have hno8 : ¬ G.Adj u (p.getVert 8) := by
+                          intro h8
+                          exact hdiff6 ⟨2, by omega, h2,
+                            by simpa [show (2 + 6) = 8 by decide] using h8⟩
+                        have hsub : G.neighborFinset u ⊆ ({p.getVert 1, p.getVert 2} : Finset V) := by
+                          intro t ht
+                          have htadj : G.Adj u t := (mem_neighborFinset G u t).mp ht
+                          obtain ⟨n, hn1le, hnle, hn⟩ := idx htadj
+                          have htadj' : G.Adj u (p.getVert n) := hn.symm ▸ htadj
+                          have hne3 : n ≠ 3 := by
+                            intro h
+                            exact hno3 (h ▸ htadj')
+                          have hne4 : n ≠ 4 := by
+                            intro h
+                            exact hno4 (h ▸ htadj')
+                          have hne5 : n ≠ 5 := by
+                            intro h
+                            exact h5 (h ▸ htadj')
+                          have hne6 : n ≠ 6 := by
+                            intro h
+                            exact h6 (h ▸ htadj')
+                          have hne7 : n ≠ 7 := by
+                            intro h
+                            exact hno7 (h ▸ htadj')
+                          have hne8 : n ≠ 8 := by
+                            intro h
+                            exact hno8 (h ▸ htadj')
+                          have hn12 : n = 1 ∨ n = 2 := by omega
+                          rcases hn12 with rfl | rfl
+                          · exact Finset.mem_insert.mpr (Or.inl hn.symm)
+                          · exact Finset.mem_insert.mpr
+                              (Or.inr (Finset.mem_singleton.mpr hn.symm))
+                        exact (false_of_neighbors_subset_pair hdeg_u hsub).elim
+          · have e78 : G.Adj (p.getVert 7) (p.getVert 8) := adjS (i := 7) (by omega)
+            have path_of_idx (l : List ℕ) (hl : l.Nodup := by decide)
+                (hbound : ∀ i ∈ l, i ≤ 8 := by decide) : (List.map p.getVert l).Nodup :=
+              List.Nodup.map_on
+                (fun a ha b hb heq =>
+                  hp.getVert_injOn (le_trans (hbound a ha) hN8) (le_trans (hbound b hb) hN8) heq)
+                hl
+            have eight18 (hedge : G.Adj (p.getVert 8) (p.getVert 1)) :
+                ∃ (k : ℕ) (w : V) (c : G.Walk w w),
+                  2 ≤ k ∧ c.IsCycle ∧ c.length = 2 ^ k := by
+              have htake_le : 7 ≤ (p.drop 1).length := by
+                rw [Walk.drop_length]
+                omega
+              let raw0 := (p.drop 1).take 7
+              have hraw0 : raw0.IsPath := (hp.drop 1).take 7
+              have hraw_len : raw0.length = 7 := by
+                rw [Walk.take_length, Nat.min_eq_left htake_le]
+              have hend : (p.drop 1).getVert 7 = p.getVert 8 := by
+                simp [Walk.drop_getVert]
+              let raw : G.Walk (p.getVert 1) (p.getVert 8) := raw0.copy rfl hend
+              have hraw : raw.IsPath := by
+                simpa [raw, Walk.isPath_def, Walk.support_copy] using hraw0
+              have hlen : raw.length = 7 := by simpa [raw, Walk.length_copy] using hraw_len
+              exact cycle_from_span raw hraw hedge (Or.inr hlen)
+            by_cases h4 : G.Adj u (p.getVert 4)
+            · have hno6 : ¬ G.Adj u (p.getVert 6) := by
+                intro h
+                exact hdiff2 ⟨4, by omega, h4, by simpa [show (4 + 2) = 6 by decide] using h⟩
+              by_cases h5 : G.Adj u (p.getVert 5)
+              · have hon1 : ∀ x, G.Adj (p.getVert 1) x → x ∈ p.support := by
+                  intro x hx
+                  by_contra hnin
+                  let d5 := p.drop 5
+                  have hd5 : d5.IsPath := hp.drop 5
+                  have early {t : ℕ} (ht : t < 5) : p.getVert t ∉ d5.support :=
+                    not_drop (k := 5) (by omega) ht
+                  have hu : u ∉ d5.support := by
+                    simpa [Walk.getVert_zero] using early (t := 0) (by decide : (0 : ℕ) < 5)
+                  let wU : G.Walk u v := Walk.cons h5 d5
+                  have hwU : wU.IsPath := hd5.cons hu (h := h5)
+                  have hv4 : p.getVert 4 ∉ wU.support := by
+                    intro hmem
+                    simp only [wU, Walk.support_cons, List.mem_cons] at hmem
+                    rcases hmem with hmem | hmem
+                    · exact vert_ne_u (i := 4) (by omega) (by decide)
+                        (by simpa [Walk.getVert_zero] using hmem)
+                    · exact early (t := 4) (by decide) hmem
+                  let w4 : G.Walk (p.getVert 4) v := Walk.cons h4.symm wU
+                  have hw4 : w4.IsPath := hwU.cons hv4 (h := h4.symm)
+                  have hv3 : p.getVert 3 ∉ w4.support := by
+                    intro hmem
+                    simp only [w4, wU, Walk.support_cons, List.mem_cons] at hmem
+                    rcases hmem with hmem | hmem | hmem
+                    · exact vert_ne (i := 3) (j := 4) (by omega) (by omega) (by decide) hmem
+                    · exact vert_ne_u (i := 3) (by omega) (by decide)
+                        (by simpa [Walk.getVert_zero] using hmem)
+                    · exact early (t := 3) (by decide) hmem
+                  let w3 : G.Walk (p.getVert 3) v := Walk.cons e34 w4
+                  have hw3 : w3.IsPath := hw4.cons hv3 (h := e34)
+                  have hv2 : p.getVert 2 ∉ w3.support := by
+                    intro hmem
+                    simp only [w3, w4, wU, Walk.support_cons, List.mem_cons] at hmem
+                    rcases hmem with hmem | hmem | hmem | hmem
+                    · exact vert_ne (i := 2) (j := 3) (by omega) (by omega) (by decide) hmem
+                    · exact vert_ne (i := 2) (j := 4) (by omega) (by omega) (by decide) hmem
+                    · exact vert_ne_u (i := 2) (by omega) (by decide)
+                        (by simpa [Walk.getVert_zero] using hmem)
+                    · exact early (t := 2) (by decide) hmem
+                  let w2 : G.Walk (p.getVert 2) v := Walk.cons e23 w3
+                  have hw2 : w2.IsPath := hw3.cons hv2 (h := e23)
+                  have hv1 : p.getVert 1 ∉ w2.support := by
+                    intro hmem
+                    simp only [w2, w3, w4, wU, Walk.support_cons, List.mem_cons] at hmem
+                    rcases hmem with hmem | hmem | hmem | hmem | hmem
+                    · exact vert_ne (i := 1) (j := 2) (by omega) (by omega) (by decide) hmem
+                    · exact vert_ne (i := 1) (j := 3) (by omega) (by omega) (by decide) hmem
+                    · exact vert_ne (i := 1) (j := 4) (by omega) (by omega) (by decide) hmem
+                    · exact vert_ne_u (i := 1) (by omega) (by decide)
+                        (by simpa [Walk.getVert_zero] using hmem)
+                    · exact early (t := 1) (by decide) hmem
+                  let w1 : G.Walk (p.getVert 1) v := Walk.cons e12 w2
+                  have hw1 : w1.IsPath := hw2.cons hv1 (h := e12)
+                  have hxw : x ∉ w1.support := by
+                    intro hmem
+                    simp only [w1, w2, w3, w4, wU, Walk.support_cons, List.mem_cons] at hmem
+                    rcases hmem with hmem | hmem | hmem | hmem | hmem | hmem
+                    · exact hnin (hmem.symm ▸ p.getVert_mem_support 1)
+                    · exact hnin (hmem.symm ▸ p.getVert_mem_support 2)
+                    · exact hnin (hmem.symm ▸ p.getVert_mem_support 3)
+                    · exact hnin (hmem.symm ▸ p.getVert_mem_support 4)
+                    · have h0 : x = p.getVert 0 := by simpa [Walk.getVert_zero] using hmem
+                      exact hnin (h0.symm ▸ p.getVert_mem_support 0)
+                    · obtain ⟨m, hm, _⟩ := (Walk.mem_support_iff_exists_getVert).mp hmem
+                      have hget : x = p.getVert (5 + m) := by
+                        simpa [d5, Walk.drop_getVert] using hm.symm
+                      exact hnin (hget.symm ▸ p.getVert_mem_support (5 + m))
+                  let wx : G.Walk x v := Walk.cons hx.symm w1
+                  have hwx : wx.IsPath := hw1.cons hxw (h := hx.symm)
+                  have hlonger : p.length < wx.length := by
+                    simp [wx, w1, w2, w3, w4, wU, d5, Walk.length_cons, Walk.drop_length]
+                    omega
+                  exact (hmax x v _ hwx).not_gt hlonger
+                have build1 {j : ℕ} (hjK : 5 ≤ j) (hjN : j ≤ p.length) :
+                    ∃ w : G.Walk (p.getVert 1) (p.getVert j), w.IsPath ∧ w.length = j := by
+                  have htake_le : j - 5 ≤ (p.drop 5).length := by
+                    rw [Walk.drop_length]
+                    omega
+                  let raw0 := (p.drop 5).take (j - 5)
+                  have hraw0 : raw0.IsPath := (hp.drop 5).take (j - 5)
+                  have hraw_len : raw0.length = j - 5 := by
+                    rw [Walk.take_length, Nat.min_eq_left htake_le]
+                  have hend : (p.drop 5).getVert (j - 5) = p.getVert j := by
+                    rw [Walk.drop_getVert]
+                    exact congr_arg p.getVert (by omega)
+                  let raw : G.Walk (p.getVert 5) (p.getVert j) := raw0.copy rfl hend
+                  have hraw : raw.IsPath := by
+                    simpa [raw, Walk.isPath_def, Walk.support_copy] using hraw0
+                  have not_raw {t : ℕ} (ht : t < 5) : p.getVert t ∉ raw.support := by
+                    intro hmem
+                    have hmem' : p.getVert t ∈ raw0.support := by
+                      simpa [raw, Walk.support_copy] using hmem
+                    obtain ⟨m, hm, hmle⟩ := (Walk.mem_support_iff_exists_getVert).mp hmem'
+                    have hm5 : m ≤ j - 5 := by
+                      have hm0 : m ≤ (j - 5) ⊓ (p.drop 5).length := by
+                        simpa [raw0, Walk.take_length] using hmle
+                      exact le_trans hm0 (Nat.min_le_left _ _)
+                    have hmin : (j - 5) ⊓ m = m := Nat.min_eq_right hm5
+                    have hget : p.getVert (5 + m) = p.getVert t := by
+                      simpa [raw0, Walk.take_getVert, Walk.drop_getVert, hmin] using hm
+                    exact absurd hget
+                      (vert_ne (i := 5 + m) (j := t) (by omega) (by omega) (by omega))
+                  have hu_raw : u ∉ raw.support := by
+                    intro hmem
+                    exact not_raw (t := 0) (by decide)
+                      (by simpa [Walk.getVert_zero] using hmem)
+                  let wU : G.Walk u (p.getVert j) := Walk.cons h5 raw
+                  have hwU : wU.IsPath := hraw.cons hu_raw (h := h5)
+                  have hv4 : p.getVert 4 ∉ wU.support := by
+                    intro hmem
+                    simp only [wU, Walk.support_cons, List.mem_cons] at hmem
+                    rcases hmem with hmem | hmem
+                    · exact vert_ne_u (i := 4) (by omega) (by decide)
+                        (by simpa [Walk.getVert_zero] using hmem)
+                    · exact not_raw (t := 4) (by decide) hmem
+                  let w4 : G.Walk (p.getVert 4) (p.getVert j) := Walk.cons h4.symm wU
+                  have hw4 : w4.IsPath := hwU.cons hv4 (h := h4.symm)
+                  have hv3 : p.getVert 3 ∉ w4.support := by
+                    intro hmem
+                    simp only [w4, wU, Walk.support_cons, List.mem_cons] at hmem
+                    rcases hmem with hmem | hmem | hmem
+                    · exact vert_ne (i := 3) (j := 4) (by omega) (by omega) (by decide) hmem
+                    · exact vert_ne_u (i := 3) (by omega) (by decide)
+                        (by simpa [Walk.getVert_zero] using hmem)
+                    · exact not_raw (t := 3) (by decide) hmem
+                  let w3 : G.Walk (p.getVert 3) (p.getVert j) := Walk.cons e34 w4
+                  have hw3 : w3.IsPath := hw4.cons hv3 (h := e34)
+                  have hv2 : p.getVert 2 ∉ w3.support := by
+                    intro hmem
+                    simp only [w3, w4, wU, Walk.support_cons, List.mem_cons] at hmem
+                    rcases hmem with hmem | hmem | hmem | hmem
+                    · exact vert_ne (i := 2) (j := 3) (by omega) (by omega) (by decide) hmem
+                    · exact vert_ne (i := 2) (j := 4) (by omega) (by omega) (by decide) hmem
+                    · exact vert_ne_u (i := 2) (by omega) (by decide)
+                        (by simpa [Walk.getVert_zero] using hmem)
+                    · exact not_raw (t := 2) (by decide) hmem
+                  let w2 : G.Walk (p.getVert 2) (p.getVert j) := Walk.cons e23 w3
+                  have hw2 : w2.IsPath := hw3.cons hv2 (h := e23)
+                  have hv1 : p.getVert 1 ∉ w2.support := by
+                    intro hmem
+                    simp only [w2, w3, w4, wU, Walk.support_cons, List.mem_cons] at hmem
+                    rcases hmem with hmem | hmem | hmem | hmem | hmem
+                    · exact vert_ne (i := 1) (j := 2) (by omega) (by omega) (by decide) hmem
+                    · exact vert_ne (i := 1) (j := 3) (by omega) (by omega) (by decide) hmem
+                    · exact vert_ne (i := 1) (j := 4) (by omega) (by omega) (by decide) hmem
+                    · exact vert_ne_u (i := 1) (by omega) (by decide)
+                        (by simpa [Walk.getVert_zero] using hmem)
+                    · exact not_raw (t := 1) (by decide) hmem
+                  let w1 : G.Walk (p.getVert 1) (p.getVert j) := Walk.cons e12 w2
+                  have hw1 : w1.IsPath := hw2.cons hv1 (h := e12)
+                  have hrawlen : raw.length = j - 5 := by
+                    simpa [raw, Walk.length_copy] using hraw_len
+                  have hlenw : w1.length = j := by
+                    simp [w1, w2, w3, w4, wU, Walk.length_cons, hrawlen]
+                    omega
+                  exact ⟨w1, hw1, hlenw⟩
+                have far1 {j : ℕ} (hge : 10 ≤ j) (hjN : j ≤ p.length)
+                    (hedge : G.Adj (p.getVert 1) (p.getVert j)) : False := by
+                  obtain ⟨w, hw, hlen⟩ := build1 (by omega) hjN
+                  exact false_of_path_back_ge_ten w hw hedge.symm (by omega) hshort
+                by_cases h13 : G.Adj (p.getVert 1) (p.getVert 3)
+                · exact cyc4 hadj1 h13 e34 h4.symm
+                    (vert_ne_u (i := 3) (by omega) (by decide)).symm
+                    (vert_ne (i := 1) (j := 4) (by omega) (by omega) (by decide))
+                · by_cases h14 : G.Adj (p.getVert 1) (p.getVert 4)
+                  · exact cyc4 e12 e23 e34 h14.symm
+                      (vert_ne (i := 1) (j := 3) (by omega) (by omega) (by decide))
+                      (vert_ne (i := 2) (j := 4) (by omega) (by omega) (by decide))
                   · by_cases h15 : G.Adj (p.getVert 1) (p.getVert 5)
-                    · exact cyc4 e12 h2.symm h5 h15.symm
-                        (vert_ne_u (i := 1) (by omega) (by decide))
-                        (vert_ne (i := 2) (j := 5) (by omega) (by omega) (by decide))
+                    · exact cyc4 hadj1.symm h4 e45 h15.symm
+                        (vert_ne (i := 1) (j := 4) (by omega) (by omega) (by decide))
+                        (vert_ne_u (i := 5) (by omega) (by decide)).symm
                     · by_cases h16 : G.Adj (p.getVert 1) (p.getVert 6)
                       · exact cyc4 hadj1.symm h5 e56 h16.symm
                           (vert_ne (i := 1) (j := 5) (by omega) (by omega) (by decide))
                           (vert_ne_u (i := 6) (by omega) (by decide)).symm
-                      · exact (close1 h13 h14 h15 h16 h17 h18).elim
-                  · by_cases h6 : G.Adj u (p.getVert 6)
-                    · by_cases h15 : G.Adj (p.getVert 1) (p.getVert 5)
-                      · exact cyc4 hadj1.symm h6 e56.symm h15.symm
-                          (vert_ne (i := 1) (j := 6) (by omega) (by omega) (by decide))
-                          (vert_ne_u (i := 5) (by omega) (by decide)).symm
-                      · by_cases h16 : G.Adj (p.getVert 1) (p.getVert 6)
-                        · exact cyc4 e12 h2.symm h6 h16.symm
-                            (vert_ne_u (i := 1) (by omega) (by decide))
-                            (vert_ne (i := 2) (j := 6) (by omega) (by omega) (by decide))
-                        · exact (close1 h13 h14 h15 h16 h17 h18).elim
-                    · have hno4 : ¬ G.Adj u (p.getVert 4) := by
-                        intro h4
-                        exact hdiff2 ⟨2, by omega, h2,
-                          by simpa [show (2 + 2) = 4 by decide] using h4⟩
-                      have hno8 : ¬ G.Adj u (p.getVert 8) := by
-                        intro h8
-                        exact hdiff6 ⟨2, by omega, h2,
-                          by simpa [show (2 + 6) = 8 by decide] using h8⟩
-                      have hsub : G.neighborFinset u ⊆ ({p.getVert 1, p.getVert 2} : Finset V) := by
-                        intro t ht
-                        have htadj : G.Adj u t := (mem_neighborFinset G u t).mp ht
-                        obtain ⟨n, hn1le, hnle, hn⟩ := idx htadj
-                        have htadj' : G.Adj u (p.getVert n) := hn.symm ▸ htadj
-                        have hne3 : n ≠ 3 := by
-                          intro h
-                          exact hno3 (h ▸ htadj')
-                        have hne4 : n ≠ 4 := by
-                          intro h
-                          exact hno4 (h ▸ htadj')
-                        have hne5 : n ≠ 5 := by
-                          intro h
-                          exact h5 (h ▸ htadj')
-                        have hne6 : n ≠ 6 := by
-                          intro h
-                          exact h6 (h ▸ htadj')
-                        have hne7 : n ≠ 7 := by
-                          intro h
-                          exact hno7 (h ▸ htadj')
-                        have hne8 : n ≠ 8 := by
-                          intro h
-                          exact hno8 (h ▸ htadj')
-                        have hn12 : n = 1 ∨ n = 2 := by omega
-                        rcases hn12 with rfl | rfl
-                        · exact Finset.mem_insert.mpr (Or.inl hn.symm)
-                        · exact Finset.mem_insert.mpr
-                            (Or.inr (Finset.mem_singleton.mpr hn.symm))
-                      exact (false_of_neighbors_subset_pair hdeg_u hsub).elim
-        · have e78 : G.Adj (p.getVert 7) (p.getVert 8) := adjS (i := 7) (by omega)
-          have path_of_idx (l : List ℕ) (hl : l.Nodup := by decide)
-              (hbound : ∀ i ∈ l, i ≤ 8 := by decide) : (List.map p.getVert l).Nodup :=
-            List.Nodup.map_on
-              (fun a ha b hb heq =>
-                hp.getVert_injOn (le_trans (hbound a ha) hN8) (le_trans (hbound b hb) hN8) heq)
-              hl
-          have eight18 (hedge : G.Adj (p.getVert 8) (p.getVert 1)) :
-              ∃ (k : ℕ) (w : V) (c : G.Walk w w),
-                2 ≤ k ∧ c.IsCycle ∧ c.length = 2 ^ k := by
-            have htake_le : 7 ≤ (p.drop 1).length := by
-              rw [Walk.drop_length]
-              omega
-            let raw0 := (p.drop 1).take 7
-            have hraw0 : raw0.IsPath := (hp.drop 1).take 7
-            have hraw_len : raw0.length = 7 := by
-              rw [Walk.take_length, Nat.min_eq_left htake_le]
-            have hend : (p.drop 1).getVert 7 = p.getVert 8 := by
-              simp [Walk.drop_getVert]
-            let raw : G.Walk (p.getVert 1) (p.getVert 8) := raw0.copy rfl hend
-            have hraw : raw.IsPath := by
-              simpa [raw, Walk.isPath_def, Walk.support_copy] using hraw0
-            have hlen : raw.length = 7 := by simpa [raw, Walk.length_copy] using hraw_len
-            exact cycle_from_span raw hraw hedge (Or.inr hlen)
-          by_cases h4 : G.Adj u (p.getVert 4)
-          · have hno6 : ¬ G.Adj u (p.getVert 6) := by
-              intro h
-              exact hdiff2 ⟨4, by omega, h4, by simpa [show (4 + 2) = 6 by decide] using h⟩
-            by_cases h5 : G.Adj u (p.getVert 5)
-            · have hon1 : ∀ x, G.Adj (p.getVert 1) x → x ∈ p.support := by
-                intro x hx
-                by_contra hnin
-                let d5 := p.drop 5
-                have hd5 : d5.IsPath := hp.drop 5
-                have early {t : ℕ} (ht : t < 5) : p.getVert t ∉ d5.support :=
-                  not_drop (k := 5) (by omega) ht
-                have hu : u ∉ d5.support := by
-                  simpa [Walk.getVert_zero] using early (t := 0) (by decide : (0 : ℕ) < 5)
-                let wU : G.Walk u v := Walk.cons h5 d5
-                have hwU : wU.IsPath := hd5.cons hu (h := h5)
-                have hv4 : p.getVert 4 ∉ wU.support := by
-                  intro hmem
-                  simp only [wU, Walk.support_cons, List.mem_cons] at hmem
-                  rcases hmem with hmem | hmem
-                  · exact vert_ne_u (i := 4) (by omega) (by decide)
-                      (by simpa [Walk.getVert_zero] using hmem)
-                  · exact early (t := 4) (by decide) hmem
-                let w4 : G.Walk (p.getVert 4) v := Walk.cons h4.symm wU
-                have hw4 : w4.IsPath := hwU.cons hv4 (h := h4.symm)
-                have hv3 : p.getVert 3 ∉ w4.support := by
-                  intro hmem
-                  simp only [w4, wU, Walk.support_cons, List.mem_cons] at hmem
-                  rcases hmem with hmem | hmem | hmem
-                  · exact vert_ne (i := 3) (j := 4) (by omega) (by omega) (by decide) hmem
-                  · exact vert_ne_u (i := 3) (by omega) (by decide)
-                      (by simpa [Walk.getVert_zero] using hmem)
-                  · exact early (t := 3) (by decide) hmem
-                let w3 : G.Walk (p.getVert 3) v := Walk.cons e34 w4
-                have hw3 : w3.IsPath := hw4.cons hv3 (h := e34)
-                have hv2 : p.getVert 2 ∉ w3.support := by
-                  intro hmem
-                  simp only [w3, w4, wU, Walk.support_cons, List.mem_cons] at hmem
-                  rcases hmem with hmem | hmem | hmem | hmem
-                  · exact vert_ne (i := 2) (j := 3) (by omega) (by omega) (by decide) hmem
-                  · exact vert_ne (i := 2) (j := 4) (by omega) (by omega) (by decide) hmem
-                  · exact vert_ne_u (i := 2) (by omega) (by decide)
-                      (by simpa [Walk.getVert_zero] using hmem)
-                  · exact early (t := 2) (by decide) hmem
-                let w2 : G.Walk (p.getVert 2) v := Walk.cons e23 w3
-                have hw2 : w2.IsPath := hw3.cons hv2 (h := e23)
-                have hv1 : p.getVert 1 ∉ w2.support := by
-                  intro hmem
-                  simp only [w2, w3, w4, wU, Walk.support_cons, List.mem_cons] at hmem
-                  rcases hmem with hmem | hmem | hmem | hmem | hmem
-                  · exact vert_ne (i := 1) (j := 2) (by omega) (by omega) (by decide) hmem
-                  · exact vert_ne (i := 1) (j := 3) (by omega) (by omega) (by decide) hmem
-                  · exact vert_ne (i := 1) (j := 4) (by omega) (by omega) (by decide) hmem
-                  · exact vert_ne_u (i := 1) (by omega) (by decide)
-                      (by simpa [Walk.getVert_zero] using hmem)
-                  · exact early (t := 1) (by decide) hmem
-                let w1 : G.Walk (p.getVert 1) v := Walk.cons e12 w2
-                have hw1 : w1.IsPath := hw2.cons hv1 (h := e12)
-                have hxw : x ∉ w1.support := by
-                  intro hmem
-                  simp only [w1, w2, w3, w4, wU, Walk.support_cons, List.mem_cons] at hmem
-                  rcases hmem with hmem | hmem | hmem | hmem | hmem | hmem
-                  · exact hnin (hmem.symm ▸ p.getVert_mem_support 1)
-                  · exact hnin (hmem.symm ▸ p.getVert_mem_support 2)
-                  · exact hnin (hmem.symm ▸ p.getVert_mem_support 3)
-                  · exact hnin (hmem.symm ▸ p.getVert_mem_support 4)
-                  · have h0 : x = p.getVert 0 := by simpa [Walk.getVert_zero] using hmem
-                    exact hnin (h0.symm ▸ p.getVert_mem_support 0)
-                  · obtain ⟨m, hm, _⟩ := (Walk.mem_support_iff_exists_getVert).mp hmem
-                    have hget : x = p.getVert (5 + m) := by
-                      simpa [d5, Walk.drop_getVert] using hm.symm
-                    exact hnin (hget.symm ▸ p.getVert_mem_support (5 + m))
-                let wx : G.Walk x v := Walk.cons hx.symm w1
-                have hwx : wx.IsPath := hw1.cons hxw (h := hx.symm)
-                have hlonger : p.length < wx.length := by
-                  simp [wx, w1, w2, w3, w4, wU, d5, Walk.length_cons, Walk.drop_length]
-                  omega
-                exact (hmax x v _ hwx).not_gt hlonger
-              have build1 {j : ℕ} (hjK : 5 ≤ j) (hjN : j ≤ p.length) :
-                  ∃ w : G.Walk (p.getVert 1) (p.getVert j), w.IsPath ∧ w.length = j := by
-                have htake_le : j - 5 ≤ (p.drop 5).length := by
-                  rw [Walk.drop_length]
-                  omega
-                let raw0 := (p.drop 5).take (j - 5)
-                have hraw0 : raw0.IsPath := (hp.drop 5).take (j - 5)
-                have hraw_len : raw0.length = j - 5 := by
-                  rw [Walk.take_length, Nat.min_eq_left htake_le]
-                have hend : (p.drop 5).getVert (j - 5) = p.getVert j := by
-                  rw [Walk.drop_getVert]
-                  exact congr_arg p.getVert (by omega)
-                let raw : G.Walk (p.getVert 5) (p.getVert j) := raw0.copy rfl hend
-                have hraw : raw.IsPath := by
-                  simpa [raw, Walk.isPath_def, Walk.support_copy] using hraw0
-                have not_raw {t : ℕ} (ht : t < 5) : p.getVert t ∉ raw.support := by
-                  intro hmem
-                  have hmem' : p.getVert t ∈ raw0.support := by
-                    simpa [raw, Walk.support_copy] using hmem
-                  obtain ⟨m, hm, hmle⟩ := (Walk.mem_support_iff_exists_getVert).mp hmem'
-                  have hm5 : m ≤ j - 5 := by
-                    have hm0 : m ≤ (j - 5) ⊓ (p.drop 5).length := by
-                      simpa [raw0, Walk.take_length] using hmle
-                    exact le_trans hm0 (Nat.min_le_left _ _)
-                  have hmin : (j - 5) ⊓ m = m := Nat.min_eq_right hm5
-                  have hget : p.getVert (5 + m) = p.getVert t := by
-                    simpa [raw0, Walk.take_getVert, Walk.drop_getVert, hmin] using hm
-                  exact absurd hget
-                    (vert_ne (i := 5 + m) (j := t) (by omega) (by omega) (by omega))
-                have hu_raw : u ∉ raw.support := by
-                  intro hmem
-                  exact not_raw (t := 0) (by decide)
-                    (by simpa [Walk.getVert_zero] using hmem)
-                let wU : G.Walk u (p.getVert j) := Walk.cons h5 raw
-                have hwU : wU.IsPath := hraw.cons hu_raw (h := h5)
-                have hv4 : p.getVert 4 ∉ wU.support := by
-                  intro hmem
-                  simp only [wU, Walk.support_cons, List.mem_cons] at hmem
-                  rcases hmem with hmem | hmem
-                  · exact vert_ne_u (i := 4) (by omega) (by decide)
-                      (by simpa [Walk.getVert_zero] using hmem)
-                  · exact not_raw (t := 4) (by decide) hmem
-                let w4 : G.Walk (p.getVert 4) (p.getVert j) := Walk.cons h4.symm wU
-                have hw4 : w4.IsPath := hwU.cons hv4 (h := h4.symm)
-                have hv3 : p.getVert 3 ∉ w4.support := by
-                  intro hmem
-                  simp only [w4, wU, Walk.support_cons, List.mem_cons] at hmem
-                  rcases hmem with hmem | hmem | hmem
-                  · exact vert_ne (i := 3) (j := 4) (by omega) (by omega) (by decide) hmem
-                  · exact vert_ne_u (i := 3) (by omega) (by decide)
-                      (by simpa [Walk.getVert_zero] using hmem)
-                  · exact not_raw (t := 3) (by decide) hmem
-                let w3 : G.Walk (p.getVert 3) (p.getVert j) := Walk.cons e34 w4
-                have hw3 : w3.IsPath := hw4.cons hv3 (h := e34)
-                have hv2 : p.getVert 2 ∉ w3.support := by
-                  intro hmem
-                  simp only [w3, w4, wU, Walk.support_cons, List.mem_cons] at hmem
-                  rcases hmem with hmem | hmem | hmem | hmem
-                  · exact vert_ne (i := 2) (j := 3) (by omega) (by omega) (by decide) hmem
-                  · exact vert_ne (i := 2) (j := 4) (by omega) (by omega) (by decide) hmem
-                  · exact vert_ne_u (i := 2) (by omega) (by decide)
-                      (by simpa [Walk.getVert_zero] using hmem)
-                  · exact not_raw (t := 2) (by decide) hmem
-                let w2 : G.Walk (p.getVert 2) (p.getVert j) := Walk.cons e23 w3
-                have hw2 : w2.IsPath := hw3.cons hv2 (h := e23)
-                have hv1 : p.getVert 1 ∉ w2.support := by
-                  intro hmem
-                  simp only [w2, w3, w4, wU, Walk.support_cons, List.mem_cons] at hmem
-                  rcases hmem with hmem | hmem | hmem | hmem | hmem
-                  · exact vert_ne (i := 1) (j := 2) (by omega) (by omega) (by decide) hmem
-                  · exact vert_ne (i := 1) (j := 3) (by omega) (by omega) (by decide) hmem
-                  · exact vert_ne (i := 1) (j := 4) (by omega) (by omega) (by decide) hmem
-                  · exact vert_ne_u (i := 1) (by omega) (by decide)
-                      (by simpa [Walk.getVert_zero] using hmem)
-                  · exact not_raw (t := 1) (by decide) hmem
-                let w1 : G.Walk (p.getVert 1) (p.getVert j) := Walk.cons e12 w2
-                have hw1 : w1.IsPath := hw2.cons hv1 (h := e12)
-                have hrawlen : raw.length = j - 5 := by
-                  simpa [raw, Walk.length_copy] using hraw_len
-                have hlenw : w1.length = j := by
-                  simp [w1, w2, w3, w4, wU, Walk.length_cons, hrawlen]
-                  omega
-                exact ⟨w1, hw1, hlenw⟩
-              have far1 {j : ℕ} (hge : 9 ≤ j) (hjN : j ≤ p.length)
-                  (hedge : G.Adj (p.getVert 1) (p.getVert j)) : False := by
-                obtain ⟨w, hw, hlen⟩ := build1 (by omega) hjN
-                exact false_of_path_back_ge_nine w hw hedge.symm (by omega) hshort
-              by_cases h13 : G.Adj (p.getVert 1) (p.getVert 3)
-              · exact cyc4 hadj1 h13 e34 h4.symm
-                  (vert_ne_u (i := 3) (by omega) (by decide)).symm
-                  (vert_ne (i := 1) (j := 4) (by omega) (by omega) (by decide))
-              · by_cases h14 : G.Adj (p.getVert 1) (p.getVert 4)
-                · exact cyc4 e12 e23 e34 h14.symm
-                    (vert_ne (i := 1) (j := 3) (by omega) (by omega) (by decide))
-                    (vert_ne (i := 2) (j := 4) (by omega) (by omega) (by decide))
-                · by_cases h15 : G.Adj (p.getVert 1) (p.getVert 5)
-                  · exact cyc4 hadj1.symm h4 e45 h15.symm
-                      (vert_ne (i := 1) (j := 4) (by omega) (by omega) (by decide))
-                      (vert_ne_u (i := 5) (by omega) (by decide)).symm
-                  · by_cases h16 : G.Adj (p.getVert 1) (p.getVert 6)
-                    · exact cyc4 hadj1.symm h5 e56 h16.symm
-                        (vert_ne (i := 1) (j := 5) (by omega) (by omega) (by decide))
-                        (vert_ne_u (i := 6) (by omega) (by decide)).symm
-                    · by_cases h17 : G.Adj (p.getVert 1) (p.getVert 7)
-                      · obtain ⟨w, hw, hlen⟩ := build1 (by decide : (5 : ℕ) ≤ 7) (by omega)
-                        exact cycle_from_span w hw h17.symm (Or.inr hlen)
-                      · by_cases h18 : G.Adj (p.getVert 1) (p.getVert 8)
-                        · exact eight18 h18.symm
-                        · have hsub : G.neighborFinset (p.getVert 1) ⊆ ({u, p.getVert 2} : Finset V) := by
-                            intro x hx
-                            have hxadj : G.Adj (p.getVert 1) x := (mem_neighborFinset G _ x).mp hx
-                            obtain ⟨j, hj, hjle⟩ :=
-                              (Walk.mem_support_iff_exists_getVert).mp (hon1 x hxadj)
-                            have hjne : j ≠ 1 := by
-                              intro hjeq
-                              apply hxadj.ne
-                              simpa [hjeq] using hj
-                            have hj8 : j ≤ 8 := by
-                              by_contra hge
-                              exact far1 (by omega) hjle (hj.symm ▸ hxadj)
-                            have hjc : j = 0 ∨ j = 2 ∨ j = 3 ∨ j = 4 ∨ j = 5 ∨ j = 6 ∨ j = 7 ∨ j = 8 := by omega
-                            rcases hjc with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
-                            · exact Finset.mem_insert.mpr (Or.inl (by simpa [Walk.getVert_zero] using hj.symm))
-                            · exact Finset.mem_insert.mpr (Or.inr (Finset.mem_singleton.mpr hj.symm))
-                            · exact (h13 (hj.symm ▸ hxadj)).elim
-                            · exact (h14 (hj.symm ▸ hxadj)).elim
-                            · exact (h15 (hj.symm ▸ hxadj)).elim
-                            · exact (h16 (hj.symm ▸ hxadj)).elim
-                            · exact (h17 (hj.symm ▸ hxadj)).elim
-                            · exact (h18 (hj.symm ▸ hxadj)).elim
-                          exact (false_of_neighbors_subset_pair (hmin.trans (G.minDegree_le_degree _)) hsub).elim
-            · by_cases h8 : G.Adj u (p.getVert 8)
-              · have honF : ∀ x, G.Adj (p.getVert 3) x → x ∈ p.support := by
-                  intro x hx
-                  by_contra hnin
-                  let honF3 : G.Walk u (p.getVert 4) := Walk.cons h4 Walk.nil
-                  let honF2 : G.Walk (p.getVert 1) (p.getVert 4) := Walk.cons hadj1.symm honF3
-                  let honF1 : G.Walk (p.getVert 2) (p.getVert 4) := Walk.cons e12.symm honF2
-                  let honF0 : G.Walk (p.getVert 3) (p.getVert 4) := Walk.cons e23.symm honF1
-                  have honFsup : honF0.support = List.map p.getVert [3, 2, 1, 0, 4] := by
-                    simp [honF0, honF1, honF2, honF3, Walk.support_cons, Walk.support_nil, Walk.getVert_zero]
-                  have honFpath : honF0.IsPath := Walk.IsPath.mk' <| by
-                    rw [honFsup]
-                    exact path_of_idx [3, 2, 1, 0, 4]
-                  have honFlen : honF0.length = 4 := by
-                    simp [honF0, honF1, honF2, honF3, Walk.length_cons, Walk.length_nil]
-                  obtain ⟨wx, hwx, hlonger⟩ :=
-                    escape_indexed p hp [3, 2, 1, 0] 4 (by decide) (by omega) honF0 honFpath honFsup honFlen hx.symm hnin
-                  exact (hmax x v _ hwx).not_gt hlonger
-                have buildF {j : ℕ} (hjK : 4 ≤ j) (hjN : j ≤ p.length) :
-                    ∃ w : G.Walk (p.getVert 3) (p.getVert j), w.IsPath ∧ w.length = j := by
-                  let buildF3 : G.Walk u (p.getVert 4) := Walk.cons h4 Walk.nil
-                  let buildF2 : G.Walk (p.getVert 1) (p.getVert 4) := Walk.cons hadj1.symm buildF3
-                  let buildF1 : G.Walk (p.getVert 2) (p.getVert 4) := Walk.cons e12.symm buildF2
-                  let buildF0 : G.Walk (p.getVert 3) (p.getVert 4) := Walk.cons e23.symm buildF1
-                  have buildFsup : buildF0.support = List.map p.getVert [3, 2, 1, 0, 4] := by
-                    simp [buildF0, buildF1, buildF2, buildF3, Walk.support_cons, Walk.support_nil, Walk.getVert_zero]
-                  have buildFpath : buildF0.IsPath := Walk.IsPath.mk' <| by
-                    rw [buildFsup]
-                    exact path_of_idx [3, 2, 1, 0, 4]
-                  have buildFlen : buildF0.length = 4 := by
-                    simp [buildF0, buildF1, buildF2, buildF3, Walk.length_cons, Walk.length_nil]
-                  obtain ⟨w0, hw0, hlen0, _⟩ :=
-                    extend_indexed p hp [3, 2, 1, 0] 4 j (by decide) hjK hjN buildF0 buildFpath buildFsup
-                  refine ⟨w0, hw0, ?_⟩
-                  calc
-                    w0.length = buildF0.length + (j - 4) := hlen0
-                    _ = 4 + (j - 4) := by rw [buildFlen]
-                    _ = j := by omega
-                have farF {j : ℕ} (hge : 9 ≤ j) (hjN : j ≤ p.length)
-                    (hedge : G.Adj (p.getVert 3) (p.getVert j)) : False := by
-                  obtain ⟨w, hw, hlen⟩ := buildF (by omega) hjN
-                  exact false_of_path_back_ge_nine w hw hedge.symm (by omega) hshort
-                by_cases h31 : G.Adj (p.getVert 3) (p.getVert 1)
-                · exact cyc4 h4 e34.symm h31 hadj1.symm
-                    (vert_ne_u (i := 3) (by omega) (by decide)).symm
-                    (vert_ne (i := 4) (j := 1) (by omega) (by omega) (by decide))
-                · by_cases h35 : G.Adj (p.getVert 3) (p.getVert 5)
-                  · let w6 : G.Walk (p.getVert 7) (p.getVert 8) := Walk.cons e78 Walk.nil
-                    let w5 : G.Walk (p.getVert 6) (p.getVert 8) := Walk.cons e67 w6
-                    let w4 : G.Walk (p.getVert 5) (p.getVert 8) := Walk.cons e56 w5
-                    let w3 : G.Walk (p.getVert 3) (p.getVert 8) := Walk.cons h35 w4
-                    let w2 : G.Walk (p.getVert 2) (p.getVert 8) := Walk.cons e23 w3
-                    let w1 : G.Walk (p.getVert 1) (p.getVert 8) := Walk.cons e12 w2
-                    let w0 : G.Walk u (p.getVert 8) := Walk.cons hadj1 w1
-                    have hsup : w0.support = List.map p.getVert [0, 1, 2, 3, 5, 6, 7, 8] := by
-                      simp [w0, w1, w2, w3, w4, w5, w6, Walk.support_cons, Walk.support_nil, Walk.getVert_zero]
-                    have hw0 : w0.IsPath := Walk.IsPath.mk' <| by
-                      rw [hsup]
-                      exact path_of_idx [0, 1, 2, 3, 5, 6, 7, 8]
-                    have hlen : w0.length = 7 := by
-                      simp [w0, w1, w2, w3, w4, w5, w6, Walk.length_cons, Walk.length_nil]
-                    exact cycle_from_span w0 hw0 h8.symm (Or.inr hlen)
-                  · by_cases h36 : G.Adj (p.getVert 3) (p.getVert 6)
-                    · exact cyc4 h36 e56.symm e45.symm e34.symm
-                        (vert_ne (i := 3) (j := 5) (by omega) (by omega) (by decide))
-                        (vert_ne (i := 6) (j := 4) (by omega) (by omega) (by decide))
-                    · by_cases h37 : G.Adj (p.getVert 3) (p.getVert 7)
-                      · let w6 : G.Walk (p.getVert 2) (p.getVert 1) := Walk.cons e12.symm Walk.nil
-                        let w5 : G.Walk (p.getVert 3) (p.getVert 1) := Walk.cons e23.symm w6
-                        let w4 : G.Walk (p.getVert 7) (p.getVert 1) := Walk.cons h37.symm w5
-                        let w3 : G.Walk (p.getVert 6) (p.getVert 1) := Walk.cons e67 w4
-                        let w2 : G.Walk (p.getVert 5) (p.getVert 1) := Walk.cons e56 w3
-                        let w1 : G.Walk (p.getVert 4) (p.getVert 1) := Walk.cons e45 w2
-                        let w0 : G.Walk u (p.getVert 1) := Walk.cons h4 w1
-                        have hsup : w0.support = List.map p.getVert [0, 4, 5, 6, 7, 3, 2, 1] := by
-                          simp [w0, w1, w2, w3, w4, w5, w6, Walk.support_cons, Walk.support_nil, Walk.getVert_zero]
-                        have hw0 : w0.IsPath := Walk.IsPath.mk' <| by
-                          rw [hsup]
-                          exact path_of_idx [0, 4, 5, 6, 7, 3, 2, 1]
-                        have hlen : w0.length = 7 := by
-                          simp [w0, w1, w2, w3, w4, w5, w6, Walk.length_cons, Walk.length_nil]
-                        exact cycle_from_span w0 hw0 hadj1.symm (Or.inr hlen)
-                      · by_cases h38 : G.Adj (p.getVert 3) (p.getVert 8)
-                        · exact cyc4 h4 e34.symm h38 h8.symm
-                            (vert_ne_u (i := 3) (by omega) (by decide)).symm
-                            (vert_ne (i := 4) (j := 8) (by omega) (by omega) (by decide))
-                        · have hsub : G.neighborFinset (p.getVert 3) ⊆ ({p.getVert 2, p.getVert 4} : Finset V) := by
-                            intro x hx
-                            have hxadj : G.Adj (p.getVert 3) x := (mem_neighborFinset G _ x).mp hx
-                            obtain ⟨j, hj, hjle⟩ :=
-                              (Walk.mem_support_iff_exists_getVert).mp (honF x hxadj)
-                            have hjne : j ≠ 3 := by
-                              intro hjeq
-                              apply hxadj.ne
-                              simpa [hjeq] using hj
-                            have hj8 : j ≤ 8 := by
-                              by_contra hge
-                              exact farF (by omega) hjle (hj.symm ▸ hxadj)
-                            have hjc : j = 0 ∨ j = 1 ∨ j = 2 ∨ j = 4 ∨ j = 5 ∨ j = 6 ∨ j = 7 ∨ j = 8 := by omega
-                            rcases hjc with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
-                            · have hadj0 : G.Adj (p.getVert 3) (p.getVert 0) := hj.symm ▸ hxadj
-                              have hadjU : G.Adj (p.getVert 3) u := by
-                                simpa [Walk.getVert_zero] using hadj0
-                              exact (hno3 hadjU.symm).elim
-                            · exact (h31 (hj.symm ▸ hxadj)).elim
-                            · exact Finset.mem_insert.mpr (Or.inl hj.symm)
-                            · exact Finset.mem_insert.mpr (Or.inr (Finset.mem_singleton.mpr hj.symm))
-                            · exact (h35 (hj.symm ▸ hxadj)).elim
-                            · exact (h36 (hj.symm ▸ hxadj)).elim
-                            · exact (h37 (hj.symm ▸ hxadj)).elim
-                            · exact (h38 (hj.symm ▸ hxadj)).elim
-                          exact (false_of_neighbors_subset_pair (hmin.trans (G.minDegree_le_degree _)) hsub).elim
-              · have hsub : G.neighborFinset u ⊆ ({p.getVert 1, p.getVert 4} : Finset V) := by
-                  intro t ht
-                  have htadj : G.Adj u t := (mem_neighborFinset G u t).mp ht
-                  obtain ⟨n, hn1le, hnle, hn⟩ := idx htadj
-                  have htadj' : G.Adj u (p.getVert n) := hn.symm ▸ htadj
-                  have hne2 : n ≠ 2 := by
-                    intro h
-                    exact h2 (h ▸ htadj')
-                  have hne3 : n ≠ 3 := by
-                    intro h
-                    exact hno3 (h ▸ htadj')
-                  have hne5 : n ≠ 5 := by
-                    intro h
-                    exact h5 (h ▸ htadj')
-                  have hne6 : n ≠ 6 := by
-                    intro h
-                    exact hno6 (h ▸ htadj')
-                  have hne7 : n ≠ 7 := by
-                    intro h
-                    exact hno7 (h ▸ htadj')
-                  have hne8 : n ≠ 8 := by
-                    intro h
-                    exact h8 (h ▸ htadj')
-                  have hnor : n = 1 ∨ n = 4 := by omega
-                  rcases hnor with rfl | rfl
-                  · exact Finset.mem_insert.mpr (Or.inl hn.symm)
-                  · exact Finset.mem_insert.mpr (Or.inr (Finset.mem_singleton.mpr hn.symm))
-                exact (false_of_neighbors_subset_pair hdeg_u hsub).elim
-          · by_cases h5 : G.Adj u (p.getVert 5)
-            · by_cases h6 : G.Adj u (p.getVert 6)
-              · have hno8 : ¬ G.Adj u (p.getVert 8) := by
-                  intro h
-                  exact hdiff2 ⟨6, by omega, h6, by simpa [show (6 + 2) = 8 by decide] using h⟩
-                have honE : ∀ x, G.Adj (p.getVert 1) x → x ∈ p.support := by
-                  intro x hx
-                  by_contra hnin
-                  let honE5 : G.Walk u (p.getVert 6) := Walk.cons h6 Walk.nil
-                  let honE4 : G.Walk (p.getVert 5) (p.getVert 6) := Walk.cons h5.symm honE5
-                  let honE3 : G.Walk (p.getVert 4) (p.getVert 6) := Walk.cons e45 honE4
-                  let honE2 : G.Walk (p.getVert 3) (p.getVert 6) := Walk.cons e34 honE3
-                  let honE1 : G.Walk (p.getVert 2) (p.getVert 6) := Walk.cons e23 honE2
-                  let honE0 : G.Walk (p.getVert 1) (p.getVert 6) := Walk.cons e12 honE1
-                  have honEsup : honE0.support = List.map p.getVert [1, 2, 3, 4, 5, 0, 6] := by
-                    simp [honE0, honE1, honE2, honE3, honE4, honE5, Walk.support_cons, Walk.support_nil, Walk.getVert_zero]
-                  have honEpath : honE0.IsPath := Walk.IsPath.mk' <| by
-                    rw [honEsup]
-                    exact path_of_idx [1, 2, 3, 4, 5, 0, 6]
-                  have honElen : honE0.length = 6 := by
-                    simp [honE0, honE1, honE2, honE3, honE4, honE5, Walk.length_cons, Walk.length_nil]
-                  obtain ⟨wx, hwx, hlonger⟩ :=
-                    escape_indexed p hp [1, 2, 3, 4, 5, 0] 6 (by decide) (by omega) honE0 honEpath honEsup honElen hx.symm hnin
-                  exact (hmax x v _ hwx).not_gt hlonger
-                have buildE {j : ℕ} (hjK : 6 ≤ j) (hjN : j ≤ p.length) :
-                    ∃ w : G.Walk (p.getVert 1) (p.getVert j), w.IsPath ∧ w.length = j := by
-                  let buildE5 : G.Walk u (p.getVert 6) := Walk.cons h6 Walk.nil
-                  let buildE4 : G.Walk (p.getVert 5) (p.getVert 6) := Walk.cons h5.symm buildE5
-                  let buildE3 : G.Walk (p.getVert 4) (p.getVert 6) := Walk.cons e45 buildE4
-                  let buildE2 : G.Walk (p.getVert 3) (p.getVert 6) := Walk.cons e34 buildE3
-                  let buildE1 : G.Walk (p.getVert 2) (p.getVert 6) := Walk.cons e23 buildE2
-                  let buildE0 : G.Walk (p.getVert 1) (p.getVert 6) := Walk.cons e12 buildE1
-                  have buildEsup : buildE0.support = List.map p.getVert [1, 2, 3, 4, 5, 0, 6] := by
-                    simp [buildE0, buildE1, buildE2, buildE3, buildE4, buildE5, Walk.support_cons, Walk.support_nil, Walk.getVert_zero]
-                  have buildEpath : buildE0.IsPath := Walk.IsPath.mk' <| by
-                    rw [buildEsup]
-                    exact path_of_idx [1, 2, 3, 4, 5, 0, 6]
-                  have buildElen : buildE0.length = 6 := by
-                    simp [buildE0, buildE1, buildE2, buildE3, buildE4, buildE5, Walk.length_cons, Walk.length_nil]
-                  obtain ⟨w0, hw0, hlen0, _⟩ :=
-                    extend_indexed p hp [1, 2, 3, 4, 5, 0] 6 j (by decide) hjK hjN buildE0 buildEpath buildEsup
-                  refine ⟨w0, hw0, ?_⟩
-                  calc
-                    w0.length = buildE0.length + (j - 6) := hlen0
-                    _ = 6 + (j - 6) := by rw [buildElen]
-                    _ = j := by omega
-                have farE {j : ℕ} (hge : 9 ≤ j) (hjN : j ≤ p.length)
-                    (hedge : G.Adj (p.getVert 1) (p.getVert j)) : False := by
-                  obtain ⟨w, hw, hlen⟩ := buildE (by omega) hjN
-                  exact false_of_path_back_ge_nine w hw hedge.symm (by omega) hshort
-                by_cases h14 : G.Adj (p.getVert 1) (p.getVert 4)
-                · exact cyc4 h5 e45.symm h14.symm hadj1.symm
-                    (vert_ne_u (i := 4) (by omega) (by decide)).symm
-                    (vert_ne (i := 5) (j := 1) (by omega) (by omega) (by decide))
-                · by_cases h15 : G.Adj (p.getVert 1) (p.getVert 5)
-                  · exact cyc4 h6 e56.symm h15.symm hadj1.symm
-                      (vert_ne_u (i := 5) (by omega) (by decide)).symm
-                      (vert_ne (i := 6) (j := 1) (by omega) (by omega) (by decide))
-                  · by_cases h16 : G.Adj (p.getVert 1) (p.getVert 6)
-                    · exact cyc4 hadj1.symm h5 e56 h16.symm
-                        (vert_ne (i := 1) (j := 5) (by omega) (by omega) (by decide))
-                        (vert_ne_u (i := 6) (by omega) (by decide)).symm
-                    · by_cases h17 : G.Adj (p.getVert 1) (p.getVert 7)
-                      · exact cyc4 h6 e67 h17.symm hadj1.symm
-                          (vert_ne_u (i := 7) (by omega) (by decide)).symm
-                          (vert_ne (i := 6) (j := 1) (by omega) (by omega) (by decide))
-                      · by_cases h18 : G.Adj (p.getVert 1) (p.getVert 8)
-                        · exact eight18 h18.symm
-                        · by_cases h13 : G.Adj (p.getVert 1) (p.getVert 3)
-                          · have hon2 : ∀ x, G.Adj (p.getVert 2) x → x ∈ p.support := by
-                              intro x hx
-                              by_contra hnin
-                              let hon25 : G.Walk u (p.getVert 6) := Walk.cons h6 Walk.nil
-                              let hon24 : G.Walk (p.getVert 5) (p.getVert 6) := Walk.cons h5.symm hon25
-                              let hon23 : G.Walk (p.getVert 4) (p.getVert 6) := Walk.cons e45 hon24
-                              let hon22 : G.Walk (p.getVert 3) (p.getVert 6) := Walk.cons e34 hon23
-                              let hon21 : G.Walk (p.getVert 1) (p.getVert 6) := Walk.cons h13 hon22
-                              let hon20 : G.Walk (p.getVert 2) (p.getVert 6) := Walk.cons e12.symm hon21
-                              have hon2sup : hon20.support = List.map p.getVert [2, 1, 3, 4, 5, 0, 6] := by
-                                simp [hon20, hon21, hon22, hon23, hon24, hon25, Walk.support_cons, Walk.support_nil, Walk.getVert_zero]
-                              have hon2path : hon20.IsPath := Walk.IsPath.mk' <| by
-                                rw [hon2sup]
-                                exact path_of_idx [2, 1, 3, 4, 5, 0, 6]
-                              have hon2len : hon20.length = 6 := by
-                                simp [hon20, hon21, hon22, hon23, hon24, hon25, Walk.length_cons, Walk.length_nil]
-                              obtain ⟨wx, hwx, hlonger⟩ :=
-                                escape_indexed p hp [2, 1, 3, 4, 5, 0] 6 (by decide) (by omega) hon20 hon2path hon2sup hon2len hx.symm hnin
-                              exact (hmax x v _ hwx).not_gt hlonger
-                            have build2 {j : ℕ} (hjK : 6 ≤ j) (hjN : j ≤ p.length) :
-                                ∃ w : G.Walk (p.getVert 2) (p.getVert j), w.IsPath ∧ w.length = j := by
-                              let build25 : G.Walk u (p.getVert 6) := Walk.cons h6 Walk.nil
-                              let build24 : G.Walk (p.getVert 5) (p.getVert 6) := Walk.cons h5.symm build25
-                              let build23 : G.Walk (p.getVert 4) (p.getVert 6) := Walk.cons e45 build24
-                              let build22 : G.Walk (p.getVert 3) (p.getVert 6) := Walk.cons e34 build23
-                              let build21 : G.Walk (p.getVert 1) (p.getVert 6) := Walk.cons h13 build22
-                              let build20 : G.Walk (p.getVert 2) (p.getVert 6) := Walk.cons e12.symm build21
-                              have build2sup : build20.support = List.map p.getVert [2, 1, 3, 4, 5, 0, 6] := by
-                                simp [build20, build21, build22, build23, build24, build25, Walk.support_cons, Walk.support_nil, Walk.getVert_zero]
-                              have build2path : build20.IsPath := Walk.IsPath.mk' <| by
-                                rw [build2sup]
-                                exact path_of_idx [2, 1, 3, 4, 5, 0, 6]
-                              have build2len : build20.length = 6 := by
-                                simp [build20, build21, build22, build23, build24, build25, Walk.length_cons, Walk.length_nil]
-                              obtain ⟨w0, hw0, hlen0, _⟩ :=
-                                extend_indexed p hp [2, 1, 3, 4, 5, 0] 6 j (by decide) hjK hjN build20 build2path build2sup
-                              refine ⟨w0, hw0, ?_⟩
-                              calc
-                                w0.length = build20.length + (j - 6) := hlen0
-                                _ = 6 + (j - 6) := by rw [build2len]
-                                _ = j := by omega
-                            have far2 {j : ℕ} (hge : 9 ≤ j) (hjN : j ≤ p.length)
-                                (hedge : G.Adj (p.getVert 2) (p.getVert j)) : False := by
-                              obtain ⟨w, hw, hlen⟩ := build2 (by omega) hjN
-                              exact false_of_path_back_ge_nine w hw hedge.symm (by omega) hshort
-                            by_cases h20 : G.Adj (p.getVert 2) u
-                            · exact cyc4 hadj1 h13 e23.symm h20
-                                (vert_ne_u (i := 3) (by omega) (by decide)).symm
-                                (vert_ne (i := 1) (j := 2) (by omega) (by omega) (by decide))
-                            · by_cases h24 : G.Adj (p.getVert 2) (p.getVert 4)
-                              · exact cyc4 e12 h24 e34.symm h13.symm
-                                  (vert_ne (i := 1) (j := 4) (by omega) (by omega) (by decide))
-                                  (vert_ne (i := 2) (j := 3) (by omega) (by omega) (by decide))
-                              · by_cases h25 : G.Adj (p.getVert 2) (p.getVert 5)
-                                · exact cyc4 hadj1 e12 h25 h5.symm
-                                    (vert_ne_u (i := 2) (by omega) (by decide)).symm
-                                    (vert_ne (i := 1) (j := 5) (by omega) (by omega) (by decide))
-                                · by_cases h26 : G.Adj (p.getVert 2) (p.getVert 6)
-                                  · exact cyc4 hadj1 e12 h26 h6.symm
-                                      (vert_ne_u (i := 2) (by omega) (by decide)).symm
-                                      (vert_ne (i := 1) (j := 6) (by omega) (by omega) (by decide))
-                                  · by_cases h27 : G.Adj (p.getVert 2) (p.getVert 7)
-                                    · let w6 : G.Walk (p.getVert 6) (p.getVert 7) := Walk.cons e67 Walk.nil
-                                      let w5 : G.Walk u (p.getVert 7) := Walk.cons h6 w6
-                                      let w4 : G.Walk (p.getVert 5) (p.getVert 7) := Walk.cons h5.symm w5
-                                      let w3 : G.Walk (p.getVert 4) (p.getVert 7) := Walk.cons e45 w4
-                                      let w2 : G.Walk (p.getVert 3) (p.getVert 7) := Walk.cons e34 w3
-                                      let w1 : G.Walk (p.getVert 1) (p.getVert 7) := Walk.cons h13 w2
-                                      let w0 : G.Walk (p.getVert 2) (p.getVert 7) := Walk.cons e12.symm w1
-                                      have hsup : w0.support = List.map p.getVert [2, 1, 3, 4, 5, 0, 6, 7] := by
-                                        simp [w0, w1, w2, w3, w4, w5, w6, Walk.support_cons, Walk.support_nil, Walk.getVert_zero]
-                                      have hw0 : w0.IsPath := Walk.IsPath.mk' <| by
-                                        rw [hsup]
-                                        exact path_of_idx [2, 1, 3, 4, 5, 0, 6, 7]
-                                      have hlen : w0.length = 7 := by
-                                        simp [w0, w1, w2, w3, w4, w5, w6, Walk.length_cons, Walk.length_nil]
-                                      exact cycle_from_span w0 hw0 h27.symm (Or.inr hlen)
-                                    · by_cases h28 : G.Adj (p.getVert 2) (p.getVert 8)
-                                      · let w6 : G.Walk (p.getVert 7) (p.getVert 8) := Walk.cons e78 Walk.nil
-                                        let w5 : G.Walk (p.getVert 6) (p.getVert 8) := Walk.cons e67 w6
-                                        let w4 : G.Walk u (p.getVert 8) := Walk.cons h6 w5
-                                        let w3 : G.Walk (p.getVert 5) (p.getVert 8) := Walk.cons h5.symm w4
-                                        let w2 : G.Walk (p.getVert 4) (p.getVert 8) := Walk.cons e45 w3
-                                        let w1 : G.Walk (p.getVert 3) (p.getVert 8) := Walk.cons e34 w2
-                                        let w0 : G.Walk (p.getVert 2) (p.getVert 8) := Walk.cons e23 w1
-                                        have hsup : w0.support = List.map p.getVert [2, 3, 4, 5, 0, 6, 7, 8] := by
-                                          simp [w0, w1, w2, w3, w4, w5, w6, Walk.support_cons, Walk.support_nil, Walk.getVert_zero]
-                                        have hw0 : w0.IsPath := Walk.IsPath.mk' <| by
-                                          rw [hsup]
-                                          exact path_of_idx [2, 3, 4, 5, 0, 6, 7, 8]
-                                        have hlen : w0.length = 7 := by
-                                          simp [w0, w1, w2, w3, w4, w5, w6, Walk.length_cons, Walk.length_nil]
-                                        exact cycle_from_span w0 hw0 h28.symm (Or.inr hlen)
-                                      · have hsub : G.neighborFinset (p.getVert 2) ⊆ ({p.getVert 1, p.getVert 3} : Finset V) := by
-                                          intro x hx
-                                          have hxadj : G.Adj (p.getVert 2) x := (mem_neighborFinset G _ x).mp hx
-                                          obtain ⟨j, hj, hjle⟩ :=
-                                            (Walk.mem_support_iff_exists_getVert).mp (hon2 x hxadj)
-                                          have hjne : j ≠ 2 := by
-                                            intro hjeq
-                                            apply hxadj.ne
-                                            simpa [hjeq] using hj
-                                          have hj8 : j ≤ 8 := by
-                                            by_contra hge
-                                            exact far2 (by omega) hjle (hj.symm ▸ hxadj)
-                                          have hjc : j = 0 ∨ j = 1 ∨ j = 3 ∨ j = 4 ∨ j = 5 ∨ j = 6 ∨ j = 7 ∨ j = 8 := by omega
-                                          rcases hjc with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
-                                          · have hadj0 : G.Adj (p.getVert 2) (p.getVert 0) := hj.symm ▸ hxadj
-                                            have hadjU : G.Adj (p.getVert 2) u := by
-                                              simpa [Walk.getVert_zero] using hadj0
-                                            exact (h20 hadjU).elim
-                                          · exact Finset.mem_insert.mpr (Or.inl hj.symm)
-                                          · exact Finset.mem_insert.mpr (Or.inr (Finset.mem_singleton.mpr hj.symm))
-                                          · exact (h24 (hj.symm ▸ hxadj)).elim
-                                          · exact (h25 (hj.symm ▸ hxadj)).elim
-                                          · exact (h26 (hj.symm ▸ hxadj)).elim
-                                          · exact (h27 (hj.symm ▸ hxadj)).elim
-                                          · exact (h28 (hj.symm ▸ hxadj)).elim
-                                        exact (false_of_neighbors_subset_pair (hmin.trans (G.minDegree_le_degree _)) hsub).elim
-                          · have hsub : G.neighborFinset (p.getVert 1) ⊆ ({u, p.getVert 2} : Finset V) := by
-                              intro x hx
-                              have hxadj : G.Adj (p.getVert 1) x := (mem_neighborFinset G _ x).mp hx
-                              obtain ⟨j, hj, hjle⟩ :=
-                                (Walk.mem_support_iff_exists_getVert).mp (honE x hxadj)
-                              have hjne : j ≠ 1 := by
-                                intro hjeq
-                                apply hxadj.ne
-                                simpa [hjeq] using hj
-                              have hj8 : j ≤ 8 := by
-                                by_contra hge
-                                exact farE (by omega) hjle (hj.symm ▸ hxadj)
-                              have hjc : j = 0 ∨ j = 2 ∨ j = 3 ∨ j = 4 ∨ j = 5 ∨ j = 6 ∨ j = 7 ∨ j = 8 := by omega
-                              rcases hjc with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
-                              · exact Finset.mem_insert.mpr (Or.inl (by simpa [Walk.getVert_zero] using hj.symm))
-                              · exact Finset.mem_insert.mpr (Or.inr (Finset.mem_singleton.mpr hj.symm))
-                              · exact (h13 (hj.symm ▸ hxadj)).elim
-                              · exact (h14 (hj.symm ▸ hxadj)).elim
-                              · exact (h15 (hj.symm ▸ hxadj)).elim
-                              · exact (h16 (hj.symm ▸ hxadj)).elim
-                              · exact (h17 (hj.symm ▸ hxadj)).elim
-                              · exact (h18 (hj.symm ▸ hxadj)).elim
-                            exact (false_of_neighbors_subset_pair (hmin.trans (G.minDegree_le_degree _)) hsub).elim
+                      · by_cases h17 : G.Adj (p.getVert 1) (p.getVert 7)
+                        · obtain ⟨w, hw, hlen⟩ := build1 (by decide : (5 : ℕ) ≤ 7) (by omega)
+                          exact cycle_from_span w hw h17.symm (Or.inr hlen)
+                        · by_cases h18 : G.Adj (p.getVert 1) (p.getVert 8)
+                          · exact eight18 h18.symm
+                          ·
+                            by_cases qk : 9 ≤ p.length ∧ G.Adj (p.getVert 1) (p.getVert 9)
+                            ·
+                              obtain ⟨hP9, hedge⟩ := qk
+                              exact pow_of_eight_on_path p hp 0 1 9 8 7 6 5 4 (e 0) (hedge) ((e 8).symm) ((e 7).symm) ((e 6).symm) ((e 5).symm) ((e 4).symm) (by simpa [Walk.getVert_zero] using (h4).symm)
+                            ·
+                              have hno9 : 9 ≤ p.length → ¬ G.Adj (p.getVert 1) (p.getVert 9) := by
+                                intro hlen qh
+                                exact qk ⟨hlen, qh⟩
+                              have hsub : G.neighborFinset (p.getVert 1) ⊆ ({u, p.getVert 2} : Finset V) := by
+                                  intro x hx
+                                  have hxadj : G.Adj (p.getVert 1) x := (mem_neighborFinset G _ x).mp hx
+                                  obtain ⟨j, hj, hjle⟩ :=
+                                    (Walk.mem_support_iff_exists_getVert).mp (hon1 x hxadj)
+                                  have hjne : j ≠ 1 := by
+                                    intro hjeq
+                                    apply hxadj.ne
+                                    simpa [hjeq] using hj
+                                  have hjTop : j ≤ 9 := by
+                                    by_contra hge
+                                    exact far1 (by omega) hjle (hj.symm ▸ hxadj)
+                                  by_cases qje : j = 9
+                                  ·
+                                    exact (hno9 (by omega) (by simpa [qje] using ((hj.symm ▸ hxadj) : G.Adj _ (p.getVert j)))).elim
+                                  ·
+                                    have hj8 : j ≤ 8 := by omega
+                                    have hjc : j = 0 ∨ j = 2 ∨ j = 3 ∨ j = 4 ∨ j = 5 ∨ j = 6 ∨ j = 7 ∨ j = 8 := by omega
+                                    rcases hjc with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+                                    · exact Finset.mem_insert.mpr (Or.inl (by simpa [Walk.getVert_zero] using hj.symm))
+                                    · exact Finset.mem_insert.mpr (Or.inr (Finset.mem_singleton.mpr hj.symm))
+                                    · exact (h13 (hj.symm ▸ hxadj)).elim
+                                    · exact (h14 (hj.symm ▸ hxadj)).elim
+                                    · exact (h15 (hj.symm ▸ hxadj)).elim
+                                    · exact (h16 (hj.symm ▸ hxadj)).elim
+                                    · exact (h17 (hj.symm ▸ hxadj)).elim
+                                    · exact (h18 (hj.symm ▸ hxadj)).elim
+                              exact (false_of_neighbors_subset_pair (hmin.trans (G.minDegree_le_degree _)) hsub).elim
               · by_cases h8 : G.Adj u (p.getVert 8)
-                · have honG : ∀ x, G.Adj (p.getVert 4) x → x ∈ p.support := by
+                · have honF : ∀ x, G.Adj (p.getVert 3) x → x ∈ p.support := by
                     intro x hx
                     by_contra hnin
-                    let honG4 : G.Walk u (p.getVert 5) := Walk.cons h5 Walk.nil
-                    let honG3 : G.Walk (p.getVert 1) (p.getVert 5) := Walk.cons hadj1.symm honG4
-                    let honG2 : G.Walk (p.getVert 2) (p.getVert 5) := Walk.cons e12.symm honG3
-                    let honG1 : G.Walk (p.getVert 3) (p.getVert 5) := Walk.cons e23.symm honG2
-                    let honG0 : G.Walk (p.getVert 4) (p.getVert 5) := Walk.cons e34.symm honG1
-                    have honGsup : honG0.support = List.map p.getVert [4, 3, 2, 1, 0, 5] := by
-                      simp [honG0, honG1, honG2, honG3, honG4, Walk.support_cons, Walk.support_nil, Walk.getVert_zero]
-                    have honGpath : honG0.IsPath := Walk.IsPath.mk' <| by
-                      rw [honGsup]
-                      exact path_of_idx [4, 3, 2, 1, 0, 5]
-                    have honGlen : honG0.length = 5 := by
-                      simp [honG0, honG1, honG2, honG3, honG4, Walk.length_cons, Walk.length_nil]
+                    let honF3 : G.Walk u (p.getVert 4) := Walk.cons h4 Walk.nil
+                    let honF2 : G.Walk (p.getVert 1) (p.getVert 4) := Walk.cons hadj1.symm honF3
+                    let honF1 : G.Walk (p.getVert 2) (p.getVert 4) := Walk.cons e12.symm honF2
+                    let honF0 : G.Walk (p.getVert 3) (p.getVert 4) := Walk.cons e23.symm honF1
+                    have honFsup : honF0.support = List.map p.getVert [3, 2, 1, 0, 4] := by
+                      simp [honF0, honF1, honF2, honF3, Walk.support_cons, Walk.support_nil, Walk.getVert_zero]
+                    have honFpath : honF0.IsPath := Walk.IsPath.mk' <| by
+                      rw [honFsup]
+                      exact path_of_idx [3, 2, 1, 0, 4]
+                    have honFlen : honF0.length = 4 := by
+                      simp [honF0, honF1, honF2, honF3, Walk.length_cons, Walk.length_nil]
                     obtain ⟨wx, hwx, hlonger⟩ :=
-                      escape_indexed p hp [4, 3, 2, 1, 0] 5 (by decide) (by omega) honG0 honGpath honGsup honGlen hx.symm hnin
+                      escape_indexed p hp [3, 2, 1, 0] 4 (by decide) (by omega) honF0 honFpath honFsup honFlen hx.symm hnin
                     exact (hmax x v _ hwx).not_gt hlonger
-                  have buildG {j : ℕ} (hjK : 5 ≤ j) (hjN : j ≤ p.length) :
-                      ∃ w : G.Walk (p.getVert 4) (p.getVert j), w.IsPath ∧ w.length = j := by
-                    let buildG4 : G.Walk u (p.getVert 5) := Walk.cons h5 Walk.nil
-                    let buildG3 : G.Walk (p.getVert 1) (p.getVert 5) := Walk.cons hadj1.symm buildG4
-                    let buildG2 : G.Walk (p.getVert 2) (p.getVert 5) := Walk.cons e12.symm buildG3
-                    let buildG1 : G.Walk (p.getVert 3) (p.getVert 5) := Walk.cons e23.symm buildG2
-                    let buildG0 : G.Walk (p.getVert 4) (p.getVert 5) := Walk.cons e34.symm buildG1
-                    have buildGsup : buildG0.support = List.map p.getVert [4, 3, 2, 1, 0, 5] := by
-                      simp [buildG0, buildG1, buildG2, buildG3, buildG4, Walk.support_cons, Walk.support_nil, Walk.getVert_zero]
-                    have buildGpath : buildG0.IsPath := Walk.IsPath.mk' <| by
-                      rw [buildGsup]
-                      exact path_of_idx [4, 3, 2, 1, 0, 5]
-                    have buildGlen : buildG0.length = 5 := by
-                      simp [buildG0, buildG1, buildG2, buildG3, buildG4, Walk.length_cons, Walk.length_nil]
+                  have buildF {j : ℕ} (hjK : 4 ≤ j) (hjN : j ≤ p.length) :
+                      ∃ w : G.Walk (p.getVert 3) (p.getVert j), w.IsPath ∧ w.length = j := by
+                    let buildF3 : G.Walk u (p.getVert 4) := Walk.cons h4 Walk.nil
+                    let buildF2 : G.Walk (p.getVert 1) (p.getVert 4) := Walk.cons hadj1.symm buildF3
+                    let buildF1 : G.Walk (p.getVert 2) (p.getVert 4) := Walk.cons e12.symm buildF2
+                    let buildF0 : G.Walk (p.getVert 3) (p.getVert 4) := Walk.cons e23.symm buildF1
+                    have buildFsup : buildF0.support = List.map p.getVert [3, 2, 1, 0, 4] := by
+                      simp [buildF0, buildF1, buildF2, buildF3, Walk.support_cons, Walk.support_nil, Walk.getVert_zero]
+                    have buildFpath : buildF0.IsPath := Walk.IsPath.mk' <| by
+                      rw [buildFsup]
+                      exact path_of_idx [3, 2, 1, 0, 4]
+                    have buildFlen : buildF0.length = 4 := by
+                      simp [buildF0, buildF1, buildF2, buildF3, Walk.length_cons, Walk.length_nil]
                     obtain ⟨w0, hw0, hlen0, _⟩ :=
-                      extend_indexed p hp [4, 3, 2, 1, 0] 5 j (by decide) hjK hjN buildG0 buildGpath buildGsup
+                      extend_indexed p hp [3, 2, 1, 0] 4 j (by decide) hjK hjN buildF0 buildFpath buildFsup
                     refine ⟨w0, hw0, ?_⟩
                     calc
-                      w0.length = buildG0.length + (j - 5) := hlen0
-                      _ = 5 + (j - 5) := by rw [buildGlen]
+                      w0.length = buildF0.length + (j - 4) := hlen0
+                      _ = 4 + (j - 4) := by rw [buildFlen]
                       _ = j := by omega
-                  have farG {j : ℕ} (hge : 9 ≤ j) (hjN : j ≤ p.length)
-                      (hedge : G.Adj (p.getVert 4) (p.getVert j)) : False := by
-                    obtain ⟨w, hw, hlen⟩ := buildG (by omega) hjN
-                    exact false_of_path_back_ge_nine w hw hedge.symm (by omega) hshort
-                  by_cases h41 : G.Adj (p.getVert 4) (p.getVert 1)
-                  · exact cyc4 h5 e45.symm h41 hadj1.symm
-                      (vert_ne_u (i := 4) (by omega) (by decide)).symm
-                      (vert_ne (i := 5) (j := 1) (by omega) (by omega) (by decide))
-                  · by_cases h42 : G.Adj (p.getVert 4) (p.getVert 2)
+                  have farF {j : ℕ} (hge : 10 ≤ j) (hjN : j ≤ p.length)
+                      (hedge : G.Adj (p.getVert 3) (p.getVert j)) : False := by
+                    obtain ⟨w, hw, hlen⟩ := buildF (by omega) hjN
+                    exact false_of_path_back_ge_ten w hw hedge.symm (by omega) hshort
+                  by_cases h31 : G.Adj (p.getVert 3) (p.getVert 1)
+                  · exact cyc4 h4 e34.symm h31 hadj1.symm
+                      (vert_ne_u (i := 3) (by omega) (by decide)).symm
+                      (vert_ne (i := 4) (j := 1) (by omega) (by omega) (by decide))
+                  · by_cases h35 : G.Adj (p.getVert 3) (p.getVert 5)
                     · let w6 : G.Walk (p.getVert 7) (p.getVert 8) := Walk.cons e78 Walk.nil
                       let w5 : G.Walk (p.getVert 6) (p.getVert 8) := Walk.cons e67 w6
                       let w4 : G.Walk (p.getVert 5) (p.getVert 8) := Walk.cons e56 w5
-                      let w3 : G.Walk (p.getVert 4) (p.getVert 8) := Walk.cons e45 w4
-                      let w2 : G.Walk (p.getVert 2) (p.getVert 8) := Walk.cons h42.symm w3
+                      let w3 : G.Walk (p.getVert 3) (p.getVert 8) := Walk.cons h35 w4
+                      let w2 : G.Walk (p.getVert 2) (p.getVert 8) := Walk.cons e23 w3
                       let w1 : G.Walk (p.getVert 1) (p.getVert 8) := Walk.cons e12 w2
                       let w0 : G.Walk u (p.getVert 8) := Walk.cons hadj1 w1
-                      have hsup : w0.support = List.map p.getVert [0, 1, 2, 4, 5, 6, 7, 8] := by
+                      have hsup : w0.support = List.map p.getVert [0, 1, 2, 3, 5, 6, 7, 8] := by
                         simp [w0, w1, w2, w3, w4, w5, w6, Walk.support_cons, Walk.support_nil, Walk.getVert_zero]
                       have hw0 : w0.IsPath := Walk.IsPath.mk' <| by
                         rw [hsup]
-                        exact path_of_idx [0, 1, 2, 4, 5, 6, 7, 8]
+                        exact path_of_idx [0, 1, 2, 3, 5, 6, 7, 8]
                       have hlen : w0.length = 7 := by
                         simp [w0, w1, w2, w3, w4, w5, w6, Walk.length_cons, Walk.length_nil]
                       exact cycle_from_span w0 hw0 h8.symm (Or.inr hlen)
-                    · by_cases h46 : G.Adj (p.getVert 4) (p.getVert 6)
-                      · let w6 : G.Walk (p.getVert 7) (p.getVert 8) := Walk.cons e78 Walk.nil
-                        let w5 : G.Walk (p.getVert 6) (p.getVert 8) := Walk.cons e67 w6
-                        let w4 : G.Walk (p.getVert 4) (p.getVert 8) := Walk.cons h46 w5
-                        let w3 : G.Walk (p.getVert 3) (p.getVert 8) := Walk.cons e34 w4
-                        let w2 : G.Walk (p.getVert 2) (p.getVert 8) := Walk.cons e23 w3
-                        let w1 : G.Walk (p.getVert 1) (p.getVert 8) := Walk.cons e12 w2
-                        let w0 : G.Walk u (p.getVert 8) := Walk.cons hadj1 w1
-                        have hsup : w0.support = List.map p.getVert [0, 1, 2, 3, 4, 6, 7, 8] := by
-                          simp [w0, w1, w2, w3, w4, w5, w6, Walk.support_cons, Walk.support_nil, Walk.getVert_zero]
-                        have hw0 : w0.IsPath := Walk.IsPath.mk' <| by
-                          rw [hsup]
-                          exact path_of_idx [0, 1, 2, 3, 4, 6, 7, 8]
-                        have hlen : w0.length = 7 := by
-                          simp [w0, w1, w2, w3, w4, w5, w6, Walk.length_cons, Walk.length_nil]
-                        exact cycle_from_span w0 hw0 h8.symm (Or.inr hlen)
-                      · by_cases h47 : G.Adj (p.getVert 4) (p.getVert 7)
+                    · by_cases h36 : G.Adj (p.getVert 3) (p.getVert 6)
+                      · exact cyc4 h36 e56.symm e45.symm e34.symm
+                          (vert_ne (i := 3) (j := 5) (by omega) (by omega) (by decide))
+                          (vert_ne (i := 6) (j := 4) (by omega) (by omega) (by decide))
+                      · by_cases h37 : G.Adj (p.getVert 3) (p.getVert 7)
                         · let w6 : G.Walk (p.getVert 2) (p.getVert 1) := Walk.cons e12.symm Walk.nil
                           let w5 : G.Walk (p.getVert 3) (p.getVert 1) := Walk.cons e23.symm w6
-                          let w4 : G.Walk (p.getVert 4) (p.getVert 1) := Walk.cons e34.symm w5
-                          let w3 : G.Walk (p.getVert 7) (p.getVert 1) := Walk.cons h47.symm w4
-                          let w2 : G.Walk (p.getVert 6) (p.getVert 1) := Walk.cons e67 w3
-                          let w1 : G.Walk (p.getVert 5) (p.getVert 1) := Walk.cons e56 w2
-                          let w0 : G.Walk u (p.getVert 1) := Walk.cons h5 w1
-                          have hsup : w0.support = List.map p.getVert [0, 5, 6, 7, 4, 3, 2, 1] := by
+                          let w4 : G.Walk (p.getVert 7) (p.getVert 1) := Walk.cons h37.symm w5
+                          let w3 : G.Walk (p.getVert 6) (p.getVert 1) := Walk.cons e67 w4
+                          let w2 : G.Walk (p.getVert 5) (p.getVert 1) := Walk.cons e56 w3
+                          let w1 : G.Walk (p.getVert 4) (p.getVert 1) := Walk.cons e45 w2
+                          let w0 : G.Walk u (p.getVert 1) := Walk.cons h4 w1
+                          have hsup : w0.support = List.map p.getVert [0, 4, 5, 6, 7, 3, 2, 1] := by
                             simp [w0, w1, w2, w3, w4, w5, w6, Walk.support_cons, Walk.support_nil, Walk.getVert_zero]
                           have hw0 : w0.IsPath := Walk.IsPath.mk' <| by
                             rw [hsup]
-                            exact path_of_idx [0, 5, 6, 7, 4, 3, 2, 1]
+                            exact path_of_idx [0, 4, 5, 6, 7, 3, 2, 1]
                           have hlen : w0.length = 7 := by
                             simp [w0, w1, w2, w3, w4, w5, w6, Walk.length_cons, Walk.length_nil]
                           exact cycle_from_span w0 hw0 hadj1.symm (Or.inr hlen)
-                        · by_cases h48 : G.Adj (p.getVert 4) (p.getVert 8)
-                          · exact cyc4 h5 e45.symm h48 h8.symm
-                              (vert_ne_u (i := 4) (by omega) (by decide)).symm
-                              (vert_ne (i := 5) (j := 8) (by omega) (by omega) (by decide))
-                          · have hsub : G.neighborFinset (p.getVert 4) ⊆ ({p.getVert 3, p.getVert 5} : Finset V) := by
-                              intro x hx
-                              have hxadj : G.Adj (p.getVert 4) x := (mem_neighborFinset G _ x).mp hx
-                              obtain ⟨j, hj, hjle⟩ :=
-                                (Walk.mem_support_iff_exists_getVert).mp (honG x hxadj)
-                              have hjne : j ≠ 4 := by
-                                intro hjeq
-                                apply hxadj.ne
-                                simpa [hjeq] using hj
-                              have hj8 : j ≤ 8 := by
-                                by_contra hge
-                                exact farG (by omega) hjle (hj.symm ▸ hxadj)
-                              have hjc : j = 0 ∨ j = 1 ∨ j = 2 ∨ j = 3 ∨ j = 5 ∨ j = 6 ∨ j = 7 ∨ j = 8 := by omega
-                              rcases hjc with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
-                              · have hadj0 : G.Adj (p.getVert 4) (p.getVert 0) := hj.symm ▸ hxadj
-                                have hadjU : G.Adj (p.getVert 4) u := by
-                                  simpa [Walk.getVert_zero] using hadj0
-                                exact (h4 hadjU.symm).elim
-                              · exact (h41 (hj.symm ▸ hxadj)).elim
-                              · exact (h42 (hj.symm ▸ hxadj)).elim
-                              · exact Finset.mem_insert.mpr (Or.inl hj.symm)
-                              · exact Finset.mem_insert.mpr (Or.inr (Finset.mem_singleton.mpr hj.symm))
-                              · exact (h46 (hj.symm ▸ hxadj)).elim
-                              · exact (h47 (hj.symm ▸ hxadj)).elim
-                              · exact (h48 (hj.symm ▸ hxadj)).elim
-                            exact (false_of_neighbors_subset_pair (hmin.trans (G.minDegree_le_degree _)) hsub).elim
-                · have hsub : G.neighborFinset u ⊆ ({p.getVert 1, p.getVert 5} : Finset V) := by
+                        · by_cases h38 : G.Adj (p.getVert 3) (p.getVert 8)
+                          · exact cyc4 h4 e34.symm h38 h8.symm
+                              (vert_ne_u (i := 3) (by omega) (by decide)).symm
+                              (vert_ne (i := 4) (j := 8) (by omega) (by omega) (by decide))
+                          ·
+                            by_cases qk : 9 ≤ p.length ∧ G.Adj (p.getVert 3) (p.getVert 9)
+                            ·
+                              obtain ⟨hP9, hedge⟩ := qk
+                              by_cases q2_4 : G.Adj (p.getVert 2) (p.getVert 4)
+                              · exact pow_of_four_on_path p hp 0 1 2 4 (e 0) (e 1) (q2_4) (by simpa [Walk.getVert_zero] using (h4).symm)
+                              ·
+                                by_cases q2_5 : G.Adj (p.getVert 2) (p.getVert 5)
+                                · exact pow_of_four_on_path p hp 2 3 4 5 (e 2) (e 3) (e 4) (q2_5.symm)
+                                ·
+                                  by_cases q2_6 : G.Adj (p.getVert 2) (p.getVert 6)
+                                  · exact pow_of_eight_on_path p hp 0 4 5 6 2 3 9 8 (by simpa [Walk.getVert_zero] using h4) (e 4) (e 5) (q2_6.symm) (e 2) (hedge) ((e 8).symm) (by simpa [Walk.getVert_zero] using (h8).symm)
+                                  ·
+                                    by_cases q2_7 : G.Adj (p.getVert 2) (p.getVert 7)
+                                    · exact pow_of_eight_on_path p hp 0 1 2 7 8 9 3 4 (e 0) (e 1) (q2_7) (e 7) (e 8) (hedge.symm) (e 3) (by simpa [Walk.getVert_zero] using (h4).symm)
+                                    ·
+                                      by_cases q2_8 : G.Adj (p.getVert 2) (p.getVert 8)
+                                      · exact pow_of_four_on_path p hp 0 1 2 8 (e 0) (e 1) (q2_8) (by simpa [Walk.getVert_zero] using (h8).symm)
+                                      ·
+                                        by_cases q2_9 : G.Adj (p.getVert 2) (p.getVert 9)
+                                        · exact pow_of_eight_on_path p hp 2 3 4 5 6 7 8 9 (e 2) (e 3) (e 4) (e 5) (e 6) (e 7) (e 8) (q2_9.symm)
+                                        ·
+                                          have hneg := neg_assemble p 2 1 3 (Or.inl (fun h => h2 (by simpa [Walk.getVert_zero] using h.symm))) (Or.inr (Or.inr (Or.inl rfl))) (Or.inr (Or.inl rfl)) (Or.inr (Or.inr (Or.inr rfl))) (Or.inl q2_4) (Or.inl q2_5) (Or.inl q2_6) (Or.inl q2_7) (Or.inl q2_8) (Or.inl q2_9)
+                                          exact (false_degree_of_ham p hp hmax hmin hshort hP9 1 3 2 1 0 8 7 6 5 4 3 9 ((e 1).symm) ((e 0).symm) (by simpa [Walk.getVert_zero] using h8) ((e 7).symm) ((e 6).symm) ((e 5).symm) ((e 4).symm) ((e 3).symm) (hedge) hneg).elim
+                            ·
+                              have hno9 : 9 ≤ p.length → ¬ G.Adj (p.getVert 3) (p.getVert 9) := by
+                                intro hlen qh
+                                exact qk ⟨hlen, qh⟩
+                              have hsub : G.neighborFinset (p.getVert 3) ⊆ ({p.getVert 2, p.getVert 4} : Finset V) := by
+                                  intro x hx
+                                  have hxadj : G.Adj (p.getVert 3) x := (mem_neighborFinset G _ x).mp hx
+                                  obtain ⟨j, hj, hjle⟩ :=
+                                    (Walk.mem_support_iff_exists_getVert).mp (honF x hxadj)
+                                  have hjne : j ≠ 3 := by
+                                    intro hjeq
+                                    apply hxadj.ne
+                                    simpa [hjeq] using hj
+                                  have hjTop : j ≤ 9 := by
+                                    by_contra hge
+                                    exact farF (by omega) hjle (hj.symm ▸ hxadj)
+                                  by_cases qje : j = 9
+                                  ·
+                                    exact (hno9 (by omega) (by simpa [qje] using ((hj.symm ▸ hxadj) : G.Adj _ (p.getVert j)))).elim
+                                  ·
+                                    have hj8 : j ≤ 8 := by omega
+                                    have hjc : j = 0 ∨ j = 1 ∨ j = 2 ∨ j = 4 ∨ j = 5 ∨ j = 6 ∨ j = 7 ∨ j = 8 := by omega
+                                    rcases hjc with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+                                    · have hadj0 : G.Adj (p.getVert 3) (p.getVert 0) := hj.symm ▸ hxadj
+                                      have hadjU : G.Adj (p.getVert 3) u := by
+                                        simpa [Walk.getVert_zero] using hadj0
+                                      exact (hno3 hadjU.symm).elim
+                                    · exact (h31 (hj.symm ▸ hxadj)).elim
+                                    · exact Finset.mem_insert.mpr (Or.inl hj.symm)
+                                    · exact Finset.mem_insert.mpr (Or.inr (Finset.mem_singleton.mpr hj.symm))
+                                    · exact (h35 (hj.symm ▸ hxadj)).elim
+                                    · exact (h36 (hj.symm ▸ hxadj)).elim
+                                    · exact (h37 (hj.symm ▸ hxadj)).elim
+                                    · exact (h38 (hj.symm ▸ hxadj)).elim
+                              exact (false_of_neighbors_subset_pair (hmin.trans (G.minDegree_le_degree _)) hsub).elim
+                · have hsub : G.neighborFinset u ⊆ ({p.getVert 1, p.getVert 4} : Finset V) := by
                     intro t ht
                     have htadj : G.Adj u t := (mem_neighborFinset G u t).mp ht
                     obtain ⟨n, hn1le, hnle, hn⟩ := idx htadj
@@ -7639,57 +7625,476 @@ theorem cycle_of_circumference_le_nine
                     have hne3 : n ≠ 3 := by
                       intro h
                       exact hno3 (h ▸ htadj')
-                    have hne4 : n ≠ 4 := by
+                    have hne5 : n ≠ 5 := by
                       intro h
-                      exact h4 (h ▸ htadj')
+                      exact h5 (h ▸ htadj')
                     have hne6 : n ≠ 6 := by
                       intro h
-                      exact h6 (h ▸ htadj')
+                      exact hno6 (h ▸ htadj')
                     have hne7 : n ≠ 7 := by
                       intro h
                       exact hno7 (h ▸ htadj')
                     have hne8 : n ≠ 8 := by
                       intro h
                       exact h8 (h ▸ htadj')
-                    have hnor : n = 1 ∨ n = 5 := by omega
+                    have hnor : n = 1 ∨ n = 4 := by omega
                     rcases hnor with rfl | rfl
                     · exact Finset.mem_insert.mpr (Or.inl hn.symm)
                     · exact Finset.mem_insert.mpr (Or.inr (Finset.mem_singleton.mpr hn.symm))
                   exact (false_of_neighbors_subset_pair hdeg_u hsub).elim
-            · by_cases h6 : G.Adj u (p.getVert 6)
-              · have hno8 : ¬ G.Adj u (p.getVert 8) := by
-                  intro h
-                  exact hdiff2 ⟨6, by omega, h6, by simpa [show (6 + 2) = 8 by decide] using h⟩
-                have hsub : G.neighborFinset u ⊆ ({p.getVert 1, p.getVert 6} : Finset V) := by
-                  intro t ht
-                  have htadj : G.Adj u t := (mem_neighborFinset G u t).mp ht
-                  obtain ⟨n, hn1le, hnle, hn⟩ := idx htadj
-                  have htadj' : G.Adj u (p.getVert n) := hn.symm ▸ htadj
-                  have hne2 : n ≠ 2 := by
+            · by_cases h5 : G.Adj u (p.getVert 5)
+              · by_cases h6 : G.Adj u (p.getVert 6)
+                · have hno8 : ¬ G.Adj u (p.getVert 8) := by
                     intro h
-                    exact h2 (h ▸ htadj')
-                  have hne3 : n ≠ 3 := by
+                    exact hdiff2 ⟨6, by omega, h6, by simpa [show (6 + 2) = 8 by decide] using h⟩
+                  have honE : ∀ x, G.Adj (p.getVert 1) x → x ∈ p.support := by
+                    intro x hx
+                    by_contra hnin
+                    let honE5 : G.Walk u (p.getVert 6) := Walk.cons h6 Walk.nil
+                    let honE4 : G.Walk (p.getVert 5) (p.getVert 6) := Walk.cons h5.symm honE5
+                    let honE3 : G.Walk (p.getVert 4) (p.getVert 6) := Walk.cons e45 honE4
+                    let honE2 : G.Walk (p.getVert 3) (p.getVert 6) := Walk.cons e34 honE3
+                    let honE1 : G.Walk (p.getVert 2) (p.getVert 6) := Walk.cons e23 honE2
+                    let honE0 : G.Walk (p.getVert 1) (p.getVert 6) := Walk.cons e12 honE1
+                    have honEsup : honE0.support = List.map p.getVert [1, 2, 3, 4, 5, 0, 6] := by
+                      simp [honE0, honE1, honE2, honE3, honE4, honE5, Walk.support_cons, Walk.support_nil, Walk.getVert_zero]
+                    have honEpath : honE0.IsPath := Walk.IsPath.mk' <| by
+                      rw [honEsup]
+                      exact path_of_idx [1, 2, 3, 4, 5, 0, 6]
+                    have honElen : honE0.length = 6 := by
+                      simp [honE0, honE1, honE2, honE3, honE4, honE5, Walk.length_cons, Walk.length_nil]
+                    obtain ⟨wx, hwx, hlonger⟩ :=
+                      escape_indexed p hp [1, 2, 3, 4, 5, 0] 6 (by decide) (by omega) honE0 honEpath honEsup honElen hx.symm hnin
+                    exact (hmax x v _ hwx).not_gt hlonger
+                  have buildE {j : ℕ} (hjK : 6 ≤ j) (hjN : j ≤ p.length) :
+                      ∃ w : G.Walk (p.getVert 1) (p.getVert j), w.IsPath ∧ w.length = j := by
+                    let buildE5 : G.Walk u (p.getVert 6) := Walk.cons h6 Walk.nil
+                    let buildE4 : G.Walk (p.getVert 5) (p.getVert 6) := Walk.cons h5.symm buildE5
+                    let buildE3 : G.Walk (p.getVert 4) (p.getVert 6) := Walk.cons e45 buildE4
+                    let buildE2 : G.Walk (p.getVert 3) (p.getVert 6) := Walk.cons e34 buildE3
+                    let buildE1 : G.Walk (p.getVert 2) (p.getVert 6) := Walk.cons e23 buildE2
+                    let buildE0 : G.Walk (p.getVert 1) (p.getVert 6) := Walk.cons e12 buildE1
+                    have buildEsup : buildE0.support = List.map p.getVert [1, 2, 3, 4, 5, 0, 6] := by
+                      simp [buildE0, buildE1, buildE2, buildE3, buildE4, buildE5, Walk.support_cons, Walk.support_nil, Walk.getVert_zero]
+                    have buildEpath : buildE0.IsPath := Walk.IsPath.mk' <| by
+                      rw [buildEsup]
+                      exact path_of_idx [1, 2, 3, 4, 5, 0, 6]
+                    have buildElen : buildE0.length = 6 := by
+                      simp [buildE0, buildE1, buildE2, buildE3, buildE4, buildE5, Walk.length_cons, Walk.length_nil]
+                    obtain ⟨w0, hw0, hlen0, _⟩ :=
+                      extend_indexed p hp [1, 2, 3, 4, 5, 0] 6 j (by decide) hjK hjN buildE0 buildEpath buildEsup
+                    refine ⟨w0, hw0, ?_⟩
+                    calc
+                      w0.length = buildE0.length + (j - 6) := hlen0
+                      _ = 6 + (j - 6) := by rw [buildElen]
+                      _ = j := by omega
+                  have farE {j : ℕ} (hge : 10 ≤ j) (hjN : j ≤ p.length)
+                      (hedge : G.Adj (p.getVert 1) (p.getVert j)) : False := by
+                    obtain ⟨w, hw, hlen⟩ := buildE (by omega) hjN
+                    exact false_of_path_back_ge_ten w hw hedge.symm (by omega) hshort
+                  by_cases h14 : G.Adj (p.getVert 1) (p.getVert 4)
+                  · exact cyc4 h5 e45.symm h14.symm hadj1.symm
+                      (vert_ne_u (i := 4) (by omega) (by decide)).symm
+                      (vert_ne (i := 5) (j := 1) (by omega) (by omega) (by decide))
+                  · by_cases h15 : G.Adj (p.getVert 1) (p.getVert 5)
+                    · exact cyc4 h6 e56.symm h15.symm hadj1.symm
+                        (vert_ne_u (i := 5) (by omega) (by decide)).symm
+                        (vert_ne (i := 6) (j := 1) (by omega) (by omega) (by decide))
+                    · by_cases h16 : G.Adj (p.getVert 1) (p.getVert 6)
+                      · exact cyc4 hadj1.symm h5 e56 h16.symm
+                          (vert_ne (i := 1) (j := 5) (by omega) (by omega) (by decide))
+                          (vert_ne_u (i := 6) (by omega) (by decide)).symm
+                      · by_cases h17 : G.Adj (p.getVert 1) (p.getVert 7)
+                        · exact cyc4 h6 e67 h17.symm hadj1.symm
+                            (vert_ne_u (i := 7) (by omega) (by decide)).symm
+                            (vert_ne (i := 6) (j := 1) (by omega) (by omega) (by decide))
+                        · by_cases h18 : G.Adj (p.getVert 1) (p.getVert 8)
+                          · exact eight18 h18.symm
+                          · by_cases h13 : G.Adj (p.getVert 1) (p.getVert 3)
+                            · have hon2 : ∀ x, G.Adj (p.getVert 2) x → x ∈ p.support := by
+                                intro x hx
+                                by_contra hnin
+                                let hon25 : G.Walk u (p.getVert 6) := Walk.cons h6 Walk.nil
+                                let hon24 : G.Walk (p.getVert 5) (p.getVert 6) := Walk.cons h5.symm hon25
+                                let hon23 : G.Walk (p.getVert 4) (p.getVert 6) := Walk.cons e45 hon24
+                                let hon22 : G.Walk (p.getVert 3) (p.getVert 6) := Walk.cons e34 hon23
+                                let hon21 : G.Walk (p.getVert 1) (p.getVert 6) := Walk.cons h13 hon22
+                                let hon20 : G.Walk (p.getVert 2) (p.getVert 6) := Walk.cons e12.symm hon21
+                                have hon2sup : hon20.support = List.map p.getVert [2, 1, 3, 4, 5, 0, 6] := by
+                                  simp [hon20, hon21, hon22, hon23, hon24, hon25, Walk.support_cons, Walk.support_nil, Walk.getVert_zero]
+                                have hon2path : hon20.IsPath := Walk.IsPath.mk' <| by
+                                  rw [hon2sup]
+                                  exact path_of_idx [2, 1, 3, 4, 5, 0, 6]
+                                have hon2len : hon20.length = 6 := by
+                                  simp [hon20, hon21, hon22, hon23, hon24, hon25, Walk.length_cons, Walk.length_nil]
+                                obtain ⟨wx, hwx, hlonger⟩ :=
+                                  escape_indexed p hp [2, 1, 3, 4, 5, 0] 6 (by decide) (by omega) hon20 hon2path hon2sup hon2len hx.symm hnin
+                                exact (hmax x v _ hwx).not_gt hlonger
+                              have build2 {j : ℕ} (hjK : 6 ≤ j) (hjN : j ≤ p.length) :
+                                  ∃ w : G.Walk (p.getVert 2) (p.getVert j), w.IsPath ∧ w.length = j := by
+                                let build25 : G.Walk u (p.getVert 6) := Walk.cons h6 Walk.nil
+                                let build24 : G.Walk (p.getVert 5) (p.getVert 6) := Walk.cons h5.symm build25
+                                let build23 : G.Walk (p.getVert 4) (p.getVert 6) := Walk.cons e45 build24
+                                let build22 : G.Walk (p.getVert 3) (p.getVert 6) := Walk.cons e34 build23
+                                let build21 : G.Walk (p.getVert 1) (p.getVert 6) := Walk.cons h13 build22
+                                let build20 : G.Walk (p.getVert 2) (p.getVert 6) := Walk.cons e12.symm build21
+                                have build2sup : build20.support = List.map p.getVert [2, 1, 3, 4, 5, 0, 6] := by
+                                  simp [build20, build21, build22, build23, build24, build25, Walk.support_cons, Walk.support_nil, Walk.getVert_zero]
+                                have build2path : build20.IsPath := Walk.IsPath.mk' <| by
+                                  rw [build2sup]
+                                  exact path_of_idx [2, 1, 3, 4, 5, 0, 6]
+                                have build2len : build20.length = 6 := by
+                                  simp [build20, build21, build22, build23, build24, build25, Walk.length_cons, Walk.length_nil]
+                                obtain ⟨w0, hw0, hlen0, _⟩ :=
+                                  extend_indexed p hp [2, 1, 3, 4, 5, 0] 6 j (by decide) hjK hjN build20 build2path build2sup
+                                refine ⟨w0, hw0, ?_⟩
+                                calc
+                                  w0.length = build20.length + (j - 6) := hlen0
+                                  _ = 6 + (j - 6) := by rw [build2len]
+                                  _ = j := by omega
+                              have far2 {j : ℕ} (hge : 10 ≤ j) (hjN : j ≤ p.length)
+                                  (hedge : G.Adj (p.getVert 2) (p.getVert j)) : False := by
+                                obtain ⟨w, hw, hlen⟩ := build2 (by omega) hjN
+                                exact false_of_path_back_ge_ten w hw hedge.symm (by omega) hshort
+                              by_cases h20 : G.Adj (p.getVert 2) u
+                              · exact cyc4 hadj1 h13 e23.symm h20
+                                  (vert_ne_u (i := 3) (by omega) (by decide)).symm
+                                  (vert_ne (i := 1) (j := 2) (by omega) (by omega) (by decide))
+                              · by_cases h24 : G.Adj (p.getVert 2) (p.getVert 4)
+                                · exact cyc4 e12 h24 e34.symm h13.symm
+                                    (vert_ne (i := 1) (j := 4) (by omega) (by omega) (by decide))
+                                    (vert_ne (i := 2) (j := 3) (by omega) (by omega) (by decide))
+                                · by_cases h25 : G.Adj (p.getVert 2) (p.getVert 5)
+                                  · exact cyc4 hadj1 e12 h25 h5.symm
+                                      (vert_ne_u (i := 2) (by omega) (by decide)).symm
+                                      (vert_ne (i := 1) (j := 5) (by omega) (by omega) (by decide))
+                                  · by_cases h26 : G.Adj (p.getVert 2) (p.getVert 6)
+                                    · exact cyc4 hadj1 e12 h26 h6.symm
+                                        (vert_ne_u (i := 2) (by omega) (by decide)).symm
+                                        (vert_ne (i := 1) (j := 6) (by omega) (by omega) (by decide))
+                                    · by_cases h27 : G.Adj (p.getVert 2) (p.getVert 7)
+                                      · let w6 : G.Walk (p.getVert 6) (p.getVert 7) := Walk.cons e67 Walk.nil
+                                        let w5 : G.Walk u (p.getVert 7) := Walk.cons h6 w6
+                                        let w4 : G.Walk (p.getVert 5) (p.getVert 7) := Walk.cons h5.symm w5
+                                        let w3 : G.Walk (p.getVert 4) (p.getVert 7) := Walk.cons e45 w4
+                                        let w2 : G.Walk (p.getVert 3) (p.getVert 7) := Walk.cons e34 w3
+                                        let w1 : G.Walk (p.getVert 1) (p.getVert 7) := Walk.cons h13 w2
+                                        let w0 : G.Walk (p.getVert 2) (p.getVert 7) := Walk.cons e12.symm w1
+                                        have hsup : w0.support = List.map p.getVert [2, 1, 3, 4, 5, 0, 6, 7] := by
+                                          simp [w0, w1, w2, w3, w4, w5, w6, Walk.support_cons, Walk.support_nil, Walk.getVert_zero]
+                                        have hw0 : w0.IsPath := Walk.IsPath.mk' <| by
+                                          rw [hsup]
+                                          exact path_of_idx [2, 1, 3, 4, 5, 0, 6, 7]
+                                        have hlen : w0.length = 7 := by
+                                          simp [w0, w1, w2, w3, w4, w5, w6, Walk.length_cons, Walk.length_nil]
+                                        exact cycle_from_span w0 hw0 h27.symm (Or.inr hlen)
+                                      · by_cases h28 : G.Adj (p.getVert 2) (p.getVert 8)
+                                        · let w6 : G.Walk (p.getVert 7) (p.getVert 8) := Walk.cons e78 Walk.nil
+                                          let w5 : G.Walk (p.getVert 6) (p.getVert 8) := Walk.cons e67 w6
+                                          let w4 : G.Walk u (p.getVert 8) := Walk.cons h6 w5
+                                          let w3 : G.Walk (p.getVert 5) (p.getVert 8) := Walk.cons h5.symm w4
+                                          let w2 : G.Walk (p.getVert 4) (p.getVert 8) := Walk.cons e45 w3
+                                          let w1 : G.Walk (p.getVert 3) (p.getVert 8) := Walk.cons e34 w2
+                                          let w0 : G.Walk (p.getVert 2) (p.getVert 8) := Walk.cons e23 w1
+                                          have hsup : w0.support = List.map p.getVert [2, 3, 4, 5, 0, 6, 7, 8] := by
+                                            simp [w0, w1, w2, w3, w4, w5, w6, Walk.support_cons, Walk.support_nil, Walk.getVert_zero]
+                                          have hw0 : w0.IsPath := Walk.IsPath.mk' <| by
+                                            rw [hsup]
+                                            exact path_of_idx [2, 3, 4, 5, 0, 6, 7, 8]
+                                          have hlen : w0.length = 7 := by
+                                            simp [w0, w1, w2, w3, w4, w5, w6, Walk.length_cons, Walk.length_nil]
+                                          exact cycle_from_span w0 hw0 h28.symm (Or.inr hlen)
+                                        ·
+                                          by_cases qk : 9 ≤ p.length ∧ G.Adj (p.getVert 2) (p.getVert 9)
+                                          ·
+                                            obtain ⟨hP9, hedge⟩ := qk
+                                            exact pow_of_eight_on_path p hp 2 3 4 5 6 7 8 9 (e 2) (e 3) (e 4) (e 5) (e 6) (e 7) (e 8) (hedge.symm)
+                                          ·
+                                            have hno9 : 9 ≤ p.length → ¬ G.Adj (p.getVert 2) (p.getVert 9) := by
+                                              intro hlen qh
+                                              exact qk ⟨hlen, qh⟩
+                                            have hsub : G.neighborFinset (p.getVert 2) ⊆ ({p.getVert 1, p.getVert 3} : Finset V) := by
+                                                intro x hx
+                                                have hxadj : G.Adj (p.getVert 2) x := (mem_neighborFinset G _ x).mp hx
+                                                obtain ⟨j, hj, hjle⟩ :=
+                                                  (Walk.mem_support_iff_exists_getVert).mp (hon2 x hxadj)
+                                                have hjne : j ≠ 2 := by
+                                                  intro hjeq
+                                                  apply hxadj.ne
+                                                  simpa [hjeq] using hj
+                                                have hjTop : j ≤ 9 := by
+                                                  by_contra hge
+                                                  exact far2 (by omega) hjle (hj.symm ▸ hxadj)
+                                                by_cases qje : j = 9
+                                                ·
+                                                  exact (hno9 (by omega) (by simpa [qje] using ((hj.symm ▸ hxadj) : G.Adj _ (p.getVert j)))).elim
+                                                ·
+                                                  have hj8 : j ≤ 8 := by omega
+                                                  have hjc : j = 0 ∨ j = 1 ∨ j = 3 ∨ j = 4 ∨ j = 5 ∨ j = 6 ∨ j = 7 ∨ j = 8 := by omega
+                                                  rcases hjc with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+                                                  · have hadj0 : G.Adj (p.getVert 2) (p.getVert 0) := hj.symm ▸ hxadj
+                                                    have hadjU : G.Adj (p.getVert 2) u := by
+                                                      simpa [Walk.getVert_zero] using hadj0
+                                                    exact (h20 hadjU).elim
+                                                  · exact Finset.mem_insert.mpr (Or.inl hj.symm)
+                                                  · exact Finset.mem_insert.mpr (Or.inr (Finset.mem_singleton.mpr hj.symm))
+                                                  · exact (h24 (hj.symm ▸ hxadj)).elim
+                                                  · exact (h25 (hj.symm ▸ hxadj)).elim
+                                                  · exact (h26 (hj.symm ▸ hxadj)).elim
+                                                  · exact (h27 (hj.symm ▸ hxadj)).elim
+                                                  · exact (h28 (hj.symm ▸ hxadj)).elim
+                                            exact (false_of_neighbors_subset_pair (hmin.trans (G.minDegree_le_degree _)) hsub).elim
+                            ·
+                              by_cases qk : 9 ≤ p.length ∧ G.Adj (p.getVert 1) (p.getVert 9)
+                              ·
+                                obtain ⟨hP9, hedge⟩ := qk
+                                by_cases q8_0 : G.Adj (p.getVert 8) (p.getVert 0)
+                                · exact pow_of_four_on_path p hp 0 1 9 8 (e 0) (hedge) ((e 8).symm) ((q8_0.symm).symm)
+                                ·
+                                  by_cases q8_1 : G.Adj (p.getVert 8) (p.getVert 1)
+                                  · exact pow_of_eight_on_path p hp 1 2 3 4 5 6 7 8 (e 1) (e 2) (e 3) (e 4) (e 5) (e 6) (e 7) ((q8_1.symm).symm)
+                                  ·
+                                    by_cases q8_2 : G.Adj (p.getVert 8) (p.getVert 2)
+                                    · exact pow_of_four_on_path p hp 1 2 8 9 (e 1) (q8_2.symm) (e 8) (hedge.symm)
+                                    ·
+                                      by_cases q8_3 : G.Adj (p.getVert 8) (p.getVert 3)
+                                      · exact pow_of_eight_on_path p hp 0 1 2 3 8 7 6 5 (e 0) (e 1) (e 2) (q8_3.symm) ((e 7).symm) ((e 6).symm) ((e 5).symm) (by simpa [Walk.getVert_zero] using (h5).symm)
+                                      ·
+                                        by_cases q8_4 : G.Adj (p.getVert 8) (p.getVert 4)
+                                        · exact pow_of_eight_on_path p hp 0 1 2 3 4 8 7 6 (e 0) (e 1) (e 2) (e 3) (q8_4.symm) ((e 7).symm) ((e 6).symm) (by simpa [Walk.getVert_zero] using (h6).symm)
+                                        ·
+                                          by_cases q8_5 : G.Adj (p.getVert 8) (p.getVert 5)
+                                          · exact pow_of_four_on_path p hp 5 6 7 8 (e 5) (e 6) (e 7) ((q8_5.symm).symm)
+                                          ·
+                                            by_cases q8_6 : G.Adj (p.getVert 8) (p.getVert 6)
+                                            · exact pow_of_eight_on_path p hp 1 2 3 4 5 6 8 9 (e 1) (e 2) (e 3) (e 4) (e 5) (q8_6.symm) (e 8) (hedge.symm)
+                                            ·
+                                              have hneg := neg_assemble p 8 7 9 (Or.inl q8_0) (Or.inl q8_1) (Or.inl q8_2) (Or.inl q8_3) (Or.inl q8_4) (Or.inl q8_5) (Or.inl q8_6) (Or.inr (Or.inr (Or.inl rfl))) (Or.inr (Or.inl rfl)) (Or.inr (Or.inr (Or.inr rfl)))
+                                              exact (false_degree_of_ham p hp hmax hmin hshort hP9 7 9 8 7 6 0 5 4 3 2 1 9 ((e 7).symm) ((e 6).symm) (by simpa [Walk.getVert_zero] using (h6).symm) (by simpa [Walk.getVert_zero] using h5) ((e 4).symm) ((e 3).symm) ((e 2).symm) ((e 1).symm) (hedge) hneg).elim
+                              ·
+                                have hno9 : 9 ≤ p.length → ¬ G.Adj (p.getVert 1) (p.getVert 9) := by
+                                  intro hlen qh
+                                  exact qk ⟨hlen, qh⟩
+                                have hsub : G.neighborFinset (p.getVert 1) ⊆ ({u, p.getVert 2} : Finset V) := by
+                                    intro x hx
+                                    have hxadj : G.Adj (p.getVert 1) x := (mem_neighborFinset G _ x).mp hx
+                                    obtain ⟨j, hj, hjle⟩ :=
+                                      (Walk.mem_support_iff_exists_getVert).mp (honE x hxadj)
+                                    have hjne : j ≠ 1 := by
+                                      intro hjeq
+                                      apply hxadj.ne
+                                      simpa [hjeq] using hj
+                                    have hjTop : j ≤ 9 := by
+                                      by_contra hge
+                                      exact farE (by omega) hjle (hj.symm ▸ hxadj)
+                                    by_cases qje : j = 9
+                                    ·
+                                      exact (hno9 (by omega) (by simpa [qje] using ((hj.symm ▸ hxadj) : G.Adj _ (p.getVert j)))).elim
+                                    ·
+                                      have hj8 : j ≤ 8 := by omega
+                                      have hjc : j = 0 ∨ j = 2 ∨ j = 3 ∨ j = 4 ∨ j = 5 ∨ j = 6 ∨ j = 7 ∨ j = 8 := by omega
+                                      rcases hjc with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+                                      · exact Finset.mem_insert.mpr (Or.inl (by simpa [Walk.getVert_zero] using hj.symm))
+                                      · exact Finset.mem_insert.mpr (Or.inr (Finset.mem_singleton.mpr hj.symm))
+                                      · exact (h13 (hj.symm ▸ hxadj)).elim
+                                      · exact (h14 (hj.symm ▸ hxadj)).elim
+                                      · exact (h15 (hj.symm ▸ hxadj)).elim
+                                      · exact (h16 (hj.symm ▸ hxadj)).elim
+                                      · exact (h17 (hj.symm ▸ hxadj)).elim
+                                      · exact (h18 (hj.symm ▸ hxadj)).elim
+                                exact (false_of_neighbors_subset_pair (hmin.trans (G.minDegree_le_degree _)) hsub).elim
+                · by_cases h8 : G.Adj u (p.getVert 8)
+                  · have honG : ∀ x, G.Adj (p.getVert 4) x → x ∈ p.support := by
+                      intro x hx
+                      by_contra hnin
+                      let honG4 : G.Walk u (p.getVert 5) := Walk.cons h5 Walk.nil
+                      let honG3 : G.Walk (p.getVert 1) (p.getVert 5) := Walk.cons hadj1.symm honG4
+                      let honG2 : G.Walk (p.getVert 2) (p.getVert 5) := Walk.cons e12.symm honG3
+                      let honG1 : G.Walk (p.getVert 3) (p.getVert 5) := Walk.cons e23.symm honG2
+                      let honG0 : G.Walk (p.getVert 4) (p.getVert 5) := Walk.cons e34.symm honG1
+                      have honGsup : honG0.support = List.map p.getVert [4, 3, 2, 1, 0, 5] := by
+                        simp [honG0, honG1, honG2, honG3, honG4, Walk.support_cons, Walk.support_nil, Walk.getVert_zero]
+                      have honGpath : honG0.IsPath := Walk.IsPath.mk' <| by
+                        rw [honGsup]
+                        exact path_of_idx [4, 3, 2, 1, 0, 5]
+                      have honGlen : honG0.length = 5 := by
+                        simp [honG0, honG1, honG2, honG3, honG4, Walk.length_cons, Walk.length_nil]
+                      obtain ⟨wx, hwx, hlonger⟩ :=
+                        escape_indexed p hp [4, 3, 2, 1, 0] 5 (by decide) (by omega) honG0 honGpath honGsup honGlen hx.symm hnin
+                      exact (hmax x v _ hwx).not_gt hlonger
+                    have buildG {j : ℕ} (hjK : 5 ≤ j) (hjN : j ≤ p.length) :
+                        ∃ w : G.Walk (p.getVert 4) (p.getVert j), w.IsPath ∧ w.length = j := by
+                      let buildG4 : G.Walk u (p.getVert 5) := Walk.cons h5 Walk.nil
+                      let buildG3 : G.Walk (p.getVert 1) (p.getVert 5) := Walk.cons hadj1.symm buildG4
+                      let buildG2 : G.Walk (p.getVert 2) (p.getVert 5) := Walk.cons e12.symm buildG3
+                      let buildG1 : G.Walk (p.getVert 3) (p.getVert 5) := Walk.cons e23.symm buildG2
+                      let buildG0 : G.Walk (p.getVert 4) (p.getVert 5) := Walk.cons e34.symm buildG1
+                      have buildGsup : buildG0.support = List.map p.getVert [4, 3, 2, 1, 0, 5] := by
+                        simp [buildG0, buildG1, buildG2, buildG3, buildG4, Walk.support_cons, Walk.support_nil, Walk.getVert_zero]
+                      have buildGpath : buildG0.IsPath := Walk.IsPath.mk' <| by
+                        rw [buildGsup]
+                        exact path_of_idx [4, 3, 2, 1, 0, 5]
+                      have buildGlen : buildG0.length = 5 := by
+                        simp [buildG0, buildG1, buildG2, buildG3, buildG4, Walk.length_cons, Walk.length_nil]
+                      obtain ⟨w0, hw0, hlen0, _⟩ :=
+                        extend_indexed p hp [4, 3, 2, 1, 0] 5 j (by decide) hjK hjN buildG0 buildGpath buildGsup
+                      refine ⟨w0, hw0, ?_⟩
+                      calc
+                        w0.length = buildG0.length + (j - 5) := hlen0
+                        _ = 5 + (j - 5) := by rw [buildGlen]
+                        _ = j := by omega
+                    have farG {j : ℕ} (hge : 10 ≤ j) (hjN : j ≤ p.length)
+                        (hedge : G.Adj (p.getVert 4) (p.getVert j)) : False := by
+                      obtain ⟨w, hw, hlen⟩ := buildG (by omega) hjN
+                      exact false_of_path_back_ge_ten w hw hedge.symm (by omega) hshort
+                    by_cases h41 : G.Adj (p.getVert 4) (p.getVert 1)
+                    · exact cyc4 h5 e45.symm h41 hadj1.symm
+                        (vert_ne_u (i := 4) (by omega) (by decide)).symm
+                        (vert_ne (i := 5) (j := 1) (by omega) (by omega) (by decide))
+                    · by_cases h42 : G.Adj (p.getVert 4) (p.getVert 2)
+                      · let w6 : G.Walk (p.getVert 7) (p.getVert 8) := Walk.cons e78 Walk.nil
+                        let w5 : G.Walk (p.getVert 6) (p.getVert 8) := Walk.cons e67 w6
+                        let w4 : G.Walk (p.getVert 5) (p.getVert 8) := Walk.cons e56 w5
+                        let w3 : G.Walk (p.getVert 4) (p.getVert 8) := Walk.cons e45 w4
+                        let w2 : G.Walk (p.getVert 2) (p.getVert 8) := Walk.cons h42.symm w3
+                        let w1 : G.Walk (p.getVert 1) (p.getVert 8) := Walk.cons e12 w2
+                        let w0 : G.Walk u (p.getVert 8) := Walk.cons hadj1 w1
+                        have hsup : w0.support = List.map p.getVert [0, 1, 2, 4, 5, 6, 7, 8] := by
+                          simp [w0, w1, w2, w3, w4, w5, w6, Walk.support_cons, Walk.support_nil, Walk.getVert_zero]
+                        have hw0 : w0.IsPath := Walk.IsPath.mk' <| by
+                          rw [hsup]
+                          exact path_of_idx [0, 1, 2, 4, 5, 6, 7, 8]
+                        have hlen : w0.length = 7 := by
+                          simp [w0, w1, w2, w3, w4, w5, w6, Walk.length_cons, Walk.length_nil]
+                        exact cycle_from_span w0 hw0 h8.symm (Or.inr hlen)
+                      · by_cases h46 : G.Adj (p.getVert 4) (p.getVert 6)
+                        · let w6 : G.Walk (p.getVert 7) (p.getVert 8) := Walk.cons e78 Walk.nil
+                          let w5 : G.Walk (p.getVert 6) (p.getVert 8) := Walk.cons e67 w6
+                          let w4 : G.Walk (p.getVert 4) (p.getVert 8) := Walk.cons h46 w5
+                          let w3 : G.Walk (p.getVert 3) (p.getVert 8) := Walk.cons e34 w4
+                          let w2 : G.Walk (p.getVert 2) (p.getVert 8) := Walk.cons e23 w3
+                          let w1 : G.Walk (p.getVert 1) (p.getVert 8) := Walk.cons e12 w2
+                          let w0 : G.Walk u (p.getVert 8) := Walk.cons hadj1 w1
+                          have hsup : w0.support = List.map p.getVert [0, 1, 2, 3, 4, 6, 7, 8] := by
+                            simp [w0, w1, w2, w3, w4, w5, w6, Walk.support_cons, Walk.support_nil, Walk.getVert_zero]
+                          have hw0 : w0.IsPath := Walk.IsPath.mk' <| by
+                            rw [hsup]
+                            exact path_of_idx [0, 1, 2, 3, 4, 6, 7, 8]
+                          have hlen : w0.length = 7 := by
+                            simp [w0, w1, w2, w3, w4, w5, w6, Walk.length_cons, Walk.length_nil]
+                          exact cycle_from_span w0 hw0 h8.symm (Or.inr hlen)
+                        · by_cases h47 : G.Adj (p.getVert 4) (p.getVert 7)
+                          · let w6 : G.Walk (p.getVert 2) (p.getVert 1) := Walk.cons e12.symm Walk.nil
+                            let w5 : G.Walk (p.getVert 3) (p.getVert 1) := Walk.cons e23.symm w6
+                            let w4 : G.Walk (p.getVert 4) (p.getVert 1) := Walk.cons e34.symm w5
+                            let w3 : G.Walk (p.getVert 7) (p.getVert 1) := Walk.cons h47.symm w4
+                            let w2 : G.Walk (p.getVert 6) (p.getVert 1) := Walk.cons e67 w3
+                            let w1 : G.Walk (p.getVert 5) (p.getVert 1) := Walk.cons e56 w2
+                            let w0 : G.Walk u (p.getVert 1) := Walk.cons h5 w1
+                            have hsup : w0.support = List.map p.getVert [0, 5, 6, 7, 4, 3, 2, 1] := by
+                              simp [w0, w1, w2, w3, w4, w5, w6, Walk.support_cons, Walk.support_nil, Walk.getVert_zero]
+                            have hw0 : w0.IsPath := Walk.IsPath.mk' <| by
+                              rw [hsup]
+                              exact path_of_idx [0, 5, 6, 7, 4, 3, 2, 1]
+                            have hlen : w0.length = 7 := by
+                              simp [w0, w1, w2, w3, w4, w5, w6, Walk.length_cons, Walk.length_nil]
+                            exact cycle_from_span w0 hw0 hadj1.symm (Or.inr hlen)
+                          · by_cases h48 : G.Adj (p.getVert 4) (p.getVert 8)
+                            · exact cyc4 h5 e45.symm h48 h8.symm
+                                (vert_ne_u (i := 4) (by omega) (by decide)).symm
+                                (vert_ne (i := 5) (j := 8) (by omega) (by omega) (by decide))
+                            ·
+                              by_cases qk : 9 ≤ p.length ∧ G.Adj (p.getVert 4) (p.getVert 9)
+                              ·
+                                obtain ⟨hP9, hedge⟩ := qk
+                                by_cases q7_1 : G.Adj (p.getVert 7) (p.getVert 1)
+                                · exact pow_of_four_on_path p hp 0 1 7 8 (e 0) (q7_1.symm) (e 7) (by simpa [Walk.getVert_zero] using (h8).symm)
+                                ·
+                                  by_cases q7_2 : G.Adj (p.getVert 7) (p.getVert 2)
+                                  · exact pow_of_eight_on_path p hp 0 1 2 7 8 9 4 5 (e 0) (e 1) (q7_2.symm) (e 7) (e 8) (hedge.symm) (e 4) (by simpa [Walk.getVert_zero] using (h5).symm)
+                                  ·
+                                    by_cases q7_3 : G.Adj (p.getVert 7) (p.getVert 3)
+                                    · exact pow_of_eight_on_path p hp 0 5 6 7 3 4 9 8 (by simpa [Walk.getVert_zero] using h5) (e 5) (e 6) ((q7_3.symm).symm) (e 3) (hedge) ((e 8).symm) (by simpa [Walk.getVert_zero] using (h8).symm)
+                                    ·
+                                      by_cases q7_4 : G.Adj (p.getVert 7) (p.getVert 4)
+                                      · exact pow_of_four_on_path p hp 4 5 6 7 (e 4) (e 5) (e 6) ((q7_4.symm).symm)
+                                      ·
+                                        by_cases q7_5 : G.Adj (p.getVert 7) (p.getVert 5)
+                                        · exact pow_of_four_on_path p hp 0 5 7 8 (by simpa [Walk.getVert_zero] using h5) (q7_5.symm) (e 7) (by simpa [Walk.getVert_zero] using (h8).symm)
+                                        ·
+                                          by_cases q7_9 : G.Adj (p.getVert 7) (p.getVert 9)
+                                          · exact pow_of_eight_on_path p hp 0 1 2 3 4 9 7 8 (e 0) (e 1) (e 2) (e 3) (hedge) (q7_9.symm) (e 7) (by simpa [Walk.getVert_zero] using (h8).symm)
+                                          ·
+                                            have hneg := neg_assemble p 7 6 8 (Or.inl (fun h => hno7 (by simpa [Walk.getVert_zero] using h.symm))) (Or.inl q7_1) (Or.inl q7_2) (Or.inl q7_3) (Or.inl q7_4) (Or.inl q7_5) (Or.inr (Or.inr (Or.inl rfl))) (Or.inr (Or.inl rfl)) (Or.inr (Or.inr (Or.inr rfl))) (Or.inl q7_9)
+                                            exact (false_degree_of_ham p hp hmax hmin hshort hP9 6 8 7 6 5 4 3 2 1 0 8 9 ((e 6).symm) ((e 5).symm) ((e 4).symm) ((e 3).symm) ((e 2).symm) ((e 1).symm) ((e 0).symm) (by simpa [Walk.getVert_zero] using h8) (e 8) hneg).elim
+                              ·
+                                have hno9 : 9 ≤ p.length → ¬ G.Adj (p.getVert 4) (p.getVert 9) := by
+                                  intro hlen qh
+                                  exact qk ⟨hlen, qh⟩
+                                have hsub : G.neighborFinset (p.getVert 4) ⊆ ({p.getVert 3, p.getVert 5} : Finset V) := by
+                                    intro x hx
+                                    have hxadj : G.Adj (p.getVert 4) x := (mem_neighborFinset G _ x).mp hx
+                                    obtain ⟨j, hj, hjle⟩ :=
+                                      (Walk.mem_support_iff_exists_getVert).mp (honG x hxadj)
+                                    have hjne : j ≠ 4 := by
+                                      intro hjeq
+                                      apply hxadj.ne
+                                      simpa [hjeq] using hj
+                                    have hjTop : j ≤ 9 := by
+                                      by_contra hge
+                                      exact farG (by omega) hjle (hj.symm ▸ hxadj)
+                                    by_cases qje : j = 9
+                                    ·
+                                      exact (hno9 (by omega) (by simpa [qje] using ((hj.symm ▸ hxadj) : G.Adj _ (p.getVert j)))).elim
+                                    ·
+                                      have hj8 : j ≤ 8 := by omega
+                                      have hjc : j = 0 ∨ j = 1 ∨ j = 2 ∨ j = 3 ∨ j = 5 ∨ j = 6 ∨ j = 7 ∨ j = 8 := by omega
+                                      rcases hjc with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+                                      · have hadj0 : G.Adj (p.getVert 4) (p.getVert 0) := hj.symm ▸ hxadj
+                                        have hadjU : G.Adj (p.getVert 4) u := by
+                                          simpa [Walk.getVert_zero] using hadj0
+                                        exact (h4 hadjU.symm).elim
+                                      · exact (h41 (hj.symm ▸ hxadj)).elim
+                                      · exact (h42 (hj.symm ▸ hxadj)).elim
+                                      · exact Finset.mem_insert.mpr (Or.inl hj.symm)
+                                      · exact Finset.mem_insert.mpr (Or.inr (Finset.mem_singleton.mpr hj.symm))
+                                      · exact (h46 (hj.symm ▸ hxadj)).elim
+                                      · exact (h47 (hj.symm ▸ hxadj)).elim
+                                      · exact (h48 (hj.symm ▸ hxadj)).elim
+                                exact (false_of_neighbors_subset_pair (hmin.trans (G.minDegree_le_degree _)) hsub).elim
+                  · have hsub : G.neighborFinset u ⊆ ({p.getVert 1, p.getVert 5} : Finset V) := by
+                      intro t ht
+                      have htadj : G.Adj u t := (mem_neighborFinset G u t).mp ht
+                      obtain ⟨n, hn1le, hnle, hn⟩ := idx htadj
+                      have htadj' : G.Adj u (p.getVert n) := hn.symm ▸ htadj
+                      have hne2 : n ≠ 2 := by
+                        intro h
+                        exact h2 (h ▸ htadj')
+                      have hne3 : n ≠ 3 := by
+                        intro h
+                        exact hno3 (h ▸ htadj')
+                      have hne4 : n ≠ 4 := by
+                        intro h
+                        exact h4 (h ▸ htadj')
+                      have hne6 : n ≠ 6 := by
+                        intro h
+                        exact h6 (h ▸ htadj')
+                      have hne7 : n ≠ 7 := by
+                        intro h
+                        exact hno7 (h ▸ htadj')
+                      have hne8 : n ≠ 8 := by
+                        intro h
+                        exact h8 (h ▸ htadj')
+                      have hnor : n = 1 ∨ n = 5 := by omega
+                      rcases hnor with rfl | rfl
+                      · exact Finset.mem_insert.mpr (Or.inl hn.symm)
+                      · exact Finset.mem_insert.mpr (Or.inr (Finset.mem_singleton.mpr hn.symm))
+                    exact (false_of_neighbors_subset_pair hdeg_u hsub).elim
+              · by_cases h6 : G.Adj u (p.getVert 6)
+                · have hno8 : ¬ G.Adj u (p.getVert 8) := by
                     intro h
-                    exact hno3 (h ▸ htadj')
-                  have hne4 : n ≠ 4 := by
-                    intro h
-                    exact h4 (h ▸ htadj')
-                  have hne5 : n ≠ 5 := by
-                    intro h
-                    exact h5 (h ▸ htadj')
-                  have hne7 : n ≠ 7 := by
-                    intro h
-                    exact hno7 (h ▸ htadj')
-                  have hne8 : n ≠ 8 := by
-                    intro h
-                    exact hno8 (h ▸ htadj')
-                  have hnor : n = 1 ∨ n = 6 := by omega
-                  rcases hnor with rfl | rfl
-                  · exact Finset.mem_insert.mpr (Or.inl hn.symm)
-                  · exact Finset.mem_insert.mpr (Or.inr (Finset.mem_singleton.mpr hn.symm))
-                exact (false_of_neighbors_subset_pair hdeg_u hsub).elim
-              · by_cases h8 : G.Adj u (p.getVert 8)
-                · have hsub : G.neighborFinset u ⊆ ({p.getVert 1, p.getVert 8} : Finset V) := by
+                    exact hdiff2 ⟨6, by omega, h6, by simpa [show (6 + 2) = 8 by decide] using h⟩
+                  have hsub : G.neighborFinset u ⊆ ({p.getVert 1, p.getVert 6} : Finset V) := by
                     intro t ht
                     have htadj : G.Adj u t := (mem_neighborFinset G u t).mp ht
                     obtain ⟨n, hn1le, hnle, hn⟩ := idx htadj
@@ -7706,52 +8111,649 @@ theorem cycle_of_circumference_le_nine
                     have hne5 : n ≠ 5 := by
                       intro h
                       exact h5 (h ▸ htadj')
-                    have hne6 : n ≠ 6 := by
-                      intro h
-                      exact h6 (h ▸ htadj')
-                    have hne7 : n ≠ 7 := by
-                      intro h
-                      exact hno7 (h ▸ htadj')
-                    have hnor : n = 1 ∨ n = 8 := by omega
-                    rcases hnor with rfl | rfl
-                    · exact Finset.mem_insert.mpr (Or.inl hn.symm)
-                    · exact Finset.mem_insert.mpr (Or.inr (Finset.mem_singleton.mpr hn.symm))
-                  exact (false_of_neighbors_subset_pair hdeg_u hsub).elim
-                · have hsub : G.neighborFinset u ⊆ ({p.getVert 1, p.getVert 2} : Finset V) := by
-                    intro t ht
-                    have htadj : G.Adj u t := (mem_neighborFinset G u t).mp ht
-                    obtain ⟨n, hn1le, hnle, hn⟩ := idx htadj
-                    have htadj' : G.Adj u (p.getVert n) := hn.symm ▸ htadj
-                    have hne2 : n ≠ 2 := by
-                      intro h
-                      exact h2 (h ▸ htadj')
-                    have hne3 : n ≠ 3 := by
-                      intro h
-                      exact hno3 (h ▸ htadj')
-                    have hne4 : n ≠ 4 := by
-                      intro h
-                      exact h4 (h ▸ htadj')
-                    have hne5 : n ≠ 5 := by
-                      intro h
-                      exact h5 (h ▸ htadj')
-                    have hne6 : n ≠ 6 := by
-                      intro h
-                      exact h6 (h ▸ htadj')
                     have hne7 : n ≠ 7 := by
                       intro h
                       exact hno7 (h ▸ htadj')
                     have hne8 : n ≠ 8 := by
                       intro h
-                      exact h8 (h ▸ htadj')
-                    have hnOnly : n = 1 := by omega
-                    subst hnOnly
-                    exact Finset.mem_insert.mpr (Or.inl hn.symm)
+                      exact hno8 (h ▸ htadj')
+                    have hnor : n = 1 ∨ n = 6 := by omega
+                    rcases hnor with rfl | rfl
+                    · exact Finset.mem_insert.mpr (Or.inl hn.symm)
+                    · exact Finset.mem_insert.mpr (Or.inr (Finset.mem_singleton.mpr hn.symm))
                   exact (false_of_neighbors_subset_pair hdeg_u hsub).elim
+                · by_cases h8 : G.Adj u (p.getVert 8)
+                  · have hsub : G.neighborFinset u ⊆ ({p.getVert 1, p.getVert 8} : Finset V) := by
+                      intro t ht
+                      have htadj : G.Adj u t := (mem_neighborFinset G u t).mp ht
+                      obtain ⟨n, hn1le, hnle, hn⟩ := idx htadj
+                      have htadj' : G.Adj u (p.getVert n) := hn.symm ▸ htadj
+                      have hne2 : n ≠ 2 := by
+                        intro h
+                        exact h2 (h ▸ htadj')
+                      have hne3 : n ≠ 3 := by
+                        intro h
+                        exact hno3 (h ▸ htadj')
+                      have hne4 : n ≠ 4 := by
+                        intro h
+                        exact h4 (h ▸ htadj')
+                      have hne5 : n ≠ 5 := by
+                        intro h
+                        exact h5 (h ▸ htadj')
+                      have hne6 : n ≠ 6 := by
+                        intro h
+                        exact h6 (h ▸ htadj')
+                      have hne7 : n ≠ 7 := by
+                        intro h
+                        exact hno7 (h ▸ htadj')
+                      have hnor : n = 1 ∨ n = 8 := by omega
+                      rcases hnor with rfl | rfl
+                      · exact Finset.mem_insert.mpr (Or.inl hn.symm)
+                      · exact Finset.mem_insert.mpr (Or.inr (Finset.mem_singleton.mpr hn.symm))
+                    exact (false_of_neighbors_subset_pair hdeg_u hsub).elim
+                  · have hsub : G.neighborFinset u ⊆ ({p.getVert 1, p.getVert 2} : Finset V) := by
+                      intro t ht
+                      have htadj : G.Adj u t := (mem_neighborFinset G u t).mp ht
+                      obtain ⟨n, hn1le, hnle, hn⟩ := idx htadj
+                      have htadj' : G.Adj u (p.getVert n) := hn.symm ▸ htadj
+                      have hne2 : n ≠ 2 := by
+                        intro h
+                        exact h2 (h ▸ htadj')
+                      have hne3 : n ≠ 3 := by
+                        intro h
+                        exact hno3 (h ▸ htadj')
+                      have hne4 : n ≠ 4 := by
+                        intro h
+                        exact h4 (h ▸ htadj')
+                      have hne5 : n ≠ 5 := by
+                        intro h
+                        exact h5 (h ▸ htadj')
+                      have hne6 : n ≠ 6 := by
+                        intro h
+                        exact h6 (h ▸ htadj')
+                      have hne7 : n ≠ 7 := by
+                        intro h
+                        exact hno7 (h ▸ htadj')
+                      have hne8 : n ≠ 8 := by
+                        intro h
+                        exact h8 (h ▸ htadj')
+                      have hnOnly : n = 1 := by omega
+                      subst hnOnly
+                      exact Finset.mem_insert.mpr (Or.inl hn.symm)
+                    exact (false_of_neighbors_subset_pair hdeg_u hsub).elim
+        ·
+          have hb_eq : b = 9 := by omega
+          have hP9 : 9 ≤ p.length := by omega
+          have h9 : G.Adj u (p.getVert 9) := by simpa [hb_eq] using hback.symm
+          have h9v : G.Adj (p.getVert 0) (p.getVert 9) := by simpa [Walk.getVert_zero] using h9
+          by_cases h2 : G.Adj u (p.getVert 2)
+          ·
+            have h2v : G.Adj (p.getVert 0) (p.getVert 2) := by
+              simpa [Walk.getVert_zero] using h2
+            by_cases h4 : G.Adj u (p.getVert 4)
+            · exact (hdiff2 ⟨2, by omega, h2, by simpa [show (2 + 2) = 4 by decide] using h4⟩).elim
+            ·
+              by_cases h8 : G.Adj u (p.getVert 8)
+              · exact (hdiff6 ⟨2, by omega, h2, by simpa [show (2 + 6) = 8 by decide] using h8⟩).elim
+              ·
+                by_cases h5 : G.Adj u (p.getVert 5)
+                ·
+                  have h5v : G.Adj (p.getVert 0) (p.getVert 5) := by
+                    simpa [Walk.getVert_zero] using h5
+                  by_cases h6 : G.Adj u (p.getVert 6)
+                  ·
+                    have h6v : G.Adj (p.getVert 0) (p.getVert 6) := by
+                      simpa [Walk.getVert_zero] using h6
+                    by_cases q1_3 : G.Adj (p.getVert 1) (p.getVert 3)
+                    · exact pow_of_four_on_path p hp 0 1 3 2 (e 0) (q1_3) ((e 2).symm) (h2v.symm)
+                    ·
+                      by_cases q1_4 : G.Adj (p.getVert 1) (p.getVert 4)
+                      · exact pow_of_four_on_path p hp 0 1 4 5 (e 0) (q1_4) (e 4) (h5v.symm)
+                      ·
+                        by_cases q1_5 : G.Adj (p.getVert 1) (p.getVert 5)
+                        · exact pow_of_four_on_path p hp 0 1 5 6 (e 0) (q1_5) (e 5) (h6v.symm)
+                        ·
+                          by_cases q1_6 : G.Adj (p.getVert 1) (p.getVert 6)
+                          · exact pow_of_four_on_path p hp 0 1 6 5 (e 0) (q1_6) ((e 5).symm) (h5v.symm)
+                          ·
+                            by_cases q1_7 : G.Adj (p.getVert 1) (p.getVert 7)
+                            · exact pow_of_four_on_path p hp 0 1 7 6 (e 0) (q1_7) ((e 6).symm) (h6v.symm)
+                            ·
+                              by_cases q1_8 : G.Adj (p.getVert 1) (p.getVert 8)
+                              · exact pow_of_four_on_path p hp 0 1 8 9 (e 0) (q1_8) (e 8) (h9v.symm)
+                              ·
+                                by_cases q1_9 : G.Adj (p.getVert 1) (p.getVert 9)
+                                · exact pow_of_four_on_path p hp 0 2 1 9 (h2v) ((e 1).symm) (q1_9) (h9v.symm)
+                                ·
+                                  have hneg := neg_assemble p 1 0 2 (Or.inr (Or.inr (Or.inl rfl))) (Or.inr (Or.inl rfl)) (Or.inr (Or.inr (Or.inr rfl))) (Or.inl q1_3) (Or.inl q1_4) (Or.inl q1_5) (Or.inl q1_6) (Or.inl q1_7) (Or.inl q1_8) (Or.inl q1_9)
+                                  exact (false_degree_of_ham p hp hmax hmin hshort hP9 0 2 1 0 2 3 4 5 6 7 8 9 ((e 0).symm) (h2v) (e 2) (e 3) (e 4) (e 5) (e 6) (e 7) (e 8) hneg).elim
+                  ·
+                    by_cases q1_3 : G.Adj (p.getVert 1) (p.getVert 3)
+                    · exact pow_of_four_on_path p hp 0 1 3 2 (e 0) (q1_3) ((e 2).symm) (h2v.symm)
+                    ·
+                      by_cases q1_4 : G.Adj (p.getVert 1) (p.getVert 4)
+                      · exact pow_of_four_on_path p hp 0 1 4 5 (e 0) (q1_4) (e 4) (h5v.symm)
+                      ·
+                        by_cases q1_5 : G.Adj (p.getVert 1) (p.getVert 5)
+                        · exact pow_of_four_on_path p hp 0 2 1 5 (h2v) ((e 1).symm) (q1_5) (h5v.symm)
+                        ·
+                          by_cases q1_6 : G.Adj (p.getVert 1) (p.getVert 6)
+                          · exact pow_of_four_on_path p hp 0 1 6 5 (e 0) (q1_6) ((e 5).symm) (h5v.symm)
+                          ·
+                            by_cases q1_7 : G.Adj (p.getVert 1) (p.getVert 7)
+                            · exact pow_of_eight_on_path p hp 0 1 7 6 5 4 3 2 (e 0) (q1_7) ((e 6).symm) ((e 5).symm) ((e 4).symm) ((e 3).symm) ((e 2).symm) (h2v.symm)
+                            ·
+                              by_cases q1_8 : G.Adj (p.getVert 1) (p.getVert 8)
+                              · exact pow_of_four_on_path p hp 0 1 8 9 (e 0) (q1_8) (e 8) (h9v.symm)
+                              ·
+                                by_cases q1_9 : G.Adj (p.getVert 1) (p.getVert 9)
+                                · exact pow_of_four_on_path p hp 0 2 1 9 (h2v) ((e 1).symm) (q1_9) (h9v.symm)
+                                ·
+                                  have hneg := neg_assemble p 1 0 2 (Or.inr (Or.inr (Or.inl rfl))) (Or.inr (Or.inl rfl)) (Or.inr (Or.inr (Or.inr rfl))) (Or.inl q1_3) (Or.inl q1_4) (Or.inl q1_5) (Or.inl q1_6) (Or.inl q1_7) (Or.inl q1_8) (Or.inl q1_9)
+                                  exact (false_degree_of_ham p hp hmax hmin hshort hP9 0 2 1 0 2 3 4 5 6 7 8 9 ((e 0).symm) (h2v) (e 2) (e 3) (e 4) (e 5) (e 6) (e 7) (e 8) hneg).elim
+                ·
+                  by_cases h6 : G.Adj u (p.getVert 6)
+                  ·
+                    have h6v : G.Adj (p.getVert 0) (p.getVert 6) := by
+                      simpa [Walk.getVert_zero] using h6
+                    by_cases q1_3 : G.Adj (p.getVert 1) (p.getVert 3)
+                    · exact pow_of_four_on_path p hp 0 1 3 2 (e 0) (q1_3) ((e 2).symm) (h2v.symm)
+                    ·
+                      by_cases q1_4 : G.Adj (p.getVert 1) (p.getVert 4)
+                      · exact pow_of_four_on_path p hp 1 2 3 4 (e 1) (e 2) (e 3) (q1_4.symm)
+                      ·
+                        by_cases q1_5 : G.Adj (p.getVert 1) (p.getVert 5)
+                        · exact pow_of_four_on_path p hp 0 1 5 6 (e 0) (q1_5) (e 5) (h6v.symm)
+                        ·
+                          by_cases q1_6 : G.Adj (p.getVert 1) (p.getVert 6)
+                          · exact pow_of_four_on_path p hp 0 2 1 6 (h2v) ((e 1).symm) (q1_6) (h6v.symm)
+                          ·
+                            by_cases q1_7 : G.Adj (p.getVert 1) (p.getVert 7)
+                            · exact pow_of_four_on_path p hp 0 1 7 6 (e 0) (q1_7) ((e 6).symm) (h6v.symm)
+                            ·
+                              by_cases q1_8 : G.Adj (p.getVert 1) (p.getVert 8)
+                              · exact pow_of_four_on_path p hp 0 1 8 9 (e 0) (q1_8) (e 8) (h9v.symm)
+                              ·
+                                by_cases q1_9 : G.Adj (p.getVert 1) (p.getVert 9)
+                                · exact pow_of_four_on_path p hp 0 2 1 9 (h2v) ((e 1).symm) (q1_9) (h9v.symm)
+                                ·
+                                  have hneg := neg_assemble p 1 0 2 (Or.inr (Or.inr (Or.inl rfl))) (Or.inr (Or.inl rfl)) (Or.inr (Or.inr (Or.inr rfl))) (Or.inl q1_3) (Or.inl q1_4) (Or.inl q1_5) (Or.inl q1_6) (Or.inl q1_7) (Or.inl q1_8) (Or.inl q1_9)
+                                  exact (false_degree_of_ham p hp hmax hmin hshort hP9 0 2 1 0 2 3 4 5 6 7 8 9 ((e 0).symm) (h2v) (e 2) (e 3) (e 4) (e 5) (e 6) (e 7) (e 8) hneg).elim
+                  ·
+                    by_cases q1_3 : G.Adj (p.getVert 1) (p.getVert 3)
+                    · exact pow_of_four_on_path p hp 0 1 3 2 (e 0) (q1_3) ((e 2).symm) (h2v.symm)
+                    ·
+                      by_cases q1_4 : G.Adj (p.getVert 1) (p.getVert 4)
+                      · exact pow_of_four_on_path p hp 1 2 3 4 (e 1) (e 2) (e 3) (q1_4.symm)
+                      ·
+                        by_cases q1_5 : G.Adj (p.getVert 1) (p.getVert 5)
+                        · exact pow_of_eight_on_path p hp 0 2 1 5 6 7 8 9 (h2v) ((e 1).symm) (q1_5) (e 5) (e 6) (e 7) (e 8) (h9v.symm)
+                        ·
+                          by_cases q1_7 : G.Adj (p.getVert 1) (p.getVert 7)
+                          · exact pow_of_eight_on_path p hp 0 1 7 6 5 4 3 2 (e 0) (q1_7) ((e 6).symm) ((e 5).symm) ((e 4).symm) ((e 3).symm) ((e 2).symm) (h2v.symm)
+                          ·
+                            by_cases q1_8 : G.Adj (p.getVert 1) (p.getVert 8)
+                            · exact pow_of_four_on_path p hp 0 1 8 9 (e 0) (q1_8) (e 8) (h9v.symm)
+                            ·
+                              by_cases q1_9 : G.Adj (p.getVert 1) (p.getVert 9)
+                              · exact pow_of_four_on_path p hp 0 2 1 9 (h2v) ((e 1).symm) (q1_9) (h9v.symm)
+                              ·
+                                by_cases q1_6 : G.Adj (p.getVert 1) (p.getVert 6)
+                                ·
+                                  by_cases q8_1 : G.Adj (p.getVert 8) (p.getVert 1)
+                                  · exact pow_of_four_on_path p hp 0 1 8 9 (e 0) (q8_1.symm) (e 8) (h9v.symm)
+                                  ·
+                                    by_cases q8_2 : G.Adj (p.getVert 8) (p.getVert 2)
+                                    · exact pow_of_four_on_path p hp 0 2 8 9 (h2v) (q8_2.symm) (e 8) (h9v.symm)
+                                    ·
+                                      by_cases q8_3 : G.Adj (p.getVert 8) (p.getVert 3)
+                                      · exact pow_of_eight_on_path p hp 0 1 6 5 4 3 8 9 (e 0) (q1_6) ((e 5).symm) ((e 4).symm) ((e 3).symm) (q8_3.symm) (e 8) (h9v.symm)
+                                      ·
+                                        by_cases q8_4 : G.Adj (p.getVert 8) (p.getVert 4)
+                                        · exact pow_of_eight_on_path p hp 0 1 6 7 8 4 3 2 (e 0) (q1_6) (e 6) (e 7) ((q8_4.symm).symm) ((e 3).symm) ((e 2).symm) (h2v.symm)
+                                        ·
+                                          by_cases q8_5 : G.Adj (p.getVert 8) (p.getVert 5)
+                                          · exact pow_of_four_on_path p hp 5 6 7 8 (e 5) (e 6) (e 7) ((q8_5.symm).symm)
+                                          ·
+                                            by_cases q8_6 : G.Adj (p.getVert 8) (p.getVert 6)
+                                            · exact pow_of_eight_on_path p hp 0 2 3 4 5 6 8 9 (h2v) (e 2) (e 3) (e 4) (e 5) (q8_6.symm) (e 8) (h9v.symm)
+                                            ·
+                                              have hneg := neg_assemble p 8 7 9 (Or.inl (fun h => h8 (by simpa [Walk.getVert_zero] using h.symm))) (Or.inl q8_1) (Or.inl q8_2) (Or.inl q8_3) (Or.inl q8_4) (Or.inl q8_5) (Or.inl q8_6) (Or.inr (Or.inr (Or.inl rfl))) (Or.inr (Or.inl rfl)) (Or.inr (Or.inr (Or.inr rfl)))
+                                              exact (false_degree_of_ham p hp hmax hmin hshort hP9 7 9 8 7 6 5 4 3 2 1 0 9 ((e 7).symm) ((e 6).symm) ((e 5).symm) ((e 4).symm) ((e 3).symm) ((e 2).symm) ((e 1).symm) ((e 0).symm) (h9v) hneg).elim
+                                ·
+                                  have hneg := neg_assemble p 1 0 2 (Or.inr (Or.inr (Or.inl rfl))) (Or.inr (Or.inl rfl)) (Or.inr (Or.inr (Or.inr rfl))) (Or.inl q1_3) (Or.inl q1_4) (Or.inl q1_5) (Or.inl q1_6) (Or.inl q1_7) (Or.inl q1_8) (Or.inl q1_9)
+                                  exact (false_degree_of_ham p hp hmax hmin hshort hP9 0 2 1 0 2 3 4 5 6 7 8 9 ((e 0).symm) (h2v) (e 2) (e 3) (e 4) (e 5) (e 6) (e 7) (e 8) hneg).elim
+          ·
+            by_cases h4 : G.Adj u (p.getVert 4)
+            ·
+              have h4v : G.Adj (p.getVert 0) (p.getVert 4) := by
+                simpa [Walk.getVert_zero] using h4
+              by_cases h6 : G.Adj u (p.getVert 6)
+              · exact (hdiff2 ⟨4, by omega, h4, by simpa [show (4 + 2) = 6 by decide] using h6⟩).elim
+              ·
+                by_cases h5 : G.Adj u (p.getVert 5)
+                ·
+                  have h5v : G.Adj (p.getVert 0) (p.getVert 5) := by
+                    simpa [Walk.getVert_zero] using h5
+                  by_cases h8 : G.Adj u (p.getVert 8)
+                  ·
+                    have h8v : G.Adj (p.getVert 0) (p.getVert 8) := by
+                      simpa [Walk.getVert_zero] using h8
+                    by_cases q1_3 : G.Adj (p.getVert 1) (p.getVert 3)
+                    · exact pow_of_four_on_path p hp 0 1 3 4 (e 0) (q1_3) (e 3) (h4v.symm)
+                    ·
+                      by_cases q1_4 : G.Adj (p.getVert 1) (p.getVert 4)
+                      · exact pow_of_four_on_path p hp 0 1 4 5 (e 0) (q1_4) (e 4) (h5v.symm)
+                      ·
+                        by_cases q1_5 : G.Adj (p.getVert 1) (p.getVert 5)
+                        · exact pow_of_four_on_path p hp 0 1 5 4 (e 0) (q1_5) ((e 4).symm) (h4v.symm)
+                        ·
+                          by_cases q1_6 : G.Adj (p.getVert 1) (p.getVert 6)
+                          · exact pow_of_four_on_path p hp 0 1 6 5 (e 0) (q1_6) ((e 5).symm) (h5v.symm)
+                          ·
+                            by_cases q1_7 : G.Adj (p.getVert 1) (p.getVert 7)
+                            · exact pow_of_four_on_path p hp 0 1 7 8 (e 0) (q1_7) (e 7) (h8v.symm)
+                            ·
+                              by_cases q1_8 : G.Adj (p.getVert 1) (p.getVert 8)
+                              · exact pow_of_four_on_path p hp 0 1 8 9 (e 0) (q1_8) (e 8) (h9v.symm)
+                              ·
+                                by_cases q1_9 : G.Adj (p.getVert 1) (p.getVert 9)
+                                · exact pow_of_four_on_path p hp 0 1 9 8 (e 0) (q1_9) ((e 8).symm) (h8v.symm)
+                                ·
+                                  have hneg := neg_assemble p 1 0 2 (Or.inr (Or.inr (Or.inl rfl))) (Or.inr (Or.inl rfl)) (Or.inr (Or.inr (Or.inr rfl))) (Or.inl q1_3) (Or.inl q1_4) (Or.inl q1_5) (Or.inl q1_6) (Or.inl q1_7) (Or.inl q1_8) (Or.inl q1_9)
+                                  exact (false_degree_of_ham p hp hmax hmin hshort hP9 0 2 1 2 3 4 0 5 6 7 8 9 (e 1) (e 2) (e 3) (h4v.symm) (h5v) (e 5) (e 6) (e 7) (e 8) hneg).elim
+                  ·
+                    by_cases q1_3 : G.Adj (p.getVert 1) (p.getVert 3)
+                    · exact pow_of_four_on_path p hp 0 1 3 4 (e 0) (q1_3) (e 3) (h4v.symm)
+                    ·
+                      by_cases q1_4 : G.Adj (p.getVert 1) (p.getVert 4)
+                      · exact pow_of_four_on_path p hp 0 1 4 5 (e 0) (q1_4) (e 4) (h5v.symm)
+                      ·
+                        by_cases q1_5 : G.Adj (p.getVert 1) (p.getVert 5)
+                        · exact pow_of_four_on_path p hp 0 1 5 4 (e 0) (q1_5) ((e 4).symm) (h4v.symm)
+                        ·
+                          by_cases q1_6 : G.Adj (p.getVert 1) (p.getVert 6)
+                          · exact pow_of_four_on_path p hp 0 1 6 5 (e 0) (q1_6) ((e 5).symm) (h5v.symm)
+                          ·
+                            by_cases q1_7 : G.Adj (p.getVert 1) (p.getVert 7)
+                            · exact pow_of_eight_on_path p hp 0 4 3 2 1 7 6 5 (h4v) ((e 3).symm) ((e 2).symm) ((e 1).symm) (q1_7) ((e 6).symm) ((e 5).symm) (h5v.symm)
+                            ·
+                              by_cases q1_8 : G.Adj (p.getVert 1) (p.getVert 8)
+                              · exact pow_of_four_on_path p hp 0 1 8 9 (e 0) (q1_8) (e 8) (h9v.symm)
+                              ·
+                                by_cases q1_9 : G.Adj (p.getVert 1) (p.getVert 9)
+                                · exact pow_of_eight_on_path p hp 0 1 9 8 7 6 5 4 (e 0) (q1_9) ((e 8).symm) ((e 7).symm) ((e 6).symm) ((e 5).symm) ((e 4).symm) (h4v.symm)
+                                ·
+                                  have hneg := neg_assemble p 1 0 2 (Or.inr (Or.inr (Or.inl rfl))) (Or.inr (Or.inl rfl)) (Or.inr (Or.inr (Or.inr rfl))) (Or.inl q1_3) (Or.inl q1_4) (Or.inl q1_5) (Or.inl q1_6) (Or.inl q1_7) (Or.inl q1_8) (Or.inl q1_9)
+                                  exact (false_degree_of_ham p hp hmax hmin hshort hP9 0 2 1 2 3 4 0 5 6 7 8 9 (e 1) (e 2) (e 3) (h4v.symm) (h5v) (e 5) (e 6) (e 7) (e 8) hneg).elim
+                ·
+                  by_cases h8 : G.Adj u (p.getVert 8)
+                  ·
+                    have h8v : G.Adj (p.getVert 0) (p.getVert 8) := by
+                      simpa [Walk.getVert_zero] using h8
+                    by_cases q1_3 : G.Adj (p.getVert 1) (p.getVert 3)
+                    · exact pow_of_four_on_path p hp 0 1 3 4 (e 0) (q1_3) (e 3) (h4v.symm)
+                    ·
+                      by_cases q1_4 : G.Adj (p.getVert 1) (p.getVert 4)
+                      · exact pow_of_four_on_path p hp 1 2 3 4 (e 1) (e 2) (e 3) (q1_4.symm)
+                      ·
+                        by_cases q1_5 : G.Adj (p.getVert 1) (p.getVert 5)
+                        · exact pow_of_four_on_path p hp 0 1 5 4 (e 0) (q1_5) ((e 4).symm) (h4v.symm)
+                        ·
+                          by_cases q1_6 : G.Adj (p.getVert 1) (p.getVert 6)
+                          · exact pow_of_eight_on_path p hp 0 4 3 2 1 6 7 8 (h4v) ((e 3).symm) ((e 2).symm) ((e 1).symm) (q1_6) (e 6) (e 7) (h8v.symm)
+                          ·
+                            by_cases q1_7 : G.Adj (p.getVert 1) (p.getVert 7)
+                            · exact pow_of_four_on_path p hp 0 1 7 8 (e 0) (q1_7) (e 7) (h8v.symm)
+                            ·
+                              by_cases q1_8 : G.Adj (p.getVert 1) (p.getVert 8)
+                              · exact pow_of_four_on_path p hp 0 1 8 9 (e 0) (q1_8) (e 8) (h9v.symm)
+                              ·
+                                by_cases q1_9 : G.Adj (p.getVert 1) (p.getVert 9)
+                                · exact pow_of_four_on_path p hp 0 1 9 8 (e 0) (q1_9) ((e 8).symm) (h8v.symm)
+                                ·
+                                  have hneg := neg_assemble p 1 0 2 (Or.inr (Or.inr (Or.inl rfl))) (Or.inr (Or.inl rfl)) (Or.inr (Or.inr (Or.inr rfl))) (Or.inl q1_3) (Or.inl q1_4) (Or.inl q1_5) (Or.inl q1_6) (Or.inl q1_7) (Or.inl q1_8) (Or.inl q1_9)
+                                  exact (false_degree_of_ham p hp hmax hmin hshort hP9 0 2 1 2 3 4 5 6 7 8 0 9 (e 1) (e 2) (e 3) (e 4) (e 5) (e 6) (e 7) (h8v.symm) (h9v) hneg).elim
+                  ·
+                    by_cases q3_1 : G.Adj (p.getVert 3) (p.getVert 1)
+                    · exact pow_of_four_on_path p hp 0 1 3 4 (e 0) (q3_1.symm) (e 3) (h4v.symm)
+                    ·
+                      by_cases q3_5 : G.Adj (p.getVert 3) (p.getVert 5)
+                      · exact pow_of_eight_on_path p hp 0 4 3 5 6 7 8 9 (h4v) ((e 3).symm) (q3_5) (e 5) (e 6) (e 7) (e 8) (h9v.symm)
+                      ·
+                        by_cases q3_6 : G.Adj (p.getVert 3) (p.getVert 6)
+                        · exact pow_of_four_on_path p hp 3 4 5 6 (e 3) (e 4) (e 5) (q3_6.symm)
+                        ·
+                          by_cases q3_7 : G.Adj (p.getVert 3) (p.getVert 7)
+                          · exact pow_of_eight_on_path p hp 0 1 2 3 7 6 5 4 (e 0) (e 1) (e 2) (q3_7) ((e 6).symm) ((e 5).symm) ((e 4).symm) (h4v.symm)
+                          ·
+                            by_cases q3_9 : G.Adj (p.getVert 3) (p.getVert 9)
+                            · exact pow_of_four_on_path p hp 0 4 3 9 (h4v) ((e 3).symm) (q3_9) (h9v.symm)
+                            ·
+                              by_cases q3_8 : G.Adj (p.getVert 3) (p.getVert 8)
+                              ·
+                                by_cases q1_3 : G.Adj (p.getVert 1) (p.getVert 3)
+                                · exact pow_of_four_on_path p hp 0 1 3 4 (e 0) (q1_3) (e 3) (h4v.symm)
+                                ·
+                                  by_cases q1_4 : G.Adj (p.getVert 1) (p.getVert 4)
+                                  · exact pow_of_four_on_path p hp 1 2 3 4 (e 1) (e 2) (e 3) (q1_4.symm)
+                                  ·
+                                    by_cases q1_5 : G.Adj (p.getVert 1) (p.getVert 5)
+                                    · exact pow_of_four_on_path p hp 0 1 5 4 (e 0) (q1_5) ((e 4).symm) (h4v.symm)
+                                    ·
+                                      by_cases q1_6 : G.Adj (p.getVert 1) (p.getVert 6)
+                                      · exact pow_of_eight_on_path p hp 0 1 6 5 4 3 8 9 (e 0) (q1_6) ((e 5).symm) ((e 4).symm) ((e 3).symm) (q3_8) (e 8) (h9v.symm)
+                                      ·
+                                        by_cases q1_7 : G.Adj (p.getVert 1) (p.getVert 7)
+                                        · exact pow_of_eight_on_path p hp 0 4 3 2 1 7 8 9 (h4v) ((e 3).symm) ((e 2).symm) ((e 1).symm) (q1_7) (e 7) (e 8) (h9v.symm)
+                                        ·
+                                          by_cases q1_8 : G.Adj (p.getVert 1) (p.getVert 8)
+                                          · exact pow_of_four_on_path p hp 0 1 8 9 (e 0) (q1_8) (e 8) (h9v.symm)
+                                          ·
+                                            by_cases q1_9 : G.Adj (p.getVert 1) (p.getVert 9)
+                                            · exact pow_of_eight_on_path p hp 0 1 9 8 7 6 5 4 (e 0) (q1_9) ((e 8).symm) ((e 7).symm) ((e 6).symm) ((e 5).symm) ((e 4).symm) (h4v.symm)
+                                            ·
+                                              have hneg := neg_assemble p 1 0 2 (Or.inr (Or.inr (Or.inl rfl))) (Or.inr (Or.inl rfl)) (Or.inr (Or.inr (Or.inr rfl))) (Or.inl q1_3) (Or.inl q1_4) (Or.inl q1_5) (Or.inl q1_6) (Or.inl q1_7) (Or.inl q1_8) (Or.inl q1_9)
+                                              exact (false_degree_of_ham p hp hmax hmin hshort hP9 0 2 1 2 3 8 7 6 5 4 0 9 (e 1) (e 2) (q3_8) ((e 7).symm) ((e 6).symm) ((e 5).symm) ((e 4).symm) (h4v.symm) (h9v) hneg).elim
+                              ·
+                                have hneg := neg_assemble p 3 2 4 (Or.inl (fun h => hno3 (by simpa [Walk.getVert_zero] using h.symm))) (Or.inl q3_1) (Or.inr (Or.inr (Or.inl rfl))) (Or.inr (Or.inl rfl)) (Or.inr (Or.inr (Or.inr rfl))) (Or.inl q3_5) (Or.inl q3_6) (Or.inl q3_7) (Or.inl q3_8) (Or.inl q3_9)
+                                exact (false_degree_of_ham p hp hmax hmin hshort hP9 2 4 3 2 1 0 4 5 6 7 8 9 ((e 2).symm) ((e 1).symm) ((e 0).symm) (h4v) (e 4) (e 5) (e 6) (e 7) (e 8) hneg).elim
+            ·
+              by_cases h5 : G.Adj u (p.getVert 5)
+              ·
+                have h5v : G.Adj (p.getVert 0) (p.getVert 5) := by
+                  simpa [Walk.getVert_zero] using h5
+                by_cases h6 : G.Adj u (p.getVert 6)
+                ·
+                  have h6v : G.Adj (p.getVert 0) (p.getVert 6) := by
+                    simpa [Walk.getVert_zero] using h6
+                  by_cases h8 : G.Adj u (p.getVert 8)
+                  · exact (hdiff2 ⟨6, by omega, h6, by simpa [show (6 + 2) = 8 by decide] using h8⟩).elim
+                  ·
+                    by_cases q8_1 : G.Adj (p.getVert 8) (p.getVert 1)
+                    · exact pow_of_four_on_path p hp 0 1 8 9 (e 0) (q8_1.symm) (e 8) (h9v.symm)
+                    ·
+                      by_cases q8_2 : G.Adj (p.getVert 8) (p.getVert 2)
+                      · exact pow_of_eight_on_path p hp 0 5 4 3 2 8 7 6 (h5v) ((e 4).symm) ((e 3).symm) ((e 2).symm) (q8_2.symm) ((e 7).symm) ((e 6).symm) (h6v.symm)
+                      ·
+                        by_cases q8_3 : G.Adj (p.getVert 8) (p.getVert 3)
+                        · exact pow_of_eight_on_path p hp 0 1 2 3 8 7 6 5 (e 0) (e 1) (e 2) (q8_3.symm) ((e 7).symm) ((e 6).symm) ((e 5).symm) (h5v.symm)
+                        ·
+                          by_cases q8_4 : G.Adj (p.getVert 8) (p.getVert 4)
+                          · exact pow_of_eight_on_path p hp 0 1 2 3 4 8 7 6 (e 0) (e 1) (e 2) (e 3) (q8_4.symm) ((e 7).symm) ((e 6).symm) (h6v.symm)
+                          ·
+                            by_cases q8_5 : G.Adj (p.getVert 8) (p.getVert 5)
+                            · exact pow_of_four_on_path p hp 0 5 8 9 (h5v) (q8_5.symm) (e 8) (h9v.symm)
+                            ·
+                              by_cases q8_6 : G.Adj (p.getVert 8) (p.getVert 6)
+                              · exact pow_of_four_on_path p hp 0 6 8 9 (h6v) (q8_6.symm) (e 8) (h9v.symm)
+                              ·
+                                have hneg := neg_assemble p 8 7 9 (Or.inl (fun h => h8 (by simpa [Walk.getVert_zero] using h.symm))) (Or.inl q8_1) (Or.inl q8_2) (Or.inl q8_3) (Or.inl q8_4) (Or.inl q8_5) (Or.inl q8_6) (Or.inr (Or.inr (Or.inl rfl))) (Or.inr (Or.inl rfl)) (Or.inr (Or.inr (Or.inr rfl)))
+                                exact (false_degree_of_ham p hp hmax hmin hshort hP9 7 9 8 7 6 5 4 3 2 1 0 9 ((e 7).symm) ((e 6).symm) ((e 5).symm) ((e 4).symm) ((e 3).symm) ((e 2).symm) ((e 1).symm) ((e 0).symm) (h9v) hneg).elim
+                ·
+                  by_cases h8 : G.Adj u (p.getVert 8)
+                  ·
+                    have h8v : G.Adj (p.getVert 0) (p.getVert 8) := by
+                      simpa [Walk.getVert_zero] using h8
+                    by_cases q4_1 : G.Adj (p.getVert 4) (p.getVert 1)
+                    · exact pow_of_four_on_path p hp 0 1 4 5 (e 0) (q4_1.symm) (e 4) (h5v.symm)
+                    ·
+                      by_cases q4_2 : G.Adj (p.getVert 4) (p.getVert 2)
+                      · exact pow_of_eight_on_path p hp 0 1 2 4 5 6 7 8 (e 0) (e 1) (q4_2.symm) (e 4) (e 5) (e 6) (e 7) (h8v.symm)
+                      ·
+                        by_cases q4_6 : G.Adj (p.getVert 4) (p.getVert 6)
+                        · exact pow_of_eight_on_path p hp 0 1 2 3 4 6 7 8 (e 0) (e 1) (e 2) (e 3) (q4_6) (e 6) (e 7) (h8v.symm)
+                        ·
+                          by_cases q4_7 : G.Adj (p.getVert 4) (p.getVert 7)
+                          · exact pow_of_four_on_path p hp 4 5 6 7 (e 4) (e 5) (e 6) (q4_7.symm)
+                          ·
+                            by_cases q4_8 : G.Adj (p.getVert 4) (p.getVert 8)
+                            · exact pow_of_four_on_path p hp 0 5 4 8 (h5v) ((e 4).symm) (q4_8) (h8v.symm)
+                            ·
+                              by_cases q4_9 : G.Adj (p.getVert 4) (p.getVert 9)
+                              · exact pow_of_four_on_path p hp 0 5 4 9 (h5v) ((e 4).symm) (q4_9) (h9v.symm)
+                              ·
+                                have hneg := neg_assemble p 4 3 5 (Or.inl (fun h => h4 (by simpa [Walk.getVert_zero] using h.symm))) (Or.inl q4_1) (Or.inl q4_2) (Or.inr (Or.inr (Or.inl rfl))) (Or.inr (Or.inl rfl)) (Or.inr (Or.inr (Or.inr rfl))) (Or.inl q4_6) (Or.inl q4_7) (Or.inl q4_8) (Or.inl q4_9)
+                                exact (false_degree_of_ham p hp hmax hmin hshort hP9 3 5 4 3 2 1 0 5 6 7 8 9 ((e 3).symm) ((e 2).symm) ((e 1).symm) ((e 0).symm) (h5v) (e 5) (e 6) (e 7) (e 8) hneg).elim
+                  ·
+                    by_cases q4_1 : G.Adj (p.getVert 4) (p.getVert 1)
+                    · exact pow_of_four_on_path p hp 0 1 4 5 (e 0) (q4_1.symm) (e 4) (h5v.symm)
+                    ·
+                      by_cases q4_7 : G.Adj (p.getVert 4) (p.getVert 7)
+                      · exact pow_of_four_on_path p hp 4 5 6 7 (e 4) (e 5) (e 6) (q4_7.symm)
+                      ·
+                        by_cases q4_9 : G.Adj (p.getVert 4) (p.getVert 9)
+                        · exact pow_of_four_on_path p hp 0 5 4 9 (h5v) ((e 4).symm) (q4_9) (h9v.symm)
+                        ·
+                          by_cases q4_2 : G.Adj (p.getVert 4) (p.getVert 2)
+                          ·
+                            by_cases q3_1 : G.Adj (p.getVert 3) (p.getVert 1)
+                            · exact pow_of_four_on_path p hp 1 2 4 3 (e 1) (q4_2.symm) ((e 3).symm) ((q3_1.symm).symm)
+                            ·
+                              by_cases q3_5 : G.Adj (p.getVert 3) (p.getVert 5)
+                              · exact pow_of_four_on_path p hp 2 3 5 4 (e 2) (q3_5) ((e 4).symm) ((q4_2.symm).symm)
+                              ·
+                                by_cases q3_6 : G.Adj (p.getVert 3) (p.getVert 6)
+                                · exact pow_of_four_on_path p hp 3 4 5 6 (e 3) (e 4) (e 5) (q3_6.symm)
+                                ·
+                                  by_cases q3_7 : G.Adj (p.getVert 3) (p.getVert 7)
+                                  · exact pow_of_eight_on_path p hp 0 1 2 4 3 7 6 5 (e 0) (e 1) (q4_2.symm) ((e 3).symm) (q3_7) ((e 6).symm) ((e 5).symm) (h5v.symm)
+                                  ·
+                                    by_cases q3_8 : G.Adj (p.getVert 3) (p.getVert 8)
+                                    · exact pow_of_eight_on_path p hp 0 1 2 3 8 7 6 5 (e 0) (e 1) (e 2) (q3_8) ((e 7).symm) ((e 6).symm) ((e 5).symm) (h5v.symm)
+                                    ·
+                                      by_cases q3_9 : G.Adj (p.getVert 3) (p.getVert 9)
+                                      · exact pow_of_eight_on_path p hp 2 3 9 8 7 6 5 4 (e 2) (q3_9) ((e 8).symm) ((e 7).symm) ((e 6).symm) ((e 5).symm) ((e 4).symm) ((q4_2.symm).symm)
+                                      ·
+                                        have hneg := neg_assemble p 3 2 4 (Or.inl (fun h => hno3 (by simpa [Walk.getVert_zero] using h.symm))) (Or.inl q3_1) (Or.inr (Or.inr (Or.inl rfl))) (Or.inr (Or.inl rfl)) (Or.inr (Or.inr (Or.inr rfl))) (Or.inl q3_5) (Or.inl q3_6) (Or.inl q3_7) (Or.inl q3_8) (Or.inl q3_9)
+                                        exact (false_degree_of_ham p hp hmax hmin hshort hP9 2 4 3 4 2 1 0 5 6 7 8 9 (e 3) ((q4_2.symm).symm) ((e 1).symm) ((e 0).symm) (h5v) (e 5) (e 6) (e 7) (e 8) hneg).elim
+                          ·
+                            by_cases q4_6 : G.Adj (p.getVert 4) (p.getVert 6)
+                            ·
+                              by_cases q8_1 : G.Adj (p.getVert 8) (p.getVert 1)
+                              · exact pow_of_four_on_path p hp 0 1 8 9 (e 0) (q8_1.symm) (e 8) (h9v.symm)
+                              ·
+                                by_cases q8_2 : G.Adj (p.getVert 8) (p.getVert 2)
+                                · exact pow_of_eight_on_path p hp 0 1 2 8 7 6 4 5 (e 0) (e 1) (q8_2.symm) ((e 7).symm) ((e 6).symm) (q4_6.symm) (e 4) (h5v.symm)
+                                ·
+                                  by_cases q8_3 : G.Adj (p.getVert 8) (p.getVert 3)
+                                  · exact pow_of_eight_on_path p hp 0 1 2 3 8 7 6 5 (e 0) (e 1) (e 2) (q8_3.symm) ((e 7).symm) ((e 6).symm) ((e 5).symm) (h5v.symm)
+                                  ·
+                                    by_cases q8_4 : G.Adj (p.getVert 8) (p.getVert 4)
+                                    · exact pow_of_four_on_path p hp 4 6 7 8 (q4_6) (e 6) (e 7) ((q8_4.symm).symm)
+                                    ·
+                                      by_cases q8_5 : G.Adj (p.getVert 8) (p.getVert 5)
+                                      · exact pow_of_four_on_path p hp 0 5 8 9 (h5v) (q8_5.symm) (e 8) (h9v.symm)
+                                      ·
+                                        by_cases q8_6 : G.Adj (p.getVert 8) (p.getVert 6)
+                                        · exact pow_of_eight_on_path p hp 0 1 2 3 4 6 8 9 (e 0) (e 1) (e 2) (e 3) (q4_6) (q8_6.symm) (e 8) (h9v.symm)
+                                        ·
+                                          have hneg := neg_assemble p 8 7 9 (Or.inl (fun h => h8 (by simpa [Walk.getVert_zero] using h.symm))) (Or.inl q8_1) (Or.inl q8_2) (Or.inl q8_3) (Or.inl q8_4) (Or.inl q8_5) (Or.inl q8_6) (Or.inr (Or.inr (Or.inl rfl))) (Or.inr (Or.inl rfl)) (Or.inr (Or.inr (Or.inr rfl)))
+                                          exact (false_degree_of_ham p hp hmax hmin hshort hP9 7 9 8 7 6 5 4 3 2 1 0 9 ((e 7).symm) ((e 6).symm) ((e 5).symm) ((e 4).symm) ((e 3).symm) ((e 2).symm) ((e 1).symm) ((e 0).symm) (h9v) hneg).elim
+                            ·
+                              by_cases q4_8 : G.Adj (p.getVert 4) (p.getVert 8)
+                              ·
+                                by_cases q7_1 : G.Adj (p.getVert 7) (p.getVert 1)
+                                · exact pow_of_eight_on_path p hp 0 1 7 6 5 4 8 9 (e 0) (q7_1.symm) ((e 6).symm) ((e 5).symm) ((e 4).symm) (q4_8) (e 8) (h9v.symm)
+                                ·
+                                  by_cases q7_2 : G.Adj (p.getVert 7) (p.getVert 2)
+                                  · exact pow_of_eight_on_path p hp 0 5 4 3 2 7 8 9 (h5v) ((e 4).symm) ((e 3).symm) ((e 2).symm) (q7_2.symm) (e 7) (e 8) (h9v.symm)
+                                  ·
+                                    by_cases q7_3 : G.Adj (p.getVert 7) (p.getVert 3)
+                                    · exact pow_of_four_on_path p hp 3 4 8 7 (e 3) (q4_8) ((e 7).symm) ((q7_3.symm).symm)
+                                    ·
+                                      by_cases q7_4 : G.Adj (p.getVert 7) (p.getVert 4)
+                                      · exact pow_of_four_on_path p hp 4 5 6 7 (e 4) (e 5) (e 6) ((q7_4.symm).symm)
+                                      ·
+                                        by_cases q7_5 : G.Adj (p.getVert 7) (p.getVert 5)
+                                        · exact pow_of_four_on_path p hp 4 5 7 8 (e 4) (q7_5.symm) (e 7) (q4_8.symm)
+                                        ·
+                                          by_cases q7_9 : G.Adj (p.getVert 7) (p.getVert 9)
+                                          · exact pow_of_eight_on_path p hp 0 1 2 3 4 8 7 9 (e 0) (e 1) (e 2) (e 3) (q4_8) ((e 7).symm) (q7_9) (h9v.symm)
+                                          ·
+                                            have hneg := neg_assemble p 7 6 8 (Or.inl (fun h => hno7 (by simpa [Walk.getVert_zero] using h.symm))) (Or.inl q7_1) (Or.inl q7_2) (Or.inl q7_3) (Or.inl q7_4) (Or.inl q7_5) (Or.inr (Or.inr (Or.inl rfl))) (Or.inr (Or.inl rfl)) (Or.inr (Or.inr (Or.inr rfl))) (Or.inl q7_9)
+                                            exact (false_degree_of_ham p hp hmax hmin hshort hP9 6 8 7 6 5 0 1 2 3 4 8 9 ((e 6).symm) ((e 5).symm) (h5v.symm) (e 0) (e 1) (e 2) (e 3) (q4_8) (e 8) hneg).elim
+                              ·
+                                have hneg := neg_assemble p 4 3 5 (Or.inl (fun h => h4 (by simpa [Walk.getVert_zero] using h.symm))) (Or.inl q4_1) (Or.inl q4_2) (Or.inr (Or.inr (Or.inl rfl))) (Or.inr (Or.inl rfl)) (Or.inr (Or.inr (Or.inr rfl))) (Or.inl q4_6) (Or.inl q4_7) (Or.inl q4_8) (Or.inl q4_9)
+                                exact (false_degree_of_ham p hp hmax hmin hshort hP9 3 5 4 3 2 1 0 5 6 7 8 9 ((e 3).symm) ((e 2).symm) ((e 1).symm) ((e 0).symm) (h5v) (e 5) (e 6) (e 7) (e 8) hneg).elim
+              ·
+                by_cases h6 : G.Adj u (p.getVert 6)
+                ·
+                  have h6v : G.Adj (p.getVert 0) (p.getVert 6) := by
+                    simpa [Walk.getVert_zero] using h6
+                  by_cases h8 : G.Adj u (p.getVert 8)
+                  · exact (hdiff2 ⟨6, by omega, h6, by simpa [show (6 + 2) = 8 by decide] using h8⟩).elim
+                  ·
+                    by_cases q5_1 : G.Adj (p.getVert 5) (p.getVert 1)
+                    · exact pow_of_four_on_path p hp 0 1 5 6 (e 0) (q5_1.symm) (e 5) (h6v.symm)
+                    ·
+                      by_cases q5_2 : G.Adj (p.getVert 5) (p.getVert 2)
+                      · exact pow_of_four_on_path p hp 2 3 4 5 (e 2) (e 3) (e 4) ((q5_2.symm).symm)
+                      ·
+                        by_cases q5_7 : G.Adj (p.getVert 5) (p.getVert 7)
+                        · exact pow_of_eight_on_path p hp 0 1 2 3 4 5 7 6 (e 0) (e 1) (e 2) (e 3) (e 4) (q5_7) ((e 6).symm) (h6v.symm)
+                        ·
+                          by_cases q5_8 : G.Adj (p.getVert 5) (p.getVert 8)
+                          · exact pow_of_four_on_path p hp 5 6 7 8 (e 5) (e 6) (e 7) (q5_8.symm)
+                          ·
+                            by_cases q5_9 : G.Adj (p.getVert 5) (p.getVert 9)
+                            · exact pow_of_four_on_path p hp 0 6 5 9 (h6v) ((e 5).symm) (q5_9) (h9v.symm)
+                            ·
+                              by_cases q5_3 : G.Adj (p.getVert 5) (p.getVert 3)
+                              ·
+                                by_cases q4_1 : G.Adj (p.getVert 4) (p.getVert 1)
+                                · exact pow_of_four_on_path p hp 1 2 3 4 (e 1) (e 2) (e 3) ((q4_1.symm).symm)
+                                ·
+                                  by_cases q4_2 : G.Adj (p.getVert 4) (p.getVert 2)
+                                  · exact pow_of_four_on_path p hp 2 3 5 4 (e 2) (q5_3.symm) ((e 4).symm) ((q4_2.symm).symm)
+                                  ·
+                                    by_cases q4_6 : G.Adj (p.getVert 4) (p.getVert 6)
+                                    · exact pow_of_four_on_path p hp 3 4 6 5 (e 3) (q4_6) ((e 5).symm) ((q5_3.symm).symm)
+                                    ·
+                                      by_cases q4_7 : G.Adj (p.getVert 4) (p.getVert 7)
+                                      · exact pow_of_four_on_path p hp 4 5 6 7 (e 4) (e 5) (e 6) (q4_7.symm)
+                                      ·
+                                        by_cases q4_8 : G.Adj (p.getVert 4) (p.getVert 8)
+                                        · exact pow_of_eight_on_path p hp 0 1 2 3 4 8 7 6 (e 0) (e 1) (e 2) (e 3) (q4_8) ((e 7).symm) ((e 6).symm) (h6v.symm)
+                                        ·
+                                          by_cases q4_9 : G.Adj (p.getVert 4) (p.getVert 9)
+                                          ·
+                                            by_cases q8_1 : G.Adj (p.getVert 8) (p.getVert 1)
+                                            · exact pow_of_four_on_path p hp 0 1 8 9 (e 0) (q8_1.symm) (e 8) (h9v.symm)
+                                            ·
+                                              by_cases q8_2 : G.Adj (p.getVert 8) (p.getVert 2)
+                                              · exact pow_of_eight_on_path p hp 0 1 2 8 9 4 5 6 (e 0) (e 1) (q8_2.symm) (e 8) (q4_9.symm) (e 4) (e 5) (h6v.symm)
+                                              ·
+                                                by_cases q8_3 : G.Adj (p.getVert 8) (p.getVert 3)
+                                                · exact pow_of_four_on_path p hp 3 4 9 8 (e 3) (q4_9) ((e 8).symm) ((q8_3.symm).symm)
+                                                ·
+                                                  by_cases q8_4 : G.Adj (p.getVert 8) (p.getVert 4)
+                                                  · exact pow_of_eight_on_path p hp 0 1 2 3 4 8 7 6 (e 0) (e 1) (e 2) (e 3) (q8_4.symm) ((e 7).symm) ((e 6).symm) (h6v.symm)
+                                                  ·
+                                                    by_cases q8_5 : G.Adj (p.getVert 8) (p.getVert 5)
+                                                    · exact pow_of_four_on_path p hp 5 6 7 8 (e 5) (e 6) (e 7) ((q8_5.symm).symm)
+                                                    ·
+                                                      by_cases q8_6 : G.Adj (p.getVert 8) (p.getVert 6)
+                                                      · exact pow_of_four_on_path p hp 0 6 8 9 (h6v) (q8_6.symm) (e 8) (h9v.symm)
+                                                      ·
+                                                        have hneg := neg_assemble p 8 7 9 (Or.inl (fun h => h8 (by simpa [Walk.getVert_zero] using h.symm))) (Or.inl q8_1) (Or.inl q8_2) (Or.inl q8_3) (Or.inl q8_4) (Or.inl q8_5) (Or.inl q8_6) (Or.inr (Or.inr (Or.inl rfl))) (Or.inr (Or.inl rfl)) (Or.inr (Or.inr (Or.inr rfl)))
+                                                        exact (false_degree_of_ham p hp hmax hmin hshort hP9 7 9 8 7 6 0 1 2 3 5 4 9 ((e 7).symm) ((e 6).symm) (h6v.symm) (e 0) (e 1) (e 2) (q5_3.symm) ((e 4).symm) (q4_9) hneg).elim
+                                          ·
+                                            have hneg := neg_assemble p 4 3 5 (Or.inl (fun h => h4 (by simpa [Walk.getVert_zero] using h.symm))) (Or.inl q4_1) (Or.inl q4_2) (Or.inr (Or.inr (Or.inl rfl))) (Or.inr (Or.inl rfl)) (Or.inr (Or.inr (Or.inr rfl))) (Or.inl q4_6) (Or.inl q4_7) (Or.inl q4_8) (Or.inl q4_9)
+                                            exact (false_degree_of_ham p hp hmax hmin hshort hP9 3 5 4 5 3 2 1 0 6 7 8 9 (e 4) ((q5_3.symm).symm) ((e 2).symm) ((e 1).symm) ((e 0).symm) (h6v) (e 6) (e 7) (e 8) hneg).elim
+                              ·
+                                have hneg := neg_assemble p 5 4 6 (Or.inl (fun h => h5 (by simpa [Walk.getVert_zero] using h.symm))) (Or.inl q5_1) (Or.inl q5_2) (Or.inl q5_3) (Or.inr (Or.inr (Or.inl rfl))) (Or.inr (Or.inl rfl)) (Or.inr (Or.inr (Or.inr rfl))) (Or.inl q5_7) (Or.inl q5_8) (Or.inl q5_9)
+                                exact (false_degree_of_ham p hp hmax hmin hshort hP9 4 6 5 4 3 2 1 0 6 7 8 9 ((e 4).symm) ((e 3).symm) ((e 2).symm) ((e 1).symm) ((e 0).symm) (h6v) (e 6) (e 7) (e 8) hneg).elim
+                ·
+                  by_cases h8 : G.Adj u (p.getVert 8)
+                  ·
+                    have h8v : G.Adj (p.getVert 0) (p.getVert 8) := by
+                      simpa [Walk.getVert_zero] using h8
+                    by_cases q1_3 : G.Adj (p.getVert 1) (p.getVert 3)
+                    · exact pow_of_eight_on_path p hp 0 1 3 4 5 6 7 8 (e 0) (q1_3) (e 3) (e 4) (e 5) (e 6) (e 7) (h8v.symm)
+                    ·
+                      by_cases q1_4 : G.Adj (p.getVert 1) (p.getVert 4)
+                      · exact pow_of_four_on_path p hp 1 2 3 4 (e 1) (e 2) (e 3) (q1_4.symm)
+                      ·
+                        by_cases q1_7 : G.Adj (p.getVert 1) (p.getVert 7)
+                        · exact pow_of_four_on_path p hp 0 1 7 8 (e 0) (q1_7) (e 7) (h8v.symm)
+                        ·
+                          by_cases q1_8 : G.Adj (p.getVert 1) (p.getVert 8)
+                          · exact pow_of_four_on_path p hp 0 1 8 9 (e 0) (q1_8) (e 8) (h9v.symm)
+                          ·
+                            by_cases q1_9 : G.Adj (p.getVert 1) (p.getVert 9)
+                            · exact pow_of_four_on_path p hp 0 1 9 8 (e 0) (q1_9) ((e 8).symm) (h8v.symm)
+                            ·
+                              by_cases q1_5 : G.Adj (p.getVert 1) (p.getVert 5)
+                              ·
+                                by_cases q7_1 : G.Adj (p.getVert 7) (p.getVert 1)
+                                · exact pow_of_four_on_path p hp 0 1 7 8 (e 0) (q7_1.symm) (e 7) (h8v.symm)
+                                ·
+                                  by_cases q7_2 : G.Adj (p.getVert 7) (p.getVert 2)
+                                  · exact pow_of_eight_on_path p hp 0 1 5 4 3 2 7 8 (e 0) (q1_5) ((e 4).symm) ((e 3).symm) ((e 2).symm) (q7_2.symm) (e 7) (h8v.symm)
+                                  ·
+                                    by_cases q7_3 : G.Adj (p.getVert 7) (p.getVert 3)
+                                    · exact pow_of_eight_on_path p hp 0 1 5 4 3 7 8 9 (e 0) (q1_5) ((e 4).symm) ((e 3).symm) (q7_3.symm) (e 7) (e 8) (h9v.symm)
+                                    ·
+                                      by_cases q7_4 : G.Adj (p.getVert 7) (p.getVert 4)
+                                      · exact pow_of_four_on_path p hp 4 5 6 7 (e 4) (e 5) (e 6) ((q7_4.symm).symm)
+                                      ·
+                                        by_cases q7_5 : G.Adj (p.getVert 7) (p.getVert 5)
+                                        · exact pow_of_eight_on_path p hp 0 1 2 3 4 5 7 8 (e 0) (e 1) (e 2) (e 3) (e 4) (q7_5.symm) (e 7) (h8v.symm)
+                                        ·
+                                          by_cases q7_9 : G.Adj (p.getVert 7) (p.getVert 9)
+                                          · exact pow_of_four_on_path p hp 0 8 7 9 (h8v) ((e 7).symm) (q7_9) (h9v.symm)
+                                          ·
+                                            have hneg := neg_assemble p 7 6 8 (Or.inl (fun h => hno7 (by simpa [Walk.getVert_zero] using h.symm))) (Or.inl q7_1) (Or.inl q7_2) (Or.inl q7_3) (Or.inl q7_4) (Or.inl q7_5) (Or.inr (Or.inr (Or.inl rfl))) (Or.inr (Or.inl rfl)) (Or.inr (Or.inr (Or.inr rfl))) (Or.inl q7_9)
+                                            exact (false_degree_of_ham p hp hmax hmin hshort hP9 6 8 7 6 5 4 3 2 1 0 8 9 ((e 6).symm) ((e 5).symm) ((e 4).symm) ((e 3).symm) ((e 2).symm) ((e 1).symm) ((e 0).symm) (h8v) (e 8) hneg).elim
+                              ·
+                                by_cases q1_6 : G.Adj (p.getVert 1) (p.getVert 6)
+                                ·
+                                  by_cases q7_1 : G.Adj (p.getVert 7) (p.getVert 1)
+                                  · exact pow_of_four_on_path p hp 0 1 7 8 (e 0) (q7_1.symm) (e 7) (h8v.symm)
+                                  ·
+                                    by_cases q7_2 : G.Adj (p.getVert 7) (p.getVert 2)
+                                    · exact pow_of_four_on_path p hp 1 2 7 6 (e 1) (q7_2.symm) ((e 6).symm) (q1_6.symm)
+                                    ·
+                                      by_cases q7_3 : G.Adj (p.getVert 7) (p.getVert 3)
+                                      · exact pow_of_eight_on_path p hp 0 1 6 5 4 3 7 8 (e 0) (q1_6) ((e 5).symm) ((e 4).symm) ((e 3).symm) (q7_3.symm) (e 7) (h8v.symm)
+                                      ·
+                                        by_cases q7_4 : G.Adj (p.getVert 7) (p.getVert 4)
+                                        · exact pow_of_four_on_path p hp 4 5 6 7 (e 4) (e 5) (e 6) ((q7_4.symm).symm)
+                                        ·
+                                          by_cases q7_5 : G.Adj (p.getVert 7) (p.getVert 5)
+                                          · exact pow_of_eight_on_path p hp 0 1 2 3 4 5 7 8 (e 0) (e 1) (e 2) (e 3) (e 4) (q7_5.symm) (e 7) (h8v.symm)
+                                          ·
+                                            by_cases q7_9 : G.Adj (p.getVert 7) (p.getVert 9)
+                                            · exact pow_of_four_on_path p hp 0 8 7 9 (h8v) ((e 7).symm) (q7_9) (h9v.symm)
+                                            ·
+                                              have hneg := neg_assemble p 7 6 8 (Or.inl (fun h => hno7 (by simpa [Walk.getVert_zero] using h.symm))) (Or.inl q7_1) (Or.inl q7_2) (Or.inl q7_3) (Or.inl q7_4) (Or.inl q7_5) (Or.inr (Or.inr (Or.inl rfl))) (Or.inr (Or.inl rfl)) (Or.inr (Or.inr (Or.inr rfl))) (Or.inl q7_9)
+                                              exact (false_degree_of_ham p hp hmax hmin hshort hP9 6 8 7 6 5 4 3 2 1 0 8 9 ((e 6).symm) ((e 5).symm) ((e 4).symm) ((e 3).symm) ((e 2).symm) ((e 1).symm) ((e 0).symm) (h8v) (e 8) hneg).elim
+                                ·
+                                  have hneg := neg_assemble p 1 0 2 (Or.inr (Or.inr (Or.inl rfl))) (Or.inr (Or.inl rfl)) (Or.inr (Or.inr (Or.inr rfl))) (Or.inl q1_3) (Or.inl q1_4) (Or.inl q1_5) (Or.inl q1_6) (Or.inl q1_7) (Or.inl q1_8) (Or.inl q1_9)
+                                  exact (false_degree_of_ham p hp hmax hmin hshort hP9 0 2 1 2 3 4 5 6 7 8 0 9 (e 1) (e 2) (e 3) (e 4) (e 5) (e 6) (e 7) (h8v.symm) (h9v) hneg).elim
+                  ·
+                    have hsubU : G.neighborFinset u ⊆ ({p.getVert 1, p.getVert 9} : Finset V) := by
+                      intro x hx
+                      have hxadj : G.Adj u x := (mem_neighborFinset G u x).mp hx
+                      obtain ⟨n, hn1, hnle, hn⟩ := idx hxadj
+                      have hdis : n = 1 ∨ n = 2 ∨ n = 3 ∨ n = 4 ∨ n = 5 ∨ n = 6 ∨ n = 7 ∨ n = 8 ∨ n = 9 := by omega
+                      rcases hdis with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+                      · exact Finset.mem_insert.mpr (Or.inl hn.symm)
+                      · exact (h2 (hn.symm ▸ hxadj)).elim
+                      · exact (hno3 (hn.symm ▸ hxadj)).elim
+                      · exact (h4 (hn.symm ▸ hxadj)).elim
+                      · exact (h5 (hn.symm ▸ hxadj)).elim
+                      · exact (h6 (hn.symm ▸ hxadj)).elim
+                      · exact (hno7 (hn.symm ▸ hxadj)).elim
+                      · exact (h8 (hn.symm ▸ hxadj)).elim
+                      · exact Finset.mem_insert.mpr (Or.inr (Finset.mem_singleton.mpr hn.symm))
+                    exact (false_of_neighbors_subset_pair hdeg_u hsubU).elim
 def H1 : Prop :=
-  ∀ (V : Type) (G : SimpleGraph V) [Fintype V] [DecidableRel G.Adj], 3 ≤ G.minDegree → ((∀ u v : V, G.edist u v ≤ 3) ∨ (∃ v : V, ((G.neighborFinset v).filter (fun a => 2 ≤ ((G.neighborFinset v).filter (fun b => G.Adj a b)).card)).card > 0) ∨ (4 ≤ G.minDegree ∧ ∀ v a b c : V, G.Adj v a → G.Adj v b → G.Adj v c → a ≠ b → a ≠ c → b ≠ c → G.Adj a b ∨ G.Adj a c ∨ G.Adj b c) ∨ ((∀ v a b c : V, G.Adj v a → G.Adj v b → G.Adj v c → a ≠ b → a ≠ c → b ≠ c → G.Adj a b ∨ G.Adj a c ∨ G.Adj b c) ∧ (∃ (w : V) (c : G.Walk w w) (k : ℕ), c.IsCycle ∧ 4 ≤ c.length ∧ 2 ≤ k ∧ c.length ≤ 2 ^ k ∧ 2 ^ k ≤ c.length + (c.length + 1) / 2 ∧ ∀ (w' : V) (c' : G.Walk w' w'), c'.IsCycle → 4 ≤ c'.length → c.length ≤ c'.length)) ∨ (∃ (w : V) (c : G.Walk w w) (k : ℕ) (U : Finset ℕ) (z : ℕ → V), c.IsCycle ∧ 2 ≤ k ∧ c.length < 2 ^ k ∧ 2 ^ k < 2 * c.length ∧ U.card = 2 ^ k - c.length ∧ (∀ i ∈ U, i < c.length) ∧ (∀ i ∈ U, ∀ j ∈ U, z i = z j → i = j) ∧ (∀ i ∈ U, (∀ n, n ≤ c.length → z i ≠ c.getVert n) ∧ G.Adj (c.getVert i) (z i) ∧ G.Adj (z i) (c.getVert ((i + 1) % c.length)))) ∨ (∃ (w : V) (c : G.Walk w w) (k i : ℕ) (q : G.Walk (c.getVert i) w), c.IsCycle ∧ q.IsPath ∧ 2 ≤ k ∧ i < c.length ∧ i + q.length = 2 ^ k ∧ (2 ^ k < c.length ∨ 1 < q.length) ∧ ∀ n, 0 < n → n < q.length → q.getVert n ∉ c.support) ∨ (∃v:V,((G.neighborFinset v×ˢFinset.univ).filter (fun p=>G.Adj p.1 p.2)).card-((G.neighborFinset v×ˢG.neighborFinset v).filter (fun p=>G.Adj p.1 p.2)).card>Fintype.card V-1) ∨ (∀ (w : V) (c : G.Walk w w), c.IsCycle → c.length ≤ 9)) → ∃ (k : ℕ) (v : V) (c : G.Walk v v), 2 ≤ k ∧ c.IsCycle ∧ c.length = 2 ^ k
+  ∀ (V : Type) (G : SimpleGraph V) [Fintype V] [DecidableRel G.Adj], 3 ≤ G.minDegree → ((∀ u v : V, G.edist u v ≤ 3) ∨ (∃ v : V, ((G.neighborFinset v).filter (fun a => 2 ≤ ((G.neighborFinset v).filter (fun b => G.Adj a b)).card)).card > 0) ∨ (4 ≤ G.minDegree ∧ ∀ v a b c : V, G.Adj v a → G.Adj v b → G.Adj v c → a ≠ b → a ≠ c → b ≠ c → G.Adj a b ∨ G.Adj a c ∨ G.Adj b c) ∨ ((∀ v a b c : V, G.Adj v a → G.Adj v b → G.Adj v c → a ≠ b → a ≠ c → b ≠ c → G.Adj a b ∨ G.Adj a c ∨ G.Adj b c) ∧ (∃ (w : V) (c : G.Walk w w) (k : ℕ), c.IsCycle ∧ 4 ≤ c.length ∧ 2 ≤ k ∧ c.length ≤ 2 ^ k ∧ 2 ^ k ≤ c.length + (c.length + 1) / 2 ∧ ∀ (w' : V) (c' : G.Walk w' w'), c'.IsCycle → 4 ≤ c'.length → c.length ≤ c'.length)) ∨ (∃ (w : V) (c : G.Walk w w) (k : ℕ) (U : Finset ℕ) (z : ℕ → V), c.IsCycle ∧ 2 ≤ k ∧ c.length < 2 ^ k ∧ 2 ^ k < 2 * c.length ∧ U.card = 2 ^ k - c.length ∧ (∀ i ∈ U, i < c.length) ∧ (∀ i ∈ U, ∀ j ∈ U, z i = z j → i = j) ∧ (∀ i ∈ U, (∀ n, n ≤ c.length → z i ≠ c.getVert n) ∧ G.Adj (c.getVert i) (z i) ∧ G.Adj (z i) (c.getVert ((i + 1) % c.length)))) ∨ (∃ (w : V) (c : G.Walk w w) (k i : ℕ) (q : G.Walk (c.getVert i) w), c.IsCycle ∧ q.IsPath ∧ 2 ≤ k ∧ i < c.length ∧ i + q.length = 2 ^ k ∧ (2 ^ k < c.length ∨ 1 < q.length) ∧ ∀ n, 0 < n → n < q.length → q.getVert n ∉ c.support) ∨ (∃v:V,((G.neighborFinset v×ˢFinset.univ).filter (fun p=>G.Adj p.1 p.2)).card-((G.neighborFinset v×ˢG.neighborFinset v).filter (fun p=>G.Adj p.1 p.2)).card>Fintype.card V-1) ∨ (∀ (w : V) (c : G.Walk w w), c.IsCycle → c.length ≤ 10)) → ∃ (k : ℕ) (v : V) (c : G.Walk v v), 2 ≤ k ∧ c.IsCycle ∧ c.length = 2 ^ k
 
 def H2 : Prop :=
- ∀ (V:Type) (G:SimpleGraph V) [Fintype V] [DecidableRel G.Adj],3 ≤ G.minDegree→(∀ (a:V) (S:Set V),a ∈ S→(∃ x ∈ S,x ≠ a)→(∃ y:V,y ∉ S)→∃ x ∈ S,x ≠ a ∧ ∃ y ∉ S,G.Adj x y)→¬ (∀ u v:V,∃ p:G.Walk u v,p.length ≤ 2)→¬ ((∀ u v:V,G.edist u v ≤ 3) ∨ (∃ v : V, ((G.neighborFinset v).filter (fun a => 2 ≤ ((G.neighborFinset v).filter (fun b => G.Adj a b)).card)).card > 0) ∨ (4 ≤ G.minDegree ∧ ∀ v a b c:V,G.Adj v a→G.Adj v b→G.Adj v c→a ≠ b→a ≠ c→b ≠ c→G.Adj a b ∨ G.Adj a c ∨ G.Adj b c) ∨ ((∀ v a b c:V,G.Adj v a→G.Adj v b→G.Adj v c→a ≠ b→a ≠ c→b ≠ c→G.Adj a b ∨ G.Adj a c ∨ G.Adj b c) ∧ (∃ (w:V) (c:G.Walk w w) (k:ℕ),c.IsCycle ∧ 4 ≤ c.length ∧ 2 ≤ k ∧ c.length ≤ 2 ^ k ∧ 2 ^ k ≤ c.length + (c.length + 1) / 2 ∧ ∀ (w':V) (c':G.Walk w' w'),c'.IsCycle→4 ≤ c'.length→c.length ≤ c'.length)) ∨ (∃ (w:V) (c:G.Walk w w) (k:ℕ) (U:Finset ℕ) (z:ℕ→V),c.IsCycle ∧ 2 ≤ k ∧ c.length < 2 ^ k ∧ 2 ^ k < 2 * c.length ∧ U.card=2 ^ k - c.length ∧ (∀ i ∈ U,i < c.length) ∧ (∀ i ∈ U,∀ j ∈ U,z i=z j→i=j) ∧ (∀ i ∈ U,(∀ n,n ≤ c.length→z i ≠ c.getVert n) ∧ G.Adj (c.getVert i) (z i) ∧ G.Adj (z i) (c.getVert ((i + 1) % c.length)))) ∨ (∃ (w:V) (c:G.Walk w w) (k i:ℕ) (q:G.Walk (c.getVert i) w),c.IsCycle ∧ q.IsPath ∧ 2 ≤ k ∧ i < c.length ∧ i + q.length=2 ^ k∧(2 ^ k<c.length∨1<q.length)∧∀ n,0 < n→n < q.length→q.getVert n ∉ c.support) ∨ (∃v:V,((G.neighborFinset v×ˢFinset.univ).filter (fun p=>G.Adj p.1 p.2)).card-((G.neighborFinset v×ˢG.neighborFinset v).filter (fun p=>G.Adj p.1 p.2)).card>Fintype.card V-1)∨(∀(w:V)(c:G.Walk w w),c.IsCycle→c.length≤9))→∃ (k:ℕ) (v:V) (c:G.Walk v v),2 ≤ k ∧ c.IsCycle ∧ c.length=2 ^ k
+ ∀ (V:Type) (G:SimpleGraph V) [Fintype V] [DecidableRel G.Adj],3 ≤ G.minDegree→(∀ (a:V) (S:Set V),a ∈ S→(∃ x ∈ S,x ≠ a)→(∃ y:V,y ∉ S)→∃ x ∈ S,x ≠ a ∧ ∃ y ∉ S,G.Adj x y)→¬ (∀ u v:V,∃ p:G.Walk u v,p.length ≤ 2)→¬ ((∀ u v:V,G.edist u v ≤ 3) ∨ (∃ v : V, ((G.neighborFinset v).filter (fun a => 2 ≤ ((G.neighborFinset v).filter (fun b => G.Adj a b)).card)).card > 0) ∨ (4 ≤ G.minDegree ∧ ∀ v a b c:V,G.Adj v a→G.Adj v b→G.Adj v c→a ≠ b→a ≠ c→b ≠ c→G.Adj a b ∨ G.Adj a c ∨ G.Adj b c) ∨ ((∀ v a b c:V,G.Adj v a→G.Adj v b→G.Adj v c→a ≠ b→a ≠ c→b ≠ c→G.Adj a b ∨ G.Adj a c ∨ G.Adj b c) ∧ (∃ (w:V) (c:G.Walk w w) (k:ℕ),c.IsCycle ∧ 4 ≤ c.length ∧ 2 ≤ k ∧ c.length ≤ 2 ^ k ∧ 2 ^ k ≤ c.length + (c.length + 1) / 2 ∧ ∀ (w':V) (c':G.Walk w' w'),c'.IsCycle→4 ≤ c'.length→c.length ≤ c'.length)) ∨ (∃ (w:V) (c:G.Walk w w) (k:ℕ) (U:Finset ℕ) (z:ℕ→V),c.IsCycle ∧ 2 ≤ k ∧ c.length < 2 ^ k ∧ 2 ^ k < 2 * c.length ∧ U.card=2 ^ k - c.length ∧ (∀ i ∈ U,i < c.length) ∧ (∀ i ∈ U,∀ j ∈ U,z i=z j→i=j) ∧ (∀ i ∈ U,(∀ n,n ≤ c.length→z i ≠ c.getVert n) ∧ G.Adj (c.getVert i) (z i) ∧ G.Adj (z i) (c.getVert ((i + 1) % c.length)))) ∨ (∃ (w:V) (c:G.Walk w w) (k i:ℕ) (q:G.Walk (c.getVert i) w),c.IsCycle ∧ q.IsPath ∧ 2 ≤ k ∧ i < c.length ∧ i + q.length=2 ^ k∧(2 ^ k<c.length∨1<q.length)∧∀ n,0 < n→n < q.length→q.getVert n ∉ c.support) ∨ (∃v:V,((G.neighborFinset v×ˢFinset.univ).filter (fun p=>G.Adj p.1 p.2)).card-((G.neighborFinset v×ˢG.neighborFinset v).filter (fun p=>G.Adj p.1 p.2)).card>Fintype.card V-1)∨(∀(w:V)(c:G.Walk w w),c.IsCycle→c.length≤10))→∃ (k:ℕ) (v:V) (c:G.Walk v v),2 ≤ k ∧ c.IsCycle ∧ c.length=2 ^ k
 
 theorem degree_four_diameter_three
     {V : Type} (G : SimpleGraph V) [Fintype V] [DecidableRel G.Adj]
@@ -7820,7 +8822,7 @@ theorem degree_or_triangles : H1 := by
   · exact cycle_of_one_ear c hc k i hk hi q hq hlen hproper hoff
   · obtain ⟨w, c, hc, hlen⟩ := c4_of_outside_pigeon hpigeon
     exact ⟨2, w, c, by decide, hc, by rw [hlen]; decide⟩
-  · exact cycle_of_circumference_le_nine G hmin hshort
+  · exact cycle_of_circumference_le_ten G hmin hshort
 
 theorem main : H1 → H2 → OMA.R_Erdos64_erdos_64_R3_H1_R3.H2 := by
   intro high rest V G _ _ hdeg hcut hfar
@@ -7857,7 +8859,7 @@ theorem main : H1 → H2 → OMA.R_Erdos64_erdos_64_R3_H1_R3.H2 := by
             ((G.neighborFinset v ×ˢ G.neighborFinset v).filter
               (fun p => G.Adj p.1 p.2)).card >
           Fintype.card V - 1) ∨
-        (∀ (w : V) (c : G.Walk w w), c.IsCycle → c.length ≤ 9)
+        (∀ (w : V) (c : G.Walk w w), c.IsCycle → c.length ≤ 10)
   · exact high V G hdeg hstrong
   · exact rest V G hdeg hcut hfar hstrong
 
