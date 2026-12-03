@@ -25,8 +25,9 @@ length a power of two, closes to a cycle of that length. The path is a
 shortcut: it has an interior vertex, or the cycle is longer than that power
 of two. On a 4-cycle, any path between two of its vertices whose
 interior misses the cycle is such a shortcut. If every cycle has
-length at most 4, the end of a longest path is the diagonal of a
-4-cycle, and that diagonal is such a shortcut. A vertex whose
+length at most 5, the end of a longest path meets the path again
+within the next four vertices, and one of those edges is such a
+shortcut. A vertex whose
 neighbors send more edges outside its closed neighborhood than there are
 vertices outside that neighborhood lies on a 4-cycle. The same
 4-cycle or 8-cycle conclusion holds for any triangle-free edge when every
@@ -5659,14 +5660,13 @@ theorem c4_of_outside_pigeon
     exact hpE.2 (Or.inl h)
   exact exists_cycle_four_of_nodup hpA.2 hwq.symm hvd.symm hvb hne hwn
 
-/-- Minimum degree at least 3 and no cycle of length greater than 4 produce a
-power-of-two cycle. The end of a longest path then meets the next three
-vertices of the path, so those four vertices are a 4-cycle with a diagonal,
-and the diagonal is a strict ear. -/
-theorem cycle_of_circumference_le_four
+/-- Minimum degree at least 3 and no cycle of length greater than 5 produce a
+power-of-two cycle. The end of a longest path meets that path again at
+distance 3 or 4, and either return is a strict ear of length 4. -/
+theorem cycle_of_circumference_le_five
     {V : Type} (G : SimpleGraph V) [Fintype V] [DecidableRel G.Adj]
     (hmin : 3 ≤ G.minDegree)
-    (hshort : ∀ (w : V) (c : G.Walk w w), c.IsCycle → c.length ≤ 4) :
+    (hshort : ∀ (w : V) (c : G.Walk w w), c.IsCycle → c.length ≤ 5) :
     ∃ (k : ℕ) (v : V) (c : G.Walk v v), 2 ≤ k ∧ c.IsCycle ∧ c.length = 2 ^ k := by
   classical
   haveI : DecidableEq V := Classical.typeDecidableEq V
@@ -5760,120 +5760,350 @@ theorem cycle_of_circumference_le_four
     isCycle_of_path_edge (p.take b) htake hback (by rw [htake_len]; omega)
   have hBlen : ((p.take b).append (Walk.cons hback Walk.nil)).length = b + 1 := by
     simp [Walk.length_append, Walk.length_cons, Walk.length_nil, htake_len]
-  have hb_le : b ≤ 3 := by
-    have hle4 := hshort _ _ hcB
+  have hb_le : b ≤ 4 := by
+    have hle5 := hshort _ _ hcB
     omega
-  have hb_eq : b = 3 := by omega
-  have hplen : 3 ≤ p.length := by omega
-  have hadj1 : G.Adj u (p.getVert 1) := by
-    simpa [Walk.getVert_zero] using p.adj_getVert_succ (i := 0) (by omega)
-  have hadj12 : G.Adj (p.getVert 1) (p.getVert 2) :=
-    p.adj_getVert_succ (i := 1) (by omega)
-  have hadj23 : G.Adj (p.getVert 2) (p.getVert 3) :=
-    p.adj_getVert_succ (i := 2) (by omega)
-  have hadj3 : G.Adj u (p.getVert 3) := by
-    have hadj : G.Adj u (p.getVert b) := (Finset.mem_filter.mp hb_mem).2.2
-    simpa [hb_eq] using hadj
-  have hinj {i j : ℕ} (hi : i ≤ p.length) (hj : j ≤ p.length)
-      (h : p.getVert i = p.getVert j) : i = j :=
-    hp.getVert_injOn hi hj h
-  have hadj2 : G.Adj u (p.getVert 2) := by
-    by_contra hno
-    have hsub : G.neighborFinset u ⊆ ({p.getVert 1, p.getVert 3} : Finset V) := by
-      intro t ht
-      have htadj : G.Adj u t := (mem_neighborFinset G u t).mp ht
-      obtain ⟨n, hn1le, hnle, hn⟩ := idx htadj
-      have hn3 : n = 1 ∨ n = 2 ∨ n = 3 := by omega
-      rcases hn3 with rfl | rfl | rfl
-      · exact Finset.mem_insert.mpr (Or.inl hn.symm)
-      · exact (hno (hn.symm ▸ htadj)).elim
-      · exact Finset.mem_insert.mpr (Or.inr (Finset.mem_singleton.mpr hn.symm))
-    have hle := Finset.card_le_card hsub
-    have htwo : ({p.getVert 1, p.getVert 3} : Finset V).card ≤ 2 := by
-      calc
-        ({p.getVert 1, p.getVert 3} : Finset V).card ≤
-            ({p.getVert 3} : Finset V).card + 1 := Finset.card_insert_le _ _
-        _ = 2 := by simp
-    omega
-  have h02 : (0 : ℕ) ≠ 2 := by decide
-  have hne20 : u ≠ p.getVert 2 := by
-    intro h
-    have heq : p.getVert 0 = p.getVert 2 := by simpa [Walk.getVert_zero] using h
-    exact h02 (hinj (by omega) (by omega) heq)
-  have hne23 : p.getVert 2 ≠ p.getVert 3 := by
-    intro h
-    exact (by decide : (2 : ℕ) ≠ 3) (hinj (by omega) (by omega) h)
-  have hne30 : p.getVert 3 ≠ u := by
-    intro h
-    have heq : p.getVert 3 = p.getVert 0 := by simpa [Walk.getVert_zero] using h
-    exact (by decide : (3 : ℕ) ≠ 0) (hinj (by omega) (by omega) heq)
-  let base : G.Walk u (p.getVert 2) := p.take 2
-  have hbase_len : base.length = 2 := by
-    simp [base, Walk.take_length]
-    omega
-  have hbase_path : base.IsPath := hp.take 2
-  have hchord : G.Adj (p.getVert 2) u := hadj2.symm
-  let cyc : G.Walk u u := base.append (Walk.cons hchord Walk.nil)
-  have hcyc : cyc.IsCycle :=
-    isCycle_of_path_edge base hbase_path hchord (by rw [hbase_len]; decide)
-  have hclen : cyc.length = 3 := by
-    simp [cyc, Walk.length_append, Walk.length_cons, Walk.length_nil, hbase_len]
-  have hget2 : cyc.getVert 2 = p.getVert 2 := by
-    simp [cyc, Walk.getVert_append', hbase_len, base, Walk.take_getVert]
-  let q0 : G.Walk (p.getVert 2) u := Walk.cons hadj23 (Walk.cons hadj3.symm Walk.nil)
-  have hq0path : q0.IsPath := by
-    rw [Walk.cons_isPath_iff, Walk.cons_isPath_iff]
-    refine ⟨⟨Walk.IsPath.nil, ?_⟩, ?_⟩
-    · simp [Walk.support_nil, hne30]
-    · simp [Walk.support_cons, Walk.support_nil, hne23]
-      exact Ne.symm hne20
-  have hq0len : q0.length = 2 := by simp [q0]
-  have hcast {x x' : V} (hx : x = x') (w : G.Walk x u) (n : ℕ) :
-      (w.copy hx rfl).getVert n = w.getVert n := by
-    subst hx
-    rfl
-  let q : G.Walk (cyc.getVert 2) u := q0.copy hget2.symm rfl
-  have hgv : ∀ n, q.getVert n = q0.getVert n := by
-    intro n
-    simpa [q] using hcast hget2.symm q0 n
-  have hq : q.IsPath := by
-    rw [Walk.isPath_def, Walk.support_copy]
-    simpa [q, Walk.isPath_def] using hq0path
-  have hlenq : q.length = 2 := by
-    simpa [q, Walk.length_copy] using hq0len
-  have hfresh : p.getVert 3 ∉ cyc.support := by
-    intro hmem
-    obtain ⟨n, hn, hnle⟩ := (Walk.mem_support_iff_exists_getVert).mp hmem
-    have hn3 : n ≤ 3 := by simpa [hclen] using hnle
-    have hget : cyc.getVert n = p.getVert 3 := hn
-    interval_cases n
-    · have : p.getVert 3 = u := by simpa [cyc, Walk.getVert_zero] using hget.symm
-      exact hne30 this
-    · have hc1 : cyc.getVert 1 = p.getVert 1 := by
-        simp [cyc, Walk.getVert_append', hbase_len, base, Walk.take_getVert]
-      have : p.getVert 3 = p.getVert 1 := by simpa [hc1] using hget.symm
-      exact (by decide : (3 : ℕ) ≠ 1) (hinj (by omega) (by omega) this)
-    · have : p.getVert 3 = p.getVert 2 := by simpa [hget2] using hget.symm
-      exact hne23 this.symm
-    · have hc3 : cyc.getVert 3 = u := by simpa [hclen] using cyc.getVert_length
-      have : p.getVert 3 = u := by simpa [hc3] using hget.symm
-      exact hne30 this
-  exact cycle_of_one_ear cyc hcyc 2 2 (by decide) (by rw [hclen]; decide) q hq
-    (by rw [hlenq]; decide) (Or.inr (by rw [hlenq]; decide))
-    (by
-      intro n hn0 hnlt
-      rw [hlenq] at hnlt
-      have hn1 : n = 1 := by omega
-      rw [hgv, hn1]
-      have hgv1 : q0.getVert 1 = p.getVert 3 := by simp [q0]
-      rw [hgv1]
-      exact hfresh)
+  rcases (show b = 3 ∨ b = 4 by omega) with hb_eq | hb4
+  · have hplen : 3 ≤ p.length := by omega
+    have hadj1 : G.Adj u (p.getVert 1) := by
+      simpa [Walk.getVert_zero] using p.adj_getVert_succ (i := 0) (by omega)
+    have hadj12 : G.Adj (p.getVert 1) (p.getVert 2) :=
+      p.adj_getVert_succ (i := 1) (by omega)
+    have hadj23 : G.Adj (p.getVert 2) (p.getVert 3) :=
+      p.adj_getVert_succ (i := 2) (by omega)
+    have hadj3 : G.Adj u (p.getVert 3) := by
+      have hadj : G.Adj u (p.getVert b) := (Finset.mem_filter.mp hb_mem).2.2
+      simpa [hb_eq] using hadj
+    have hinj {i j : ℕ} (hi : i ≤ p.length) (hj : j ≤ p.length)
+        (h : p.getVert i = p.getVert j) : i = j :=
+      hp.getVert_injOn hi hj h
+    have hadj2 : G.Adj u (p.getVert 2) := by
+      by_contra hno
+      have hsub : G.neighborFinset u ⊆ ({p.getVert 1, p.getVert 3} : Finset V) := by
+        intro t ht
+        have htadj : G.Adj u t := (mem_neighborFinset G u t).mp ht
+        obtain ⟨n, hn1le, hnle, hn⟩ := idx htadj
+        have hn3 : n = 1 ∨ n = 2 ∨ n = 3 := by omega
+        rcases hn3 with rfl | rfl | rfl
+        · exact Finset.mem_insert.mpr (Or.inl hn.symm)
+        · exact (hno (hn.symm ▸ htadj)).elim
+        · exact Finset.mem_insert.mpr (Or.inr (Finset.mem_singleton.mpr hn.symm))
+      have hle := Finset.card_le_card hsub
+      have htwo : ({p.getVert 1, p.getVert 3} : Finset V).card ≤ 2 := by
+        calc
+          ({p.getVert 1, p.getVert 3} : Finset V).card ≤
+              ({p.getVert 3} : Finset V).card + 1 := Finset.card_insert_le _ _
+          _ = 2 := by simp
+      omega
+    have h02 : (0 : ℕ) ≠ 2 := by decide
+    have hne20 : u ≠ p.getVert 2 := by
+      intro h
+      have heq : p.getVert 0 = p.getVert 2 := by simpa [Walk.getVert_zero] using h
+      exact h02 (hinj (by omega) (by omega) heq)
+    have hne23 : p.getVert 2 ≠ p.getVert 3 := by
+      intro h
+      exact (by decide : (2 : ℕ) ≠ 3) (hinj (by omega) (by omega) h)
+    have hne30 : p.getVert 3 ≠ u := by
+      intro h
+      have heq : p.getVert 3 = p.getVert 0 := by simpa [Walk.getVert_zero] using h
+      exact (by decide : (3 : ℕ) ≠ 0) (hinj (by omega) (by omega) heq)
+    let base : G.Walk u (p.getVert 2) := p.take 2
+    have hbase_len : base.length = 2 := by
+      simp [base, Walk.take_length]
+      omega
+    have hbase_path : base.IsPath := hp.take 2
+    have hchord : G.Adj (p.getVert 2) u := hadj2.symm
+    let cyc : G.Walk u u := base.append (Walk.cons hchord Walk.nil)
+    have hcyc : cyc.IsCycle :=
+      isCycle_of_path_edge base hbase_path hchord (by rw [hbase_len]; decide)
+    have hclen : cyc.length = 3 := by
+      simp [cyc, Walk.length_append, Walk.length_cons, Walk.length_nil, hbase_len]
+    have hget2 : cyc.getVert 2 = p.getVert 2 := by
+      simp [cyc, Walk.getVert_append', hbase_len, base, Walk.take_getVert]
+    let q0 : G.Walk (p.getVert 2) u := Walk.cons hadj23 (Walk.cons hadj3.symm Walk.nil)
+    have hq0path : q0.IsPath := by
+      rw [Walk.cons_isPath_iff, Walk.cons_isPath_iff]
+      refine ⟨⟨Walk.IsPath.nil, ?_⟩, ?_⟩
+      · simp [Walk.support_nil, hne30]
+      · simp [Walk.support_cons, Walk.support_nil, hne23]
+        exact Ne.symm hne20
+    have hq0len : q0.length = 2 := by simp [q0]
+    have hcast {x x' : V} (hx : x = x') (w : G.Walk x u) (n : ℕ) :
+        (w.copy hx rfl).getVert n = w.getVert n := by
+      subst hx
+      rfl
+    let q : G.Walk (cyc.getVert 2) u := q0.copy hget2.symm rfl
+    have hgv : ∀ n, q.getVert n = q0.getVert n := by
+      intro n
+      simpa [q] using hcast hget2.symm q0 n
+    have hq : q.IsPath := by
+      rw [Walk.isPath_def, Walk.support_copy]
+      simpa [q, Walk.isPath_def] using hq0path
+    have hlenq : q.length = 2 := by
+      simpa [q, Walk.length_copy] using hq0len
+    have hfresh : p.getVert 3 ∉ cyc.support := by
+      intro hmem
+      obtain ⟨n, hn, hnle⟩ := (Walk.mem_support_iff_exists_getVert).mp hmem
+      have hn3 : n ≤ 3 := by simpa [hclen] using hnle
+      have hget : cyc.getVert n = p.getVert 3 := hn
+      interval_cases n
+      · have : p.getVert 3 = u := by simpa [cyc, Walk.getVert_zero] using hget.symm
+        exact hne30 this
+      · have hc1 : cyc.getVert 1 = p.getVert 1 := by
+          simp [cyc, Walk.getVert_append', hbase_len, base, Walk.take_getVert]
+        have : p.getVert 3 = p.getVert 1 := by simpa [hc1] using hget.symm
+        exact (by decide : (3 : ℕ) ≠ 1) (hinj (by omega) (by omega) this)
+      · have : p.getVert 3 = p.getVert 2 := by simpa [hget2] using hget.symm
+        exact hne23 this.symm
+      · have hc3 : cyc.getVert 3 = u := by simpa [hclen] using cyc.getVert_length
+        have : p.getVert 3 = u := by simpa [hc3] using hget.symm
+        exact hne30 this
+    exact cycle_of_one_ear cyc hcyc 2 2 (by decide) (by rw [hclen]; decide) q hq
+      (by rw [hlenq]; decide) (Or.inr (by rw [hlenq]; decide))
+      (by
+        intro n hn0 hnlt
+        rw [hlenq] at hnlt
+        have hn1 : n = 1 := by omega
+        rw [hgv, hn1]
+        have hgv1 : q0.getVert 1 = p.getVert 3 := by simp [q0]
+        rw [hgv1]
+        exact hfresh)
+  · have hplen4 : 4 ≤ p.length := by omega
+    have hadj1 : G.Adj u (p.getVert 1) := by
+      simpa [Walk.getVert_zero] using p.adj_getVert_succ (i := 0) (by omega)
+    have hadj12 : G.Adj (p.getVert 1) (p.getVert 2) :=
+      p.adj_getVert_succ (i := 1) (by omega)
+    have hadj23 : G.Adj (p.getVert 2) (p.getVert 3) :=
+      p.adj_getVert_succ (i := 2) (by omega)
+    have hadj34 : G.Adj (p.getVert 3) (p.getVert 4) :=
+      p.adj_getVert_succ (i := 3) (by omega)
+    have hadj4 : G.Adj u (p.getVert 4) := by
+      have hadj : G.Adj u (p.getVert b) := (Finset.mem_filter.mp hb_mem).2.2
+      simpa [hb4] using hadj
+    have hinj {i j : ℕ} (hi : i ≤ p.length) (hj : j ≤ p.length)
+        (h : p.getVert i = p.getVert j) : i = j :=
+      hp.getVert_injOn hi hj h
+    have vert_ne {i j : ℕ} (hi : i ≤ p.length) (hj : j ≤ p.length) (hij : i ≠ j) :
+        p.getVert i ≠ p.getVert j := by
+      intro h
+      exact hij (hinj hi hj h)
+    have vert_ne_u {i : ℕ} (hi : i ≤ p.length) (h0 : i ≠ 0) : p.getVert i ≠ u := by
+      intro h
+      have heq : p.getVert i = p.getVert 0 := by simpa [Walk.getVert_zero] using h
+      exact h0 (hinj hi (by omega) heq)
+    have hthird : G.Adj u (p.getVert 2) ∨ G.Adj u (p.getVert 3) := by
+      by_contra hno
+      push_neg at hno
+      have hsub : G.neighborFinset u ⊆ ({p.getVert 1, p.getVert 4} : Finset V) := by
+        intro t ht
+        have htadj : G.Adj u t := (mem_neighborFinset G u t).mp ht
+        obtain ⟨n, hn1le, hnle, hn⟩ := idx htadj
+        have hn4 : n = 1 ∨ n = 2 ∨ n = 3 ∨ n = 4 := by omega
+        rcases hn4 with rfl | rfl | rfl | rfl
+        · exact Finset.mem_insert.mpr (Or.inl hn.symm)
+        · exact (hno.1 (hn.symm ▸ htadj)).elim
+        · exact (hno.2 (hn.symm ▸ htadj)).elim
+        · exact Finset.mem_insert.mpr (Or.inr (Finset.mem_singleton.mpr hn.symm))
+      have hleN := Finset.card_le_card hsub
+      have htwo : ({p.getVert 1, p.getVert 4} : Finset V).card ≤ 2 := by
+        calc
+          ({p.getVert 1, p.getVert 4} : Finset V).card ≤
+              ({p.getVert 4} : Finset V).card + 1 := Finset.card_insert_le _ _
+          _ = 2 := by simp
+      omega
+    have hcast {x x' : V} (hx : x = x') (w : G.Walk x u) (n : ℕ) :
+        (w.copy hx rfl).getVert n = w.getVert n := by
+      subst hx
+      rfl
+    rcases hthird with hadj2 | hadj3
+    · let base : G.Walk u (p.getVert 1) :=
+        Walk.cons hadj2 (Walk.cons hadj12.symm Walk.nil)
+      have hbase_len : base.length = 2 := by simp [base]
+      have hinner : (Walk.cons hadj12.symm Walk.nil).IsPath := by
+        refine (Walk.cons_isPath_iff _ _).2 ⟨Walk.IsPath.nil, ?_⟩
+        simp [Walk.support_nil]
+        exact vert_ne (by omega) (by omega) (by decide)
+      have hbase_path : base.IsPath := by
+        refine (Walk.cons_isPath_iff _ _).2 ⟨hinner, ?_⟩
+        intro hmem
+        simp [Walk.support_cons, Walk.support_nil] at hmem
+        rcases hmem with hmem | hmem
+        · exact vert_ne_u (by omega) (by decide) hmem.symm
+        · exact vert_ne_u (by omega) (by decide) hmem.symm
+      have hback1 : G.Adj (p.getVert 1) u := hadj1.symm
+      let cyc : G.Walk u u := base.append (Walk.cons hback1 Walk.nil)
+      have hcyc : cyc.IsCycle :=
+        isCycle_of_path_edge base hbase_path hback1 (by rw [hbase_len]; decide)
+      have hclen : cyc.length = 3 := by
+        simp [cyc, Walk.length_append, Walk.length_cons, Walk.length_nil, hbase_len]
+      have hget : cyc.getVert 1 = p.getVert 2 := by
+        simp [cyc, base, Walk.getVert_append', hbase_len, Walk.getVert_cons_succ, Walk.getVert_zero]
+      let q0 : G.Walk (p.getVert 2) u :=
+        Walk.cons hadj23 (Walk.cons hadj34 (Walk.cons hadj4.symm Walk.nil))
+      have hq0path : q0.IsPath := by
+        have hstep4 : (Walk.cons hadj4.symm Walk.nil).IsPath := by
+          refine (Walk.cons_isPath_iff _ _).2 ⟨Walk.IsPath.nil, ?_⟩
+          simp [Walk.support_nil]
+          exact vert_ne_u (by omega) (by decide)
+        have hstep3 : (Walk.cons hadj34 (Walk.cons hadj4.symm Walk.nil)).IsPath := by
+          refine (Walk.cons_isPath_iff _ _).2 ⟨hstep4, ?_⟩
+          intro hmem
+          simp [Walk.support_cons, Walk.support_nil] at hmem
+          rcases hmem with hmem | hmem
+          · exact vert_ne (by omega) (by omega) (by decide) hmem
+          · exact vert_ne_u (by omega) (by decide) hmem
+        refine (Walk.cons_isPath_iff _ _).2 ⟨hstep3, ?_⟩
+        intro hmem
+        simp [Walk.support_cons, Walk.support_nil] at hmem
+        rcases hmem with hmem | hmem | hmem
+        · exact vert_ne (by omega) (by omega) (by decide) hmem
+        · exact vert_ne (by omega) (by omega) (by decide) hmem
+        · exact vert_ne_u (by omega) (by decide) hmem
+      have hq0len : q0.length = 3 := by simp [q0]
+      let q : G.Walk (cyc.getVert 1) u := q0.copy hget.symm rfl
+      have hgv : ∀ n, q.getVert n = q0.getVert n := by
+        intro n
+        simpa [q] using hcast hget.symm q0 n
+      have hq : q.IsPath := by
+        rw [Walk.isPath_def, Walk.support_copy]
+        simpa [q, Walk.isPath_def] using hq0path
+      have hlenq : q.length = 3 := by
+        simpa [q, Walk.length_copy] using hq0len
+      have hoff_one (x : V) (hxu : x ≠ u) (hx2 : x ≠ p.getVert 2) (hx1 : x ≠ p.getVert 1) :
+          x ∉ cyc.support := by
+        intro hmem
+        obtain ⟨n, hn, hnle⟩ := (Walk.mem_support_iff_exists_getVert).mp hmem
+        have hn3 : n ≤ 3 := by simpa [hclen] using hnle
+        have hgot : cyc.getVert n = x := hn
+        interval_cases n
+        · have : x = u := by simpa [cyc, Walk.getVert_zero] using hgot.symm
+          exact hxu this
+        · have : x = p.getVert 2 := by simpa [hget] using hgot.symm
+          exact hx2 this
+        · have hc2 : cyc.getVert 2 = p.getVert 1 := by
+            simp [cyc, base, Walk.getVert_append', hbase_len, Walk.getVert_cons_succ, Walk.getVert_zero]
+          have : x = p.getVert 1 := by simpa [hc2] using hgot.symm
+          exact hx1 this
+        · have hc3 : cyc.getVert 3 = u := by simpa [hclen] using cyc.getVert_length
+          have : x = u := by simpa [hc3] using hgot.symm
+          exact hxu this
+      exact cycle_of_one_ear cyc hcyc 2 1 (by decide) (by rw [hclen]; decide) q hq
+        (by rw [hlenq]; decide) (Or.inr (by rw [hlenq]; decide))
+        (by
+          intro n hn0 hnlt
+          rw [hlenq] at hnlt
+          have hgv1 : q0.getVert 1 = p.getVert 3 := by simp [q0]
+          have hgv2 : q0.getVert 2 = p.getVert 4 := by simp [q0]
+          interval_cases n
+          · rw [hgv]
+            rw [hgv1]
+            exact hoff_one (p.getVert 3)
+              (vert_ne_u (by omega) (by decide))
+              (vert_ne (by omega) (by omega) (by decide))
+              (vert_ne (by omega) (by omega) (by decide))
+          · rw [hgv]
+            rw [hgv2]
+            exact hoff_one (p.getVert 4)
+              (vert_ne_u (by omega) (by decide))
+              (vert_ne (by omega) (by omega) (by decide))
+              (vert_ne (by omega) (by omega) (by decide)))
+    · let base : G.Walk u (p.getVert 4) :=
+        Walk.cons hadj3 (Walk.cons hadj34 Walk.nil)
+      have hbase_len : base.length = 2 := by simp [base]
+      have hinner : (Walk.cons hadj34 Walk.nil).IsPath := by
+        refine (Walk.cons_isPath_iff _ _).2 ⟨Walk.IsPath.nil, ?_⟩
+        simp [Walk.support_nil]
+        exact vert_ne (by omega) (by omega) (by decide)
+      have hbase_path : base.IsPath := by
+        refine (Walk.cons_isPath_iff _ _).2 ⟨hinner, ?_⟩
+        intro hmem
+        simp [Walk.support_cons, Walk.support_nil] at hmem
+        rcases hmem with hmem | hmem
+        · exact vert_ne_u (by omega) (by decide) hmem.symm
+        · exact vert_ne_u (by omega) (by decide) hmem.symm
+      have hback4 : G.Adj (p.getVert 4) u := hadj4.symm
+      let cyc : G.Walk u u := base.append (Walk.cons hback4 Walk.nil)
+      have hcyc : cyc.IsCycle :=
+        isCycle_of_path_edge base hbase_path hback4 (by rw [hbase_len]; decide)
+      have hclen : cyc.length = 3 := by
+        simp [cyc, Walk.length_append, Walk.length_cons, Walk.length_nil, hbase_len]
+      have hget : cyc.getVert 1 = p.getVert 3 := by
+        simp [cyc, base, Walk.getVert_append', hbase_len, Walk.getVert_cons_succ, Walk.getVert_zero]
+      let q0 : G.Walk (p.getVert 3) u :=
+        Walk.cons hadj23.symm (Walk.cons hadj12.symm (Walk.cons hadj1.symm Walk.nil))
+      have hq0path : q0.IsPath := by
+        have hstep1 : (Walk.cons hadj1.symm Walk.nil).IsPath := by
+          refine (Walk.cons_isPath_iff _ _).2 ⟨Walk.IsPath.nil, ?_⟩
+          simp [Walk.support_nil]
+          exact vert_ne_u (by omega) (by decide)
+        have hstep2 : (Walk.cons hadj12.symm (Walk.cons hadj1.symm Walk.nil)).IsPath := by
+          refine (Walk.cons_isPath_iff _ _).2 ⟨hstep1, ?_⟩
+          intro hmem
+          simp [Walk.support_cons, Walk.support_nil] at hmem
+          rcases hmem with hmem | hmem
+          · exact vert_ne (by omega) (by omega) (by decide) hmem
+          · exact vert_ne_u (by omega) (by decide) hmem
+        refine (Walk.cons_isPath_iff _ _).2 ⟨hstep2, ?_⟩
+        intro hmem
+        simp [Walk.support_cons, Walk.support_nil] at hmem
+        rcases hmem with hmem | hmem | hmem
+        · exact vert_ne (by omega) (by omega) (by decide) hmem
+        · exact vert_ne (by omega) (by omega) (by decide) hmem
+        · exact vert_ne_u (by omega) (by decide) hmem
+      have hq0len : q0.length = 3 := by simp [q0]
+      let q : G.Walk (cyc.getVert 1) u := q0.copy hget.symm rfl
+      have hgv : ∀ n, q.getVert n = q0.getVert n := by
+        intro n
+        simpa [q] using hcast hget.symm q0 n
+      have hq : q.IsPath := by
+        rw [Walk.isPath_def, Walk.support_copy]
+        simpa [q, Walk.isPath_def] using hq0path
+      have hlenq : q.length = 3 := by
+        simpa [q, Walk.length_copy] using hq0len
+      have hoff_one (x : V) (hxu : x ≠ u) (hx3 : x ≠ p.getVert 3) (hx4 : x ≠ p.getVert 4) :
+          x ∉ cyc.support := by
+        intro hmem
+        obtain ⟨n, hn, hnle⟩ := (Walk.mem_support_iff_exists_getVert).mp hmem
+        have hn3 : n ≤ 3 := by simpa [hclen] using hnle
+        have hgot : cyc.getVert n = x := hn
+        interval_cases n
+        · have : x = u := by simpa [cyc, Walk.getVert_zero] using hgot.symm
+          exact hxu this
+        · have : x = p.getVert 3 := by simpa [hget] using hgot.symm
+          exact hx3 this
+        · have hc2 : cyc.getVert 2 = p.getVert 4 := by
+            simp [cyc, base, Walk.getVert_append', hbase_len, Walk.getVert_cons_succ, Walk.getVert_zero]
+          have : x = p.getVert 4 := by simpa [hc2] using hgot.symm
+          exact hx4 this
+        · have hc3 : cyc.getVert 3 = u := by simpa [hclen] using cyc.getVert_length
+          have : x = u := by simpa [hc3] using hgot.symm
+          exact hxu this
+      exact cycle_of_one_ear cyc hcyc 2 1 (by decide) (by rw [hclen]; decide) q hq
+        (by rw [hlenq]; decide) (Or.inr (by rw [hlenq]; decide))
+        (by
+          intro n hn0 hnlt
+          rw [hlenq] at hnlt
+          have hgv1 : q0.getVert 1 = p.getVert 2 := by simp [q0]
+          have hgv2 : q0.getVert 2 = p.getVert 1 := by simp [q0]
+          interval_cases n
+          · rw [hgv]
+            rw [hgv1]
+            exact hoff_one (p.getVert 2)
+              (vert_ne_u (by omega) (by decide))
+              (vert_ne (by omega) (by omega) (by decide))
+              (vert_ne (by omega) (by omega) (by decide))
+          · rw [hgv]
+            rw [hgv2]
+            exact hoff_one (p.getVert 1)
+              (vert_ne_u (by omega) (by decide))
+              (vert_ne (by omega) (by omega) (by decide))
+              (vert_ne (by omega) (by omega) (by decide)))
 
 def H1 : Prop :=
-  ∀ (V : Type) (G : SimpleGraph V) [Fintype V] [DecidableRel G.Adj], 3 ≤ G.minDegree → ((∀ u v : V, G.edist u v ≤ 3) ∨ (∃ v : V, ((G.neighborFinset v).filter (fun a => 2 ≤ ((G.neighborFinset v).filter (fun b => G.Adj a b)).card)).card > 0) ∨ (4 ≤ G.minDegree ∧ ∀ v a b c : V, G.Adj v a → G.Adj v b → G.Adj v c → a ≠ b → a ≠ c → b ≠ c → G.Adj a b ∨ G.Adj a c ∨ G.Adj b c) ∨ ((∀ v a b c : V, G.Adj v a → G.Adj v b → G.Adj v c → a ≠ b → a ≠ c → b ≠ c → G.Adj a b ∨ G.Adj a c ∨ G.Adj b c) ∧ (∃ (w : V) (c : G.Walk w w) (k : ℕ), c.IsCycle ∧ 4 ≤ c.length ∧ 2 ≤ k ∧ c.length ≤ 2 ^ k ∧ 2 ^ k ≤ c.length + (c.length + 1) / 2 ∧ ∀ (w' : V) (c' : G.Walk w' w'), c'.IsCycle → 4 ≤ c'.length → c.length ≤ c'.length)) ∨ (∃ (w : V) (c : G.Walk w w) (k : ℕ) (U : Finset ℕ) (z : ℕ → V), c.IsCycle ∧ 2 ≤ k ∧ c.length < 2 ^ k ∧ 2 ^ k < 2 * c.length ∧ U.card = 2 ^ k - c.length ∧ (∀ i ∈ U, i < c.length) ∧ (∀ i ∈ U, ∀ j ∈ U, z i = z j → i = j) ∧ (∀ i ∈ U, (∀ n, n ≤ c.length → z i ≠ c.getVert n) ∧ G.Adj (c.getVert i) (z i) ∧ G.Adj (z i) (c.getVert ((i + 1) % c.length)))) ∨ (∃ (w : V) (c : G.Walk w w) (k i : ℕ) (q : G.Walk (c.getVert i) w), c.IsCycle ∧ q.IsPath ∧ 2 ≤ k ∧ i < c.length ∧ i + q.length = 2 ^ k ∧ (2 ^ k < c.length ∨ 1 < q.length) ∧ ∀ n, 0 < n → n < q.length → q.getVert n ∉ c.support) ∨ (∃v:V,((G.neighborFinset v×ˢFinset.univ).filter (fun p=>G.Adj p.1 p.2)).card-((G.neighborFinset v×ˢG.neighborFinset v).filter (fun p=>G.Adj p.1 p.2)).card>Fintype.card V-1) ∨ (∀ (w : V) (c : G.Walk w w), c.IsCycle → c.length ≤ 4)) → ∃ (k : ℕ) (v : V) (c : G.Walk v v), 2 ≤ k ∧ c.IsCycle ∧ c.length = 2 ^ k
+  ∀ (V : Type) (G : SimpleGraph V) [Fintype V] [DecidableRel G.Adj], 3 ≤ G.minDegree → ((∀ u v : V, G.edist u v ≤ 3) ∨ (∃ v : V, ((G.neighborFinset v).filter (fun a => 2 ≤ ((G.neighborFinset v).filter (fun b => G.Adj a b)).card)).card > 0) ∨ (4 ≤ G.minDegree ∧ ∀ v a b c : V, G.Adj v a → G.Adj v b → G.Adj v c → a ≠ b → a ≠ c → b ≠ c → G.Adj a b ∨ G.Adj a c ∨ G.Adj b c) ∨ ((∀ v a b c : V, G.Adj v a → G.Adj v b → G.Adj v c → a ≠ b → a ≠ c → b ≠ c → G.Adj a b ∨ G.Adj a c ∨ G.Adj b c) ∧ (∃ (w : V) (c : G.Walk w w) (k : ℕ), c.IsCycle ∧ 4 ≤ c.length ∧ 2 ≤ k ∧ c.length ≤ 2 ^ k ∧ 2 ^ k ≤ c.length + (c.length + 1) / 2 ∧ ∀ (w' : V) (c' : G.Walk w' w'), c'.IsCycle → 4 ≤ c'.length → c.length ≤ c'.length)) ∨ (∃ (w : V) (c : G.Walk w w) (k : ℕ) (U : Finset ℕ) (z : ℕ → V), c.IsCycle ∧ 2 ≤ k ∧ c.length < 2 ^ k ∧ 2 ^ k < 2 * c.length ∧ U.card = 2 ^ k - c.length ∧ (∀ i ∈ U, i < c.length) ∧ (∀ i ∈ U, ∀ j ∈ U, z i = z j → i = j) ∧ (∀ i ∈ U, (∀ n, n ≤ c.length → z i ≠ c.getVert n) ∧ G.Adj (c.getVert i) (z i) ∧ G.Adj (z i) (c.getVert ((i + 1) % c.length)))) ∨ (∃ (w : V) (c : G.Walk w w) (k i : ℕ) (q : G.Walk (c.getVert i) w), c.IsCycle ∧ q.IsPath ∧ 2 ≤ k ∧ i < c.length ∧ i + q.length = 2 ^ k ∧ (2 ^ k < c.length ∨ 1 < q.length) ∧ ∀ n, 0 < n → n < q.length → q.getVert n ∉ c.support) ∨ (∃v:V,((G.neighborFinset v×ˢFinset.univ).filter (fun p=>G.Adj p.1 p.2)).card-((G.neighborFinset v×ˢG.neighborFinset v).filter (fun p=>G.Adj p.1 p.2)).card>Fintype.card V-1) ∨ (∀ (w : V) (c : G.Walk w w), c.IsCycle → c.length ≤ 5)) → ∃ (k : ℕ) (v : V) (c : G.Walk v v), 2 ≤ k ∧ c.IsCycle ∧ c.length = 2 ^ k
 
 def H2 : Prop :=
- ∀ (V:Type) (G:SimpleGraph V) [Fintype V] [DecidableRel G.Adj],3 ≤ G.minDegree→(∀ (a:V) (S:Set V),a ∈ S→(∃ x ∈ S,x ≠ a)→(∃ y:V,y ∉ S)→∃ x ∈ S,x ≠ a ∧ ∃ y ∉ S,G.Adj x y)→¬ (∀ u v:V,∃ p:G.Walk u v,p.length ≤ 2)→¬ ((∀ u v:V,G.edist u v ≤ 3) ∨ (∃ v : V, ((G.neighborFinset v).filter (fun a => 2 ≤ ((G.neighborFinset v).filter (fun b => G.Adj a b)).card)).card > 0) ∨ (4 ≤ G.minDegree ∧ ∀ v a b c:V,G.Adj v a→G.Adj v b→G.Adj v c→a ≠ b→a ≠ c→b ≠ c→G.Adj a b ∨ G.Adj a c ∨ G.Adj b c) ∨ ((∀ v a b c:V,G.Adj v a→G.Adj v b→G.Adj v c→a ≠ b→a ≠ c→b ≠ c→G.Adj a b ∨ G.Adj a c ∨ G.Adj b c) ∧ (∃ (w:V) (c:G.Walk w w) (k:ℕ),c.IsCycle ∧ 4 ≤ c.length ∧ 2 ≤ k ∧ c.length ≤ 2 ^ k ∧ 2 ^ k ≤ c.length + (c.length + 1) / 2 ∧ ∀ (w':V) (c':G.Walk w' w'),c'.IsCycle→4 ≤ c'.length→c.length ≤ c'.length)) ∨ (∃ (w:V) (c:G.Walk w w) (k:ℕ) (U:Finset ℕ) (z:ℕ→V),c.IsCycle ∧ 2 ≤ k ∧ c.length < 2 ^ k ∧ 2 ^ k < 2 * c.length ∧ U.card=2 ^ k - c.length ∧ (∀ i ∈ U,i < c.length) ∧ (∀ i ∈ U,∀ j ∈ U,z i=z j→i=j) ∧ (∀ i ∈ U,(∀ n,n ≤ c.length→z i ≠ c.getVert n) ∧ G.Adj (c.getVert i) (z i) ∧ G.Adj (z i) (c.getVert ((i + 1) % c.length)))) ∨ (∃ (w:V) (c:G.Walk w w) (k i:ℕ) (q:G.Walk (c.getVert i) w),c.IsCycle ∧ q.IsPath ∧ 2 ≤ k ∧ i < c.length ∧ i + q.length=2 ^ k∧(2 ^ k<c.length∨1<q.length)∧∀ n,0 < n→n < q.length→q.getVert n ∉ c.support) ∨ (∃v:V,((G.neighborFinset v×ˢFinset.univ).filter (fun p=>G.Adj p.1 p.2)).card-((G.neighborFinset v×ˢG.neighborFinset v).filter (fun p=>G.Adj p.1 p.2)).card>Fintype.card V-1)∨(∀(w:V)(c:G.Walk w w),c.IsCycle→c.length≤4))→∃ (k:ℕ) (v:V) (c:G.Walk v v),2 ≤ k ∧ c.IsCycle ∧ c.length=2 ^ k
+ ∀ (V:Type) (G:SimpleGraph V) [Fintype V] [DecidableRel G.Adj],3 ≤ G.minDegree→(∀ (a:V) (S:Set V),a ∈ S→(∃ x ∈ S,x ≠ a)→(∃ y:V,y ∉ S)→∃ x ∈ S,x ≠ a ∧ ∃ y ∉ S,G.Adj x y)→¬ (∀ u v:V,∃ p:G.Walk u v,p.length ≤ 2)→¬ ((∀ u v:V,G.edist u v ≤ 3) ∨ (∃ v : V, ((G.neighborFinset v).filter (fun a => 2 ≤ ((G.neighborFinset v).filter (fun b => G.Adj a b)).card)).card > 0) ∨ (4 ≤ G.minDegree ∧ ∀ v a b c:V,G.Adj v a→G.Adj v b→G.Adj v c→a ≠ b→a ≠ c→b ≠ c→G.Adj a b ∨ G.Adj a c ∨ G.Adj b c) ∨ ((∀ v a b c:V,G.Adj v a→G.Adj v b→G.Adj v c→a ≠ b→a ≠ c→b ≠ c→G.Adj a b ∨ G.Adj a c ∨ G.Adj b c) ∧ (∃ (w:V) (c:G.Walk w w) (k:ℕ),c.IsCycle ∧ 4 ≤ c.length ∧ 2 ≤ k ∧ c.length ≤ 2 ^ k ∧ 2 ^ k ≤ c.length + (c.length + 1) / 2 ∧ ∀ (w':V) (c':G.Walk w' w'),c'.IsCycle→4 ≤ c'.length→c.length ≤ c'.length)) ∨ (∃ (w:V) (c:G.Walk w w) (k:ℕ) (U:Finset ℕ) (z:ℕ→V),c.IsCycle ∧ 2 ≤ k ∧ c.length < 2 ^ k ∧ 2 ^ k < 2 * c.length ∧ U.card=2 ^ k - c.length ∧ (∀ i ∈ U,i < c.length) ∧ (∀ i ∈ U,∀ j ∈ U,z i=z j→i=j) ∧ (∀ i ∈ U,(∀ n,n ≤ c.length→z i ≠ c.getVert n) ∧ G.Adj (c.getVert i) (z i) ∧ G.Adj (z i) (c.getVert ((i + 1) % c.length)))) ∨ (∃ (w:V) (c:G.Walk w w) (k i:ℕ) (q:G.Walk (c.getVert i) w),c.IsCycle ∧ q.IsPath ∧ 2 ≤ k ∧ i < c.length ∧ i + q.length=2 ^ k∧(2 ^ k<c.length∨1<q.length)∧∀ n,0 < n→n < q.length→q.getVert n ∉ c.support) ∨ (∃v:V,((G.neighborFinset v×ˢFinset.univ).filter (fun p=>G.Adj p.1 p.2)).card-((G.neighborFinset v×ˢG.neighborFinset v).filter (fun p=>G.Adj p.1 p.2)).card>Fintype.card V-1)∨(∀(w:V)(c:G.Walk w w),c.IsCycle→c.length≤5))→∃ (k:ℕ) (v:V) (c:G.Walk v v),2 ≤ k ∧ c.IsCycle ∧ c.length=2 ^ k
 
 theorem degree_four_diameter_three
     {V : Type} (G : SimpleGraph V) [Fintype V] [DecidableRel G.Adj]
@@ -5942,7 +6172,7 @@ theorem degree_or_triangles : H1 := by
   · exact cycle_of_one_ear c hc k i hk hi q hq hlen hproper hoff
   · obtain ⟨w, c, hc, hlen⟩ := c4_of_outside_pigeon hpigeon
     exact ⟨2, w, c, by decide, hc, by rw [hlen]; decide⟩
-  · exact cycle_of_circumference_le_four G hmin hshort
+  · exact cycle_of_circumference_le_five G hmin hshort
 
 theorem main : H1 → H2 → OMA.R_Erdos64_erdos_64_R3_H1_R3.H2 := by
   intro high rest V G _ _ hdeg hcut hfar
@@ -5979,7 +6209,7 @@ theorem main : H1 → H2 → OMA.R_Erdos64_erdos_64_R3_H1_R3.H2 := by
             ((G.neighborFinset v ×ˢ G.neighborFinset v).filter
               (fun p => G.Adj p.1 p.2)).card >
           Fintype.card V - 1) ∨
-        (∀ (w : V) (c : G.Walk w w), c.IsCycle → c.length ≤ 4)
+        (∀ (w : V) (c : G.Walk w w), c.IsCycle → c.length ≤ 5)
   · exact high V G hdeg hstrong
   · exact rest V G hdeg hcut hfar hstrong
 
